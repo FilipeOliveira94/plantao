@@ -45,7 +45,7 @@ The findings split into two scopes, because how far the open rows reach in pract
 | LGPD, Marco Civil arts. 15 and 19, CDC, LBI, loot boxes, drug advertising, third-party assets | Do not apply: nothing is collected or sold, and there is no company. | Same, until a re-check trigger (P5, money, a company). See the comments on [P5-01](https://github.com/FilipeOliveira94/plantao/issues/42) and [P7-06](https://github.com/FilipeOliveira94/plantao/issues/112). |
 | AI authorship and the reach of `LICENSE` | No risk to Filipe; it matters only against someone copying the game. | Same. |
 
-Filipe decides the contact channel P0-04 shows and approves the disclaimer text.
+Filipe approved the disclaimer and privacy note on 2026-11-28. He still picks the contact channel P0-04 shows.
 
 ## 1. Medical councils and the practice of medicine
 
@@ -119,13 +119,13 @@ Filipe decides the contact channel P0-04 shows and approves the disclaimer text.
 | Third-party art, sound and music | [Planalto, Lei 9.610/1998](https://www.planalto.gov.br/ccivil_03/leis/l9610.htm) arts. 29, 46 | no | There are no third-party assets: art is drawn in code and the chiptune tracks are original WebAudio ([`CREDITS.md`](../CREDITS.md)). The rules in [`ART-DIRECTION.md`](ART-DIRECTION.md) ("License rules") already require a license and a credits row for any future asset. | none | no |
 | The project's own license | [Planalto, Lei 9.610/1998](https://www.planalto.gov.br/ccivil_03/leis/l9610.htm) arts. 11, 29 | partly | [`LICENSE`](../LICENSE) reserves all rights and allows viewing only. Its reach over AI-generated content is the open question in section 2. | none | ⚖ before relying on it against copying |
 
-## Disclaimer and privacy note (draft for Filipe's approval)
+## Disclaimer and privacy note (approved by Filipe on 2026-11-28)
 
 The game already shows this text in the menu (`src/main.js`):
 
 > Jogo educativo. Casos fictícios baseados em diretrizes clínicas citadas em cada atendimento. Não substitui julgamento clínico, protocolos institucionais nem a bula/prescrição. Doses e condutas podem mudar com atualizações das diretrizes.
 
-No rule found requires a disclaimer in these exact words. The rows above still ask for one: it shows there is no medical care (telemedicine, Ato Médico, Código Penal), states the audience (ECA Digital), disclaims affiliation (Manchester, SUS) and gives the privacy note and a contact (Marco Civil, Decreto 8.771 art. 16-A). Proposed text, which P0-04 wires into the game once approved:
+No rule found requires a disclaimer in these exact words. The rows above still ask for one: it shows there is no medical care (telemedicine, Ato Médico, Código Penal), states the audience (ECA Digital), disclaims affiliation (Manchester, SUS) and gives the privacy note and a contact (Marco Civil, Decreto 8.771 art. 16-A). Approved text, which P0-04 wires into the game:
 
 **Full version (menu, "Sobre o jogo"):**
 
