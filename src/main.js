@@ -361,7 +361,7 @@ function startTutorial() {
   sfx.click();
   clearArrivals();
   const unit = UNITS.find((u) => u.id === TUTORIAL.unitId);
-  shift = new Shift({ unit, specialty: TUTORIAL.specialty, caseIds: TUTORIAL.caseIds, events: false });
+  shift = new Shift({ unit, specialty: TUTORIAL.specialty, caseIds: TUTORIAL.caseIds, events: false, deterioration: false });
   clock = new ShiftClock(shift);
   clock.subscribe(onClockTick);
   tutorial = { firstRun: state.tutorial !== 'done', coach: null };
@@ -692,7 +692,7 @@ function renderQueueNow({ ifChanged = false } = {}) {
   // a clock tick redraws the queue only when what it shows changed, so focus and hover stay put
   const showWait = waitButtonShown(q);
   const sum = queueSummary(q, shift.clock);
-  const sig = JSON.stringify([q.map((e) => [e.c.id, statusOf(e).text, !shift.current && !shift.over]), shift.upcoming().length, !!shift.current, showWait, sum]);
+  const sig = JSON.stringify([q.map((e) => [e.c.id, e.c.triage.priority, statusOf(e).text, !shift.current && !shift.over]), shift.upcoming().length, !!shift.current, showWait, sum]);
   if (ifChanged && sig === ui.queueSig) return;
   ui.queueSig = sig;
   const cards = q.map((enc) => {
@@ -704,6 +704,7 @@ function renderQueueNow({ ifChanged = false } = {}) {
     return h('div', { class: `qcard ${st.ready ? 'ready' : ''}${hit ? ' hit' : ''}`, style: { borderLeftColor: tri.color } },
       h('div', { class: 'nm' }, enc.c.patient.name),
       h('div', { class: 'small muted' }, `${enc.c.patient.age} · ${tri.label}${enc.c.type === 'follow_up' ? ' · Retorno' : ''}`),
+      reclassifiedNote(enc),
       h('div', { class: 'small' }, st.text),
       patienceMeter(enc) ?? (pend.length ? examMeter(pend) : null),
       h('button', { class: 'btn small', 'data-focus': `call:${enc.c.id}`, 'aria-label': `Chamar ${enc.c.patient.name}`, disabled: !canCall, onclick: () => callPatient(enc) }, 'Chamar'),
@@ -718,6 +719,12 @@ function renderQueueNow({ ifChanged = false } = {}) {
   ui.canvas?.setAttribute('aria-label', sceneLabel());
   pruneLive();
   drawWaitingRoom(q);
+}
+
+/** A patient who worsened while waiting (P1-07): when, and the label before, so the change is not told by color alone. */
+function reclassifiedNote(enc) {
+  if (enc.deterioratedAt == null) return null;
+  return h('div', { class: 'small reclassified' }, `🔁 Reclassificado(a) às ${clockAt(enc.deterioratedAt)} (antes: ${TRIAGE[enc.arrivalPriority].label})`);
 }
 
 /** The phone's waiting button (P2-10): how many wait, and icons for the impatient and those about to leave. */
@@ -798,7 +805,12 @@ function emptyQueueText(showWait) {
 
 function handleEvents(fired) {
   // high-impact events open a popup; cosmetic ones and waiting consequences stay as toasts
-  for (const ev of fired || []) { if (ev.impact) announceEvent(ev); else toast(ev.text, 6500); }
+  for (const ev of fired || []) {
+    // a patient who worsened while waiting (P1-07): to orange or red, the urgent card (P2-12); otherwise a toast
+    if (ev.id === 'deteriorated') { if (ev.urgent) announceArrival(ev.enc); else toast(ev.text, 6500); }
+    else if (ev.impact) announceEvent(ev);
+    else toast(ev.text, 6500);
+  }
   if (shift.over && !shift._overNotified) {
     shift._overNotified = true;
     clearArrivals(); // no one else can be called: an open arrival card has nothing left to offer
@@ -857,6 +869,7 @@ function showNextNotice() {
 }
 
 function announceArrival(enc) {
+  if (arrivals.includes(enc)) return; // already queued for a card
   arrivals.push(enc);
   arrivals.sort((a, b) => TRIAGE[a.c.triage.priority].order - TRIAGE[b.c.triage.priority].order);
   // a red or orange arrival does not wait behind a calm card: an arrival card counts as "Depois",
@@ -895,17 +908,19 @@ function showNextArrival() {
   const pr = enc.c.triage.priority;
   const tri = TRIAGE[pr];
   const urgent = pr === 'red' || pr === 'orange';
+  // the same card for a patient who worsened while waiting (P1-07), with the reassessment instead of the complaint
+  const worse = enc.deterioratedAt != null;
   if (urgent) sfx.alarm();
   const own = popup(h('div', {},
-    h('span', { class: `arrival-tag${['yellow', 'orange', 'green'].includes(pr) ? ' on-light' : ''}`, style: { background: tri.color } }, `${urgent ? '🚨 ' : ''}Chegou: ${tri.label}`),
+    h('span', { class: `arrival-tag${['yellow', 'orange', 'green'].includes(pr) ? ' on-light' : ''}`, style: { background: tri.color } }, `${urgent ? '🚨 ' : ''}${worse ? 'Piorou na espera' : 'Chegou'}: ${tri.label}`),
     h('div', { class: 'arrival-name' }, enc.c.patient.name, ' ', h('span', { class: 'muted small' }, `· ${enc.c.patient.age}`)),
-    h('p', { class: 'arrival-complaint small' }, enc.c.triage.complaint),
+    h('p', { class: 'arrival-complaint small' }, worse ? `Reclassificação de risco às ${clockAt(enc.deterioratedAt)} (antes: ${TRIAGE[enc.arrivalPriority].label}). ${enc.c.triage.reassessment}` : enc.c.triage.complaint),
   ), {
     className: `arrival${urgent ? '' : ' compact'}`,
     blocking: urgent,
     timeout: urgent ? 0 : ARRIVAL_AUTO_CLOSE_MS,
     accent: tri.color,
-    label: `Novo paciente: ${enc.c.patient.name}`,
+    label: worse ? `Paciente piorou na espera: ${enc.c.patient.name}` : `Novo paciente: ${enc.c.patient.name}`,
     // no static primary: the next-step highlight marks the answer and follows the room (game/nextstep.js)
     actions: [
       { label: 'Atender agora', step: 'attend', onclick: () => attendNow(enc) },
@@ -1067,7 +1082,7 @@ function renderChartNow() {
   const pane = h('div', { class: 'pane', id: 'chart-panel', role: 'tabpanel', 'aria-labelledby': tabId(tab), tabindex: '-1', 'data-focus-fallback': '', 'data-focus-group': `pane-${tab}`, style: `--tab: ${CHART_TABS.find((t) => t.id === tab).color}` }, paneFor(enc));
   mount(ui.chart,
     h('div', { class: 'chart-head' },
-      h('span', { class: 'triage-dot', role: 'img', 'aria-label': `Classificação: ${tri.label}`, style: { background: tri.color }, title: tri.label }),
+      h('span', { class: 'triage-dot', role: 'img', 'aria-label': `Classificação de risco: ${tri.label}${enc.deterioratedAt != null ? `, reclassificado às ${clockAt(enc.deterioratedAt)}` : ''}`, style: { background: tri.color }, title: tri.label }),
       h('div', { class: 'patient-id' },
         h('div', { class: 'patient-name' }, c.patient.name, ' ', h('span', { class: 'patient-meta' }, `· ${c.patient.age} · ${c.patient.sex === 'F' ? 'Fem.' : 'Masc.'}`)),
         h('div', { class: 'small muted' }, c.patient.companion ? `Acompanhante: ${c.patient.companion.name}` : 'Desacompanhado(a)', c.type === 'follow_up' ? ' · Consulta de retorno' : ''),
@@ -1146,6 +1161,10 @@ function paneFor(enc) {
       h('div', { class: 'complaint' }, c.triage.complaint),
       h('div', { class: 'vitals' }, Object.entries(c.triage.vitals).map(([k, v]) => h('div', { class: 'vital' }, h('span', {}, k), h('b', {}, v)))),
       c.triage.note ? h('p', { class: 'small' }, '📝 ', c.triage.note) : null,
+      enc.deterioratedAt != null ? h('div', { class: 'reassess-note' },
+        h('h4', {}, `🔁 Reclassificação de risco às ${clockAt(enc.deterioratedAt)}: ${TRIAGE[enc.arrivalPriority].label} → ${TRIAGE[c.triage.priority].label}`),
+        h('p', { class: 'small' }, c.triage.reassessment),
+        h('p', { class: 'small muted' }, 'Os sinais vitais acima são os da reavaliação.')) : null,
       c.previousNote ? h('div', { class: 'doc' }, h('h4', {}, '📄 ', c.previousNote.title), c.previousNote.text) : null,
       c.counterReference ? h('div', { class: 'doc' }, h('h4', {}, '📨 ', c.counterReference.title), c.counterReference.text) : null,
     ];
@@ -1167,7 +1186,10 @@ function paneFor(enc) {
       regionsFor(c, enc.examined).map((g) => h('div', { class: 'opt-group region-group', 'data-region-group': g.id },
         h('h5', {}, g.label),
         g.done.map((p) => h('div', { class: 'finding' }, h('b', {}, p.label), p.finding)),
-        g.left.length ? h('div', { class: 'opts' }, g.left.map((p) => h('button', { class: 'opt', 'data-focus': `px:${p.id}`, ...previewCost(ACTION_COST.physical), onclick: () => doExamine(enc, p.id) }, '🩺 ', p.label))) : null)),
+        g.left.length ? h('div', { class: 'opts' }, g.left.map((p) => {
+          const reassess = enc.needsReassessment && enc.reassessItem.id === p.id;
+          return h('button', { class: `opt${reassess ? ' reassess' : ''}`, 'data-focus': `px:${p.id}`, 'data-step': reassess ? 'reassess' : undefined, ...previewCost(ACTION_COST.physical), onclick: () => doExamine(enc, p.id) }, reassess ? '🔁 ' : '🩺 ', p.label, reassess ? ' (reavaliar)' : '');
+        })) : null)),
       c.physical.every((p) => enc.examined.has(p.id)) ? h('p', { class: 'muted' }, 'Exame físico completo. Siga para os exames ou para a decisão.') : null,
     ];
   }
@@ -1202,10 +1224,20 @@ function paneFor(enc) {
       enc.dxOptions.map((o) => h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'dx', 'data-focus': `dx:${o.id}`, value: o.id, checked: decision.dx === o.id, onchange: () => { decision.dx = o.id; } }), h('span', {}, o.label))),
       h('h5', { class: 'section-title', style: { marginTop: '16px' } }, 'Conduta'),
       enc.cdOptions.map((o) => h('label', { class: 'choice' }, h('input', { type: 'radio', name: 'cd', 'data-focus': `cd:${o.id}`, value: o.id, checked: decision.cd === o.id, onchange: () => { decision.cd = o.id; } }), h('span', {}, o.label))),
-      h('div', { style: { marginTop: '14px' } }, h('button', { class: 'btn', 'data-step': 'finish', onclick: () => confirmFinish(enc) }, '✔ Finalizar atendimento')),
+      reassessLock(enc),
+      h('div', { style: { marginTop: '14px' } }, h('button', { class: 'btn', 'data-step': 'finish', disabled: enc.needsReassessment, 'aria-describedby': enc.needsReassessment ? 'reassess-lock' : undefined, onclick: () => confirmFinish(enc) }, '✔ Finalizar atendimento')),
     ];
   }
   return null;
+}
+
+/** Why the decision waits (P1-07): the patient worsened while waiting and must be reassessed first. Visible text,
+ *  not only a disabled button. */
+function reassessLock(enc) {
+  if (!enc.needsReassessment) return null;
+  return h('p', { class: 'reassess-lock', id: 'reassess-lock' },
+    `🔁 ${enc.c.patient.name} piorou na espera e foi reclassificado(a) às ${clockAt(enc.deterioratedAt)}. Reavalie antes de decidir: `,
+    h('b', {}, enc.reassessItem.label), ' (Exame físico).');
 }
 
 const dxLabel = (enc, id) => enc.c.diagnosis.options.find((o) => o.id === id)?.label;
@@ -1311,6 +1343,7 @@ function sendToWait(enc) {
 
 /** Finishing is final, so it asks first (P1-08): the choice, results still out, and that it cannot be reopened. */
 function confirmFinish(enc) {
+  if (enc.needsReassessment) { toast(`Reavalie ${enc.c.patient.name} antes de decidir: ${enc.reassessItem.label}.`); return; }
   if (!decision.dx || !decision.cd) { toast('Escolha a hipótese diagnóstica e a conduta.'); return; }
   const pend = enc.pendingExams(shift.clock).length;
   const m = modal(h('div', {},
@@ -1328,10 +1361,10 @@ function confirmFinish(enc) {
 }
 
 function finishEncounter(enc) {
-  if (!decision.dx || !decision.cd || enc.status === 'done') return;
+  if (!decision.dx || !decision.cd || enc.status === 'done' || enc.needsReassessment) return;
   const prevLevel = levelOf(state.xp).number;
   const result = enc.score({ diagnosisId: decision.dx, conductId: decision.cd, now: shift.clock, excusedWait: shift.excusedWait(enc) });
-  result.chosen = { dx: decision.dx, cd: decision.cd, hx: enc.hypothesis?.dx ?? null };
+  result.chosen = { dx: decision.dx, cd: decision.cd, hx: enc.hypothesis?.dx ?? null, deteriorated: enc.deterioratedAt != null };
   shift.finish(enc, result);
   sheet = 'half'; queueOpen = true;
   let earned = [];
@@ -1352,6 +1385,7 @@ function reportUrl(c, chosen) {
   const body = [
     `**Caso:** \`${c.id}\` (${SPECIALTIES[c.specialty].label})`,
     `**Unidade:** ${shift.unit.name} (\`${shift.unit.type}\`)`,
+    ...(chosen.deteriorated ? ['**Estado:** piorou na espera (reclassificado); respostas sobre o quadro piorado'] : []),
     `**Meu diagnóstico:** \`${chosen.dx}\` (${c.diagnosis.options.find((o) => o.id === chosen.dx)?.label})`,
     ...(chosen.hx ? [`**Minha hipótese de trabalho:** \`${chosen.hx}\` (${c.diagnosis.options.find((o) => o.id === chosen.hx)?.label})`] : []),
     `**Minha conduta:** \`${chosen.cd}\` (${c.conduct.options.find((o) => o.id === chosen.cd)?.label})`,
@@ -1417,7 +1451,9 @@ function showFeedback(enc, r, earned, leveled) {
     h('p', {}, h('b', {}, 'Diagnóstico: '), correctDx),
     h('p', {}, h('b', {}, 'Conduta esperada: '), cdLabel),
     c.timeCritical ? h('p', { class: 'small' }, '⏱ ', c.timeCritical.reason) : null,
+    r.deteriorated ? h('p', { class: 'small reclassified' }, `🔁 ${c.patient.name} piorou na espera: reclassificado(a) às ${clockAt(r.deteriorated.at)}, de ${TRIAGE[r.deteriorated.from].label} para ${TRIAGE[r.deteriorated.to].label}. O diagnóstico e a conduta esperados são os do quadro na reavaliação.`) : null,
     h('div', { class: 'teach' }, c.teaching),
+    r.deteriorated ? h('div', { class: 'teach' }, enc.base.deterioration.teaching) : null,
     h('details', {}, h('summary', { class: 'small' }, 'Referências'), h('ol', { class: 'refs' }, c.references.map((ref) => h('li', {}, ref)))),
     h('p', { class: 'small report-case' }, h('a', { href: reportUrl(c, r.chosen), target: '_blank', rel: 'noopener noreferrer' }, '⚠️ Relatar um problema neste caso'), ' (abre uma issue pública no GitHub; precisa de conta)'),
     earned.length ? h('div', { style: { marginTop: '12px' } }, h('h3', { style: { marginBottom: '8px' } }, 'Nova conquista!'), h('div', { class: 'badges' }, earned.map((id) => h('div', { class: 'badge new' }, h('span', { class: 'ic' }, BADGES[id].icon), h('div', {}, h('b', {}, BADGES[id].name), h('div', { class: 'small muted' }, BADGES[id].desc)))))) : null,
@@ -1520,6 +1556,7 @@ function nextStepView() {
       canExamine: enc.c.physical.some((p) => !enc.examined.has(p.id)),
       pending: enc.pendingExams(shift.clock).length,
       needsHypothesis: needsHypothesis(enc),
+      needsReassessment: enc.needsReassessment,
     } : null,
     next: next ? callKind(next) : null,
     canWait: waitButtonShown(q),

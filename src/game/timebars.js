@@ -16,11 +16,15 @@ export function consultBar(enc, cost = 0) {
   return { left, cut: Math.min(left, Math.max(0, cost) / goal), pct: Math.round((enc.minutesSpent / goal) * 100), over: enc.minutesSpent > goal, leftMinutes: Math.max(0, goal - enc.minutesSpent) };
 }
 
+// Wait thresholds keep the priority at arrival after a reclassification (P1-07), and a worsened patient never leaves.
+const arrivalPr = (enc) => enc.arrivalPriority ?? enc.c.triage.priority;
+const leaveFor = (enc) => (enc.deterioratedAt == null ? leaveAt(arrivalPr(enc)) : null);
+
 /** Where a waiting patient stands: 'ok', 'late' (past the scaled Manchester target), 'impatient' or 'left'. */
 export function waitStage(enc, now) {
   if (enc.status === 'left') return 'left';
   if (enc.impatient) return 'impatient';
-  if (enc.firstSeenAt == null && enc.arrivedAt != null && Math.min(now, SHIFT_MINUTES) - enc.arrivedAt > scaledTarget(enc.c.triage.priority)) return 'late';
+  if (enc.firstSeenAt == null && enc.arrivedAt != null && Math.min(now, SHIFT_MINUTES) - enc.arrivedAt > scaledTarget(arrivalPr(enc))) return 'late';
   return 'ok';
 }
 const STAGE_ORDER = ['ok', 'late', 'impatient', 'left'];
@@ -31,20 +35,21 @@ const STAGE_ORDER = ['ok', 'late', 'impatient', 'left'];
  *  threshold. `impatience` is null when that threshold is the bar's end. Null once the patient was called. */
 export function patienceBar(enc, now) {
   if (enc.firstSeenAt != null || enc.arrivedAt == null) return null;
-  const pr = enc.c.triage.priority;
-  const end = leaveAt(pr) ?? impatienceAt(pr);
+  const pr = arrivalPr(enc);
+  const leave = leaveFor(enc);
+  const end = leave ?? impatienceAt(pr);
   // like Shift.checkWaiting, a wait stops counting when the patient leaves or the shift ends
   const wait = Math.max(0, Math.min(now, enc.leftAt ?? now, SHIFT_MINUTES) - enc.arrivedAt);
   return {
     left: clamp01(1 - wait / end),
     target: clamp01(1 - scaledTarget(pr) / end),
-    impatience: leaveAt(pr) != null ? clamp01(1 - impatienceAt(pr) / end) : null,
+    impatience: leave != null ? clamp01(1 - impatienceAt(pr) / end) : null,
     stage: waitStage(enc, now),
     // the same thresholds as clock minutes, for screen readers (P2-11); null when it falls after the end of the shift
     at: {
       target: within(enc.arrivedAt + scaledTarget(pr)),
       impatience: within(enc.arrivedAt + impatienceAt(pr)),
-      leave: leaveAt(pr) != null ? within(enc.arrivedAt + leaveAt(pr)) : null,
+      leave: leave != null ? within(enc.arrivedAt + leave) : null,
     },
   };
 }
@@ -54,7 +59,7 @@ export function patienceBar(enc, now) {
 export function queueSummary(queue, now) {
   let impatient = 0, leaving = 0;
   for (const e of queue) {
-    const limit = leaveAt(e.c.triage.priority);
+    const limit = leaveFor(e);
     const wait = Math.min(now, SHIFT_MINUTES) - e.arrivedAt;
     // like Shift.queuePaid: a threshold past the end of the shift never fires, so nobody is about to leave then
     if (e.status === 'waiting' && e.firstSeenAt == null && limit != null && wait > limit - SOON_MARGIN && e.arrivedAt + limit < SHIFT_MINUTES) leaving++;

@@ -806,6 +806,71 @@ try {
   console.log('✔ arrival popups: details, non-blocking "Depois", auto-dismiss, red "Atender agora" pauses with progress kept');
   await page.locator('.topbar .btn.ghost').first().click(); // ←: leave the shift
   await page.getByRole('button', { name: 'Sair', exact: true }).click();
+  // deterioration while waiting (P1-07): a test-only fixture case (tools/fixtures, never in CASES) is put in the live
+  // queue from the test, so the shipped app has no hook for it. Left waiting past its point, the patient is reclassified:
+  // the urgent card, the queue and the waiting room show the new color; the decision waits for the reassessment.
+  {
+    await page.locator('.unit').nth(1).click(); // UPA
+    await page.locator('.spec').first().click();
+    await page.getByRole('button', { name: /Começar plantão/ }).click();
+    await page.waitForSelector('.game');
+    const fx = await page.evaluate(async () => {
+      const { fixtureCase } = await import('./tools/fixtures/deterioration-case.mjs');
+      const { Encounter } = await import('./src/game/encounter.js');
+      const { deteriorateAt } = await import('./src/game/deterioration.js');
+      const s = window.__plantao.shift;
+      s.pendingEvents = []; // no random event on this run (lesson L69)
+      for (const e of s.upcoming()) e.arrivedAt = s.endsAt - 1;
+      const e = new Encounter(fixtureCase('orange'), s.unit.type);
+      e.arrivedAt = s.clock;
+      e._arrivalNotified = true;
+      s.encounters.unshift(e);
+      return { name: e.c.patient.name, at: s.clock + Math.floor(deteriorateAt('orange')) + 1 };
+    });
+    const per = 10000; // REAL_SECONDS_PER_MINUTE in ms
+    await page.evaluate((ms) => window.__plantao.clock.step(ms), (fx.at - 1) * per);
+    if (await page.evaluate(() => window.__plantao.shift.encounters[0].deterioratedAt) != null) throw new Error('the fixture patient worsened before the point');
+    await page.evaluate((ms) => window.__plantao.clock.step(ms), per);
+    await page.locator('.popup-wrap.blocking .popup.arrival').waitFor();
+    const label = clockLabelAt(fx.at);
+    const cardText = await arrivalCard.innerText();
+    if (![fx.name, 'Piorou na espera', 'Emergência', label, 'Muito urgente', 'Reavaliação de teste'].every((t) => cardText.includes(t))) throw new Error(`worsening card misses the patient, the new label, the time or the note: ${cardText}`);
+    const qcard = await page.locator('.qcard', { hasText: fx.name }).innerText();
+    if (!qcard.includes('Emergência') || !qcard.includes(`Reclassificado(a) às ${label} (antes: Muito urgente)`)) throw new Error(`the queue card does not show the reclassification: ${qcard}`);
+    if (!(await page.locator('.qcard').first().innerText()).includes(fx.name)) throw new Error('the worsened patient is not first in the queue');
+    const seated = await page.evaluate(() => document.querySelector('.waiting-canvas')?.dataset.seated ?? '');
+    if (!seated.split(' ').includes('#d93a3a')) throw new Error(`the waiting room does not seat the patient in red: ${seated}`);
+    if (SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: `${SHOTS}/09b-piora-na-espera.png` }); }
+    await arrivalCard.getByRole('button', { name: 'Atender agora' }).click();
+    await page.locator('.popup-wrap').waitFor({ state: 'detached' }); // the card has slid out (screenshots below)
+    if (await page.evaluate(() => window.__plantao.shift.current?.c.patient.name) !== fx.name) throw new Error('"Atender agora" did not bring the worsened patient in');
+    await expectStep('tab:triage', 'worsened patient just called');
+    const note = await page.locator('.pane .reassess-note').innerText();
+    if (!note.includes(`Reclassificação de risco às ${label}`) || !note.includes('Muito urgente → Emergência')) throw new Error(`the triage tab does not show the reclassification: ${note}`);
+    if (!(await page.locator('.pane .vitals').innerText()).includes('80/50')) throw new Error('the triage tab does not show the vital signs of the reassessment');
+    await page.getByRole('tab', { name: /Decisão/ }).click();
+    await expectStep('tab:physical', 'decision tab before the reassessment');
+    if (!(await page.locator('[data-step=finish]').isDisabled())) throw new Error('the decision can be finished before the reassessment');
+    const lock = await page.locator('.pane .reassess-lock').innerText();
+    if (!/piorou na espera/.test(lock) || !lock.includes('Pele')) throw new Error(`the locked decision does not say why: ${lock}`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/09c-reavaliar.png` });
+    await page.getByRole('tab', { name: /Exame físico/ }).click();
+    await expectStep('reassess', 'physical exam tab before the reassessment');
+    await page.locator('[data-step=reassess]').click();
+    if (!(await page.locator('.pane .finding', { hasText: 'Pele de teste depois da piora' }).count())) throw new Error('the reassessment does not show the worsened finding');
+    await page.getByRole('tab', { name: /Decisão/ }).click();
+    if (await page.locator('.pane .reassess-lock').count() || await page.locator('[data-step=finish]').isDisabled()) throw new Error('the decision is still locked after the reassessment');
+    await page.locator('input[name=dx][value="dx_b"]').check();
+    await page.locator('input[name=cd][value="cd_b"]').check();
+    await page.locator('[data-step=finish]').click();
+    await page.locator('.modal-back.confirm-finish').getByRole('button', { name: /Confirmar/ }).click();
+    const fb = await page.locator('.modal-back.feedback').innerText();
+    if (!fb.includes(`Piorou na espera: reclassificado(a) às ${label}`) || !fb.includes('Diagnóstico correto') || !fb.includes('Texto de ensino de teste da piora')) throw new Error(`the feedback does not score or explain the worsened case: ${fb}`);
+    await page.locator('[data-step=feedback-next]').click();
+    console.log(`✔ deterioration: reclassified at ${label}, urgent card, queue and waiting room in red, decision locked until reassessed, scored on the worsened case`);
+    await page.locator('.topbar .btn.ghost').first().click(); // ←: leave the shift
+    await page.getByRole('button', { name: 'Sair', exact: true }).click();
+  }
   // random events (P1-09): a system-down event scheduled on the live shift shows its popup and the effect chip,
   // and each action costs extra shift time while it lasts
   await page.removeLocatorHandler(eventCard);
@@ -1237,7 +1302,7 @@ async function accessibility() {
       hotspots: [...document.querySelectorAll('.hotspot')].map((b) => `${b.getAttribute('aria-label')} ${b.textContent}`),
     }));
     if (!sr.meters.length || sr.meters.some((t) => !/\d\d:\d\d|Resultado liberado/.test(t) || /\bmin/.test(t))) fail(`meter texts: ${JSON.stringify(sr.meters)}`);
-    if (!sr.canvas.includes(sr.name) || !/^Classificação: \S/.test(sr.triage) || !/^Relógio do plantão: \d\d:\d\d, termina às \d\d:\d\d$/.test(sr.clock)) fail(`labels: ${JSON.stringify(sr)}`);
+    if (!sr.canvas.includes(sr.name) || !/^Classificação de risco: \S/.test(sr.triage) || !/^Relógio do plantão: \d\d:\d\d, termina às \d\d:\d\d$/.test(sr.clock)) fail(`labels: ${JSON.stringify(sr)}`);
     if (sr.hotspots.some((t) => /\bmin/.test(t))) fail(`a hotspot speaks of minutes: ${sr.hotspots}`);
     // decide and finish; the confirmation and the feedback keep the keyboard, Escape closes the feedback
     await press('[data-step=decide]');
