@@ -21,7 +21,7 @@
 - The kind is not shown to the player.
 - The correct option carries `kind: 'correct'` and each `acceptable` option `kind: 'acceptable'`, matching the list's `correct` and `acceptable` fields (the game reads the fields; P0-05 makes the kind the only record). They sit outside the count of two plausible and one or two clearly wrong.
 - If the case does not show why a plausible option is wrong, change the option or its kind. Do not add a finding only to justify the tag.
-- `npm run validate` checks the mix (`tools/distractor-mix.mjs`). An unknown `kind`, or a `kind` that disagrees with `correct` or `acceptable`, is an error.
+- `npm run validate` fails when a list is off the mix or an option has no kind (`tools/distractor-mix.mjs`). An unknown `kind`, or a `kind` that disagrees with `correct` or `acceptable`, is an error.
 
 ## Language
 

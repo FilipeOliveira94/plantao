@@ -7,7 +7,7 @@ export const OPTION_KINDS = ['correct', 'acceptable', ...DISTRACTOR_KINDS];
 export const MAX_OPTIONS = 5;
 
 /** Checks one option list. `schema` holds malformed tags (always errors): an unknown kind, or a kind that disagrees
- *  with `correct` or `acceptable`. `mix` holds a wrong count or a missing tag (warnings until every case is tagged). */
+ *  with `correct` or `acceptable`. `mix` holds a wrong count or a missing tag (also errors since P1-10 tagged every case). */
 export function distractorMix(block) {
   const schema = [];
   const mix = [];

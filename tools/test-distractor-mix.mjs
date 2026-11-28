@@ -87,8 +87,8 @@ test('no clearly wrong option, or three, are reported', () => {
   assert.match(distractorMix(block(['c', P, P, W, W, W])).mix.join(), /3 clearly wrong, needs 1 or 2/);
 });
 
-// The specialties already tagged (one PR each); the validator turns the mix into an error once all three are in.
-for (const specialty of ['internal-medicine', 'pediatrics']) {
+// Every case, one test per specialty (each was tagged in its own PR); validate-cases also errors on the mix.
+for (const specialty of ['internal-medicine', 'pediatrics', 'picu']) {
   test(`every ${specialty} case passes the distractor mix`, () => {
     const off = CASES.filter((c) => c.specialty === specialty).flatMap((c) => ['diagnosis', 'conduct'].flatMap((k) => {
       const { schema, mix } = distractorMix(c[k]);
