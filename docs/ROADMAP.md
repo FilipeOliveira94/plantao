@@ -32,6 +32,7 @@ Other things found while reading: `AGENTS.md` said 14 cases, but there are 23 (8
 | Endless random cases | A long-term issue, not scheduled: a major change for an established product. | P7-05 |
 | Career stats | After the MVP: not needed in v0.x. | P3-13 |
 | MVP hosting | GitHub Pages for the static MVP, before the P3 work; a legal review comes first. Cloudflare Pages stays for when the backend arrives. | P0-03, P0-04, P5-02 |
+| Release scopes | P0-04 is a private release: link shared with friends, not advertised, `noindex`. A public release waits for P0-07 and the lawyer items in `docs/LEGAL-REVIEW.md`. | P0-04, P0-07, P4-06 |
 
 ## User feedback, 2026-11-26
 
@@ -72,6 +73,7 @@ Each note was checked against the open issues. Where an issue already covered it
 | --- | --- |
 | A comment on every option saying why it is right or wrong | New: P3-19, after P1-10. Wider than P3-06, which covers only the wrong option the player chose. |
 | Tag the correct option with a kind too, for one standard | P1-10 tags `correct` and `acceptable` alongside the fields, checked for agreement. New: P0-05 makes the kind the only record, later. |
+| A lay mode for non-physicians who like games and problem solving | New: P7-07, an idea, blocked until its legal scope is cleared (`docs/LEGAL-REVIEW.md`). |
 
 ## P0: Foundations
 
@@ -79,9 +81,11 @@ Each note was checked against the open issues. Where an issue already covered it
 | --- | --- | --- | --- | --- | --- |
 | [P0-01](https://github.com/FilipeOliveira94/plantao/issues/8) | CI on every PR | GitHub Actions runs `npm run validate` and `npm run test:e2e`. | Med/Med | Md/Md | none |
 | [P0-02](https://github.com/FilipeOliveira94/plantao/issues/9) | Sync `AGENTS.md` with reality | Fix the case count, point the roadmap section to this file. | Lo/Lo | Sm/Sm | none |
-| [P0-03](https://github.com/FilipeOliveira94/plantao/issues/105) | Brazilian law and regulations review | Before the game is public: CFM resolutions (publicity, telemedicine, educational content vs. medical advice), ECA for pediatric cases, drug names, copyright of quoted references, the Manchester Triage System name and license, SUS and Ministry names, LGPD and Marco Civil for player data. Writes `docs/LEGAL-REVIEW.md` with source, applies or not, and action; each action gets an issue; lawyer-only items are marked. Drafts a disclaimer if needed. No code. | Hi/- | Md/- | none |
-| [P0-04](https://github.com/FilipeOliveira94/plantao/issues/106) | Host the MVP on GitHub Pages | The static game served at `filipeoliveira94.github.io/plantao/`, deployed only from `main`, working under the sub-path, with the P0-03 disclaimer if it asks for one. README gets the link. Cloudflare Pages (P5-02) replaces it when the backend arrives. | Hi/- | Md/- | P0-03 |
+| [P0-03](https://github.com/FilipeOliveira94/plantao/issues/105) | Brazilian law and regulations review | Before the game is public: CFM resolutions (publicity, telemedicine, educational content vs. medical advice), ECA for pediatric cases, drug names, copyright of quoted references, the Manchester Triage System name and license, SUS and Ministry names, LGPD and Marco Civil for player data. Writes `docs/LEGAL-REVIEW.md` with source, applies or not, and action; each action gets an issue; lawyer-only items are marked. Drafts a disclaimer if needed. No code. Result: [`docs/LEGAL-REVIEW.md`](LEGAL-REVIEW.md). | Hi/Hi | Md/Md | none |
+| [P0-04](https://github.com/FilipeOliveira94/plantao/issues/106) | Host the MVP on GitHub Pages | The static game served at `filipeoliveira94.github.io/plantao/`, deployed only from `main`, working under the sub-path, as a private release (`docs/LEGAL-REVIEW.md`, "Release scopes"): the approved disclaimer and privacy note, a contact channel, `<meta name="robots" content="noindex">`, and "classificação de risco" instead of "(Manchester)" in player text. The link is shared with friends, not advertised; the README gets it only at public release. Cloudflare Pages (P5-02) replaces it when the backend arrives. | Hi/- | Md/- | P0-03, P4-06 |
 | [P0-05](https://github.com/FilipeOliveira94/plantao/issues/126) | Option kind as the only record of the answer | Drop the `correct` and `acceptable` fields from the option lists and have scoring, the hypothesis step, the feedback screens, E2E and the unit tests read each option's `kind` (P1-10). The answers do not change; a script checks every case before and after. An engine PR, apart from content PRs. | Hi/- | Md/- | P1-10 |
+| [P0-06](https://github.com/FilipeOliveira94/plantao/issues/122) | Content rules from the legal review | `docs/MEDICAL-CONTENT.md` gets the rules from `docs/LEGAL-REVIEW.md`: fictional people with no identifying detail, minors included; generic (DCB) drug names, no brands; references cited, never copied (no tables, figures or flowcharts); no Manchester flowcharts; no official logos. A sweep of the current cases; an optional validator check for brand names. | Hi/- | Sm/- | P0-03, P1-10 |
+| [P0-07](https://github.com/FilipeOliveira94/plantao/issues/123) | Age rating for the web build | Find which self-classification route (Portaria MJSP 502/2021 art. 45) applies to a free web game outside app stores, and what Portaria 1.048/2025 changes; if a rating is due, show it. Needs a lawyer or the Ministry's answer. Merges before any public release or advertising; not needed for the private release (P0-04). | Hi/- | Sm/- | P0-03 |
 
 ## P1: A fair core loop with consequences
 
@@ -151,7 +155,7 @@ Each note was checked against the open issues. Where an issue already covered it
 | [P4-03](https://github.com/FilipeOliveira94/plantao/issues/39) | Scene backdrop per unit | The room shows where it is: view through the window, weather and light (rain in Belém, cold light in Curitiba), furniture and wear matching the unit type. | Lo/- | Md/- | P4-01 |
 | [P4-04](https://github.com/FilipeOliveira94/plantao/issues/40) | Small-town units | Add units outside state capitals (a rural health post, a small-town hospital) with the resources they would really have. | Med/- | Sm/- | P4-03 |
 | [P4-05](https://github.com/FilipeOliveira94/plantao/issues/41) | Background music per unit | An original chiptune track per unit, synthesized with WebAudio, with rainy versions (the music plus rain) and a volume control. Replaced the first scope (rain, fans, PICU monitors, waiting-room noise) at Filipe's request. | Lo/Lo | Sm/Sm | none |
-| [P4-06](https://github.com/FilipeOliveira94/plantao/issues/75) | Fictional unit names | Units keep their real city and state but get invented names; today three use real neighborhoods and may match real services. The rule goes in the docs so new units follow it. | Lo/- | Sm/- | none |
+| [P4-06](https://github.com/FilipeOliveira94/plantao/issues/75) | Fictional unit names | Units keep their real city and state but get invented names; today three use real neighborhoods and may match real services, and "Hospital Universitário" in Porto Alegre may read as a real one. The rule goes in the docs so new units follow it. Runs before P0-04 (`docs/LEGAL-REVIEW.md`). | Lo/- | Sm/- | none |
 
 ## P5: Online features (need the backend decision)
 
@@ -187,15 +191,16 @@ Each note was checked against the open issues. Where an issue already covered it
 | [P7-04](https://github.com/FilipeOliveira94/plantao/issues/79) | Cases that worsen, up to cardiac arrest | Cases that grow in complexity over the stages (sepsis to shock, asthma to respiratory failure), including an arrest stage that follows current ACLS/PALS. | Hi/- | Lg/- | P7-01, P3-07 |
 | [P7-05](https://github.com/FilipeOliveira94/plantao/issues/80) | Endless random cases (long-term) | Not scheduled. Cases generated from vetted templates that vary age, weight, vitals and history within the template's evidence. Starts with an ADR on the template model, review and whether LLM generation is allowed. Generated cases also feed endless mode (P3-15) and quick mode (P3-16). | Hi/- | Lg/- | P6-01, P7-01 |
 | [P7-06](https://github.com/FilipeOliveira94/plantao/issues/112) | AI-driven live consultation (idea, long-term) | Not scheduled, not settled. The player talks freely and an AI patient answers only from the case's facts. Starts with an ADR: fit with the case model, backend for the API key, LLM egress and consent, scoring of free questions, cost and fallback. | Hi/- | Lg/- | P5-01, P0-03 |
+| [P7-07](https://github.com/FilipeOliveira94/plantao/issues/129) | Lay mode for non-physicians (idea, blocked on legal clearance) | Not scheduled, not cleared. A mode for people who like games and problem solving but can't answer the cases with medical knowledge, which could lead them on to the doctor mode. Will not be implemented until its legal scope is cleared (`docs/LEGAL-REVIEW.md`, "Possible future: lay mode"): a lawyer's view on the Ato Médico and the ECA Digital, P0-07 merged after a public release, a content design with no doses, drug names or prescriptions, and Filipe's go-ahead. | Hi/- | Lg/- | P0-07 |
 
 ## Suggested order
 
 1. Quick wins that fix what the playtest noticed first: P1-01, P1-02, P2-05, P2-06, P3-02, P0-01, P0-02, P4-06.
-2. Go public before the P3 work: P0-03, then P0-04.
+2. Go online before the P3 work: P0-03, P4-06, then P0-04 as a private release. Before a public release or advertising: P0-07 and the lawyer items in `docs/LEGAL-REVIEW.md`. P0-06 can follow at any time, since P1-10 has merged.
 3. Make time matter: P1-04, P1-05, P1-06, P1-11, P1-12, P1-13, then P2-02, P2-03 and P2-12 to show it.
 4. Make the screen lead the player: P2-01, P2-07, P2-04, then P2-08.
 5. Keep the player: P3-12, P3-01, P3-04, P3-14, P3-09, P3-03, P3-05, P3-10, P3-11. P3-13 comes after the MVP. New modes and community: P3-17, P3-18, P3-15, P3-16.
 6. Content fairness, in parallel as review capacity allows: P1-03, P1-10, P3-06, P3-19, P6-01, P6-08.
 7. Place and polish: P4, P2-09 to P2-11.
 8. Online: P5, starting with the ADR (P5-01).
-9. Clinical course: P7-01, then P7-02, P7-03 and P7-04. P3-07 before P7-04. P7-05 and P7-06 are long-term and not scheduled.
+9. Clinical course: P7-01, then P7-02, P7-03 and P7-04. P3-07 before P7-04. P7-05 and P7-06 are long-term and not scheduled. P7-07 waits for legal clearance.
