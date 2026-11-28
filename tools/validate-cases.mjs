@@ -18,9 +18,8 @@ const SHORT_RATIO = 0.6; // the other options average less than 60% of the corre
 const balanced = { off: 0, total: 0 };
 const balance = (id, msg) => (BALANCE_IS_ERROR ? err(id, msg) : warn.push(`[${id}] ${msg}`));
 // Distractor mix: 2 plausible and 1 or 2 clearly wrong per list, at most 5 options (P1-10, tools/distractor-mix.mjs).
-// Warnings while the specialty PRs tag the cases; the last of them sets MIX_IS_ERROR to true. A malformed tag is
-// always an error.
-const MIX_IS_ERROR = false;
+// An error since every case is tagged (P1-10); a malformed tag is always an error.
+const MIX_IS_ERROR = true;
 const mixed = { off: 0 };
 const mixIssue = (id, msg) => (MIX_IS_ERROR ? err(id, msg) : warn.push(`[${id}] ${msg}`));
 
