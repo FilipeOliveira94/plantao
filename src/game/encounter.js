@@ -213,6 +213,8 @@ export class Encounter {
 
   /** Final score. Returns a detailed object for the feedback screen. */
   score({ diagnosisId, conductId, now, excusedWait = 0 }) {
+    // the decision waits for the reassessment of a worsened patient (P1-07); the screen locks it, this keeps any route honest
+    if (this.needsReassessment) throw new Error(`reassess ${this.reassessItem.id} before scoring ${this.c.id}`);
     const c = this.c;
     const lines = [];
     let pts = 0;

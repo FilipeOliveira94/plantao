@@ -170,6 +170,7 @@ test('reassessment: the decision waits for the path item, examined at the usual 
   s.call(e);
   assert.equal(e.needsReassessment, true);
   assert.equal(e.reassessItem.id, 'pele');
+  assert.throws(() => e.score({ diagnosisId: 'dx_b', conductId: 'cd_b', now: s.clock }), /reassess pele/, 'no score before the reassessment');
   const before = e.minutesSpent;
   s.current.examine('geral');
   assert.equal(e.needsReassessment, true, 'another item does not count');
