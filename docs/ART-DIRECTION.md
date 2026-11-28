@@ -39,6 +39,14 @@ The room's window and, later, the area behind the room show where the unit is. A
 
 Furniture and wear inside the room follow the unit type: a UBS has a wooden desk and a stretcher, a PICU has bed, monitors and pumps. Wear (faded paint, a taped poster) is allowed and expected in public units, but never as a joke.
 
+## Unit names
+
+A unit has a real city and state (`city`, `uf` in `src/data/catalog.js`) and an invented name. The name keeps the unit type as a prefix ("UBS", "UPA 24h", "Hospital Geral", "Hospital Infantil", "UTI Pediátrica —") followed by an invented place word.
+
+- Never use a real neighborhood, street, saint or person of that city, and never a generic name that reads as a real institution there ("Hospital Universitário", "Hospital de Clínicas", "Santa Casa", "Hospital Municipal").
+- Before adding a name, search it with the city (for example `"Hospital Geral Pedra Lilás" Belo Horizonte`, and the CNES registry when in doubt). If any real health service, or a well-known hospital with a close name, comes up, pick another.
+- Keep the unit `id` stable when a name changes: the save refers to units by id only.
+
 ## Building scale per unit type
 
 A building is drawn at the scale it really has. A small health post is not a tower block.
