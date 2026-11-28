@@ -34,13 +34,13 @@ The findings split into two scopes, because how far the open rows reach in pract
 | Contact channel (Decreto 8.771 art. 16-A II) | **Blocking** (P0-04). | Same. |
 | No affiliation with the Manchester group, the GBCR, the Ministério da Saúde or the SUS | **Blocking**, in the disclaimer (P0-04). | Same. |
 | Audience line, "feito para médicos e estudantes de medicina" (ECA Digital) | **Blocking**, in the disclaimer (P0-04). | Same. |
-| `noindex` and no advertising (ECA Digital "acesso provável", Decreto 8.771 art. 16-A) | **Blocking** (P0-04). | Removed on purpose, and the README gets the game's link, once P0-06 and the lawyer items are done. That change is what starts this scope. |
+| `noindex` and no advertising (ECA Digital "acesso provável", Decreto 8.771 art. 16-A) | **Blocking** (P0-04). | Removed on purpose, and the README gets the game's link, once P0-07 and the lawyer items are done. That change is what starts this scope. |
 | "Manchester" in player text (Lei 9.279/1996 art. 132 IV) | Cheap fix in P0-04: player text says "classificação de risco". The name stays only in the no-affiliation line. | Same. |
 | Unit names that may match real services (Código Civil arts. 17, 52) | Cheap fix before P0-04: [P4-06](https://github.com/FilipeOliveira94/plantao/issues/75) renames the four units. | Same; new units follow the P4-06 rule. |
 | Decreto 8.771 art. 16-A: legal representative and seat in Brazil | Not blocking. The contact channel covers item II, and the private scope keeps the exposure low. The text still sets no threshold. | ⚖ **Blocking:** a lawyer's view first. |
 | ECA Digital and Lei 14.852/2024: "acesso provável" by minors | Not blocking. The audience line and `noindex` mitigate it. | ⚖ **Blocking:** a lawyer's view first. |
-| Age rating (Portaria MJSP 502/2021, [P0-06](https://github.com/FilipeOliveira94/plantao/issues/123)) | Not blocking. | **Blocking:** P0-06 merges first, with a lawyer's view or the Ministry's answer. |
-| Content rules for cases ([P0-05](https://github.com/FilipeOliveira94/plantao/issues/122)) | Not blocking; today's cases already follow them. | Recommended first, so new cases follow them. |
+| Age rating (Portaria MJSP 502/2021, [P0-07](https://github.com/FilipeOliveira94/plantao/issues/123)) | Not blocking. | **Blocking:** P0-07 merges first, with a lawyer's view or the Ministry's answer. |
+| Content rules for cases ([P0-06](https://github.com/FilipeOliveira94/plantao/issues/122)) | Not blocking; today's cases already follow them. | Recommended first, so new cases follow them. |
 | Ato Médico art. 5 III, CFM publicity, ethics and AI rules | Not blocking: nobody named holds a CRM. | Same. ⚖ before v1.0 names a reviewer. |
 | LGPD, Marco Civil arts. 15 and 19, CDC, LBI, loot boxes, drug advertising, third-party assets | Do not apply: nothing is collected or sold, and there is no company. | Same, until a re-check trigger (P5, money, a company). See the comments on [P5-01](https://github.com/FilipeOliveira94/plantao/issues/42) and [P7-06](https://github.com/FilipeOliveira94/plantao/issues/112). |
 | AI authorship and the reach of `LICENSE` | No risk to Filipe; it matters only against someone copying the game. | Same. |
@@ -151,7 +151,7 @@ No rule found requires a disclaimer in these exact words. The rows above still a
 
 > Jogo educativo com casos fictícios, para médicos e estudantes de medicina. Não é orientação médica.
 
-Notes for P0-04: the page also gets `<meta name="robots" content="noindex">`, and the menu and tutorial say "classificação de risco" instead of "(Manchester)". The sentence "ainda não foram revisados por um médico" must change once cases are reviewed (v1.0). The "Contato" line needs Filipe's choice of channel. If the ECA Digital or age-rating questions end with a rating, P0-06 adds the symbol next to this text.
+Notes for P0-04: the page also gets `<meta name="robots" content="noindex">`, and the menu and tutorial say "classificação de risco" instead of "(Manchester)". The sentence "ainda não foram revisados por um médico" must change once cases are reviewed (v1.0). The "Contato" line needs Filipe's choice of channel. If the ECA Digital or age-rating questions end with a rating, P0-07 adds the symbol next to this text.
 
 ## Re-check triggers
 
@@ -159,7 +159,7 @@ Redo the rows named here, and update this file, when any of these happens:
 
 | Trigger | Rows to re-check |
 | --- | --- |
-| Public release: the link is posted publicly, promoted or linked from the README, or `noindex` is removed | [Release scopes](#release-scopes), Decreto 8.771 art. 16-A, ECA Digital, Lei 14.852, age rating (P0-06) |
+| Public release: the link is posted publicly, promoted or linked from the README, or `noindex` is removed | [Release scopes](#release-scopes), Decreto 8.771 art. 16-A, ECA Digital, Lei 14.852, age rating (P0-07) |
 | A company (CNPJ) runs or publishes the game | Marco Civil art. 15, Decreto 8.771 art. 16-A, LBI art. 63, CDC |
 | Ads, purchases, a paid tier or sponsorship | CDC, Lei 9.294 and RDC 96/2008, ECA Digital art. 20, Lei 14.852 art. 17, Manchester name |
 | A backend, accounts, stats, leaderboard or form (P5) | LGPD rows, Marco Civil art. 19, terms of use, privacy notice, ECA Digital |
