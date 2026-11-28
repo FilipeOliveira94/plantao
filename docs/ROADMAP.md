@@ -73,6 +73,7 @@ Each note was checked against the open issues. Where an issue already covered it
 | --- | --- |
 | A comment on every option saying why it is right or wrong | New: P3-19, after P1-10. Wider than P3-06, which covers only the wrong option the player chose. |
 | Tag the correct option with a kind too, for one standard | P1-10 tags `correct` and `acceptable` alongside the fields, checked for agreement. New: P0-05 makes the kind the only record, later. |
+| A lay mode for non-physicians who like games and problem solving | New: P7-07, an idea, blocked until its legal scope is cleared (`docs/LEGAL-REVIEW.md`). |
 
 ## P0: Foundations
 
@@ -190,6 +191,7 @@ Each note was checked against the open issues. Where an issue already covered it
 | [P7-04](https://github.com/FilipeOliveira94/plantao/issues/79) | Cases that worsen, up to cardiac arrest | Cases that grow in complexity over the stages (sepsis to shock, asthma to respiratory failure), including an arrest stage that follows current ACLS/PALS. | Hi/- | Lg/- | P7-01, P3-07 |
 | [P7-05](https://github.com/FilipeOliveira94/plantao/issues/80) | Endless random cases (long-term) | Not scheduled. Cases generated from vetted templates that vary age, weight, vitals and history within the template's evidence. Starts with an ADR on the template model, review and whether LLM generation is allowed. Generated cases also feed endless mode (P3-15) and quick mode (P3-16). | Hi/- | Lg/- | P6-01, P7-01 |
 | [P7-06](https://github.com/FilipeOliveira94/plantao/issues/112) | AI-driven live consultation (idea, long-term) | Not scheduled, not settled. The player talks freely and an AI patient answers only from the case's facts. Starts with an ADR: fit with the case model, backend for the API key, LLM egress and consent, scoring of free questions, cost and fallback. | Hi/- | Lg/- | P5-01, P0-03 |
+| [P7-07](https://github.com/FilipeOliveira94/plantao/issues/129) | Lay mode for non-physicians (idea, blocked on legal clearance) | Not scheduled, not cleared. A mode for people who like games and problem solving but can't answer the cases with medical knowledge, which could lead them on to the doctor mode. Will not be implemented until its legal scope is cleared (`docs/LEGAL-REVIEW.md`, "Possible future: lay mode"): a lawyer's view on the Ato Médico and the ECA Digital, P0-07 merged after a public release, a content design with no doses, drug names or prescriptions, and Filipe's go-ahead. | Hi/- | Lg/- | P0-07 |
 
 ## Suggested order
 
@@ -201,4 +203,4 @@ Each note was checked against the open issues. Where an issue already covered it
 6. Content fairness, in parallel as review capacity allows: P1-03, P1-10, P3-06, P3-19, P6-01, P6-08.
 7. Place and polish: P4, P2-09 to P2-11.
 8. Online: P5, starting with the ADR (P5-01).
-9. Clinical course: P7-01, then P7-02, P7-03 and P7-04. P3-07 before P7-04. P7-05 and P7-06 are long-term and not scheduled.
+9. Clinical course: P7-01, then P7-02, P7-03 and P7-04. P3-07 before P7-04. P7-05 and P7-06 are long-term and not scheduled. P7-07 waits for legal clearance.

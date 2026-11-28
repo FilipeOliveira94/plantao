@@ -153,6 +153,23 @@ No rule found requires a disclaimer in these exact words. The rows above still a
 
 Notes for P0-04: the page also gets `<meta name="robots" content="noindex">`, and the menu and tutorial say "classificação de risco" instead of "(Manchester)". The sentence "ainda não foram revisados por um médico" must change once cases are reviewed (v1.0). The "Contato" line needs Filipe's choice of channel. If the ECA Digital or age-rating questions end with a rating, P0-07 adds the symbol next to this text.
 
+## Possible future: lay mode (not cleared)
+
+Filipe raised the idea of a mode for non-physicians: people who like games and problem solving but don't know enough medicine to answer the cases. It could lead them on to the doctor mode later. It is recorded as [P7-07](https://github.com/FilipeOliveira94/plantao/issues/129).
+
+> **Legal risk: not cleared.** This mode changes the audience that most rows above rely on ("made for physicians and medical students"). It **will not be implemented** until its legal scope is cleared. That needs a lawyer's view on the rows marked ⚖ below, P0-07 merged after a public release, a content design that the lawyer and the case reviewers accept, and Filipe's go-ahead.
+
+| Rule | Source | Applies? | Why | Action | Lawyer? |
+| --- | --- | --- | --- | --- | --- |
+| Liability for harm (Código Civil) | [Planalto, Código Civil](https://www.planalto.gov.br/ccivil_03/leis/2002/l10406.htm) arts. 186, 927 | later | A layperson who uses a dose or a treatment from the game on themselves or a relative is a much more foreseeable harm than a physician doing it, and whoever causes harm by an unlawful act must repair it (art. 927). This becomes the mode's main risk. | new issue [#129](https://github.com/FilipeOliveira94/plantao/issues/129) (no doses, drug names or prescriptions; a lay disclaimer with "não se automedique; em emergência, ligue 192") | ⚖ before P7-07 |
+| ECA Digital: likely access by minors | [Planalto, Lei 15.211/2025](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15211.htm) arts. 1, 39 | later | A mode meant to appeal to people who like games makes "suficiente probabilidade de uso e atratividade" by minors hard to deny (art. 1 sole paragraph). The law's duties would then apply, scaled to the provider's size (art. 39). | new issue [#129](https://github.com/FilipeOliveira94/plantao/issues/129) | ⚖ before P7-07 |
+| Age rating | [MJSP, Portaria 502/2021](https://www.gov.br/mj/pt-br/assuntos/seus-direitos/classificacao-1/paginas-classificacao-indicativa/Portaria502de23denovembrode2021.pdf) arts. 5 VI, 45 | later | With a lay audience the rating is no longer a formality. Medical content with patient deaths will likely rate above "livre". | new issue [#129](https://github.com/FilipeOliveira94/plantao/issues/129) (after P0-07) | with P0-07 |
+| Teaching medical subjects to laypeople (Ato Médico) | [Planalto, Lei 12.842/2013](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/lei/l12842.htm) art. 5 III | unclear | Art. 5 III reserves "ensino de disciplinas especificamente médicas" to physicians. A mode that makes cases solvable for laypeople moves closer to teaching medicine than a game for physicians does. Teaching urgency recognition and when to seek care is further from it than teaching diagnosis and treatment. | new issue [#129](https://github.com/FilipeOliveira94/plantao/issues/129) | ⚖ before P7-07 |
+| CFM rules for named physicians | [CFM, Res. 2.336/2023](https://sistemas.cfm.org.br/normas/arquivos/resolucoes/BR/2023/2336_2023.pdf) art. 9 XII, XIII | later | These bind the reviewing physicians, not the game. Courses for laypeople must not teach "ato privativo do médico" (XII), and clinical case discussion is allowed in groups "com acesso restrito a médicos" (XIII). A reviewer may not want their name on a mode open to everyone. | new issue [#129](https://github.com/FilipeOliveira94/plantao/issues/129) (no reviewer credits in this mode, or each reviewer's consent) | ⚖ before v1.0 names a reviewer |
+| Games framework | [Planalto, Lei 14.852/2024](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2024/lei/l14852.htm) arts. 3 §1, 10, 15 | yes | It needs no state authorization and allows educational use, so the mode itself is lawful. Games "de acesso por crianças e adolescentes" must follow "o superior interesse da criança" (art. 15). | none beyond the ECA Digital row | with the ECA Digital row |
+
+The name matters too: "interno" in Brazil means a medical student in the internato, so a mode for non-physicians should not use it.
+
 ## Re-check triggers
 
 Redo the rows named here, and update this file, when any of these happens:
@@ -160,6 +177,7 @@ Redo the rows named here, and update this file, when any of these happens:
 | Trigger | Rows to re-check |
 | --- | --- |
 | Public release: the link is posted publicly, promoted or linked from the README, or `noindex` is removed | [Release scopes](#release-scopes), Decreto 8.771 art. 16-A, ECA Digital, Lei 14.852, age rating (P0-07) |
+| The audience widens beyond physicians and medical students (lay mode, [#129](https://github.com/FilipeOliveira94/plantao/issues/129)) | [Possible future: lay mode](#possible-future-lay-mode-not-cleared), Código Civil, ECA Digital, Lei 14.852, age rating, Ato Médico, Res. CFM 2.336/2023 |
 | A company (CNPJ) runs or publishes the game | Marco Civil art. 15, Decreto 8.771 art. 16-A, LBI art. 63, CDC |
 | Ads, purchases, a paid tier or sponsorship | CDC, Lei 9.294 and RDC 96/2008, ECA Digital art. 20, Lei 14.852 art. 17, Manchester name |
 | A backend, accounts, stats, leaderboard or form (P5) | LGPD rows, Marco Civil art. 19, terms of use, privacy notice, ECA Digital |
