@@ -264,7 +264,7 @@ try {
   if (c.count !== 8) throw new Error(`career screen shows ${c.count} levels, expected 8`);
   if (state(c.rows[0]) !== 'current' || !c.rows[0].bar) throw new Error('at 0 XP level 1 must be current with a progress bar');
   if (state(c.rows[1]) !== 'locked' || !/faltam 300 XP/.test(c.rows[1].text)) throw new Error(`level 2 at 0 XP: ${c.rows[1].text}`);
-  if (!/Hospital Geral Santa Efigênia/.test(c.rows[1].text) || !/Hospital Infantil Pinheirinho/.test(c.rows[1].text)) throw new Error('level 2 must list the two units it unlocks');
+  if (!/Hospital Geral Pedra Lilás/.test(c.rows[1].text) || !/Hospital Infantil Bosque Sereno/.test(c.rows[1].text)) throw new Error('level 2 must list the two units it unlocks');
   if (!/Nenhum desbloqueio por enquanto/.test(c.rows[3].text)) throw new Error('level 4 must say it unlocks nothing yet');
   const lockedCard = page.locator('.unit.locked').first();
   const lockedText = await lockedCard.innerText();
