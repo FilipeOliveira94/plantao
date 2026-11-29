@@ -78,8 +78,8 @@ export default [
     // 6.4 and table 1: compensated shock keeps the systolic pressure, with a rising diastolic and convergent pressure).
     deterioration: {
       priority: 'red',
-      vitals: { PA: '100/86 mmHg', FC: '132 bpm', FR: '28 irpm', Tax: '36,6 °C', SpO2: '96%', Peso: '62 kg' },
-      note: 'Na sala de espera, vomitou mais duas vezes e não urinou desde a chegada. Está pálida, com mãos e pés frios e pulso fraco.',
+      vitals: { PA: '108/92 mmHg', FC: '132 bpm', FR: '28 irpm', Tax: '36,6 °C', SpO2: '96%', Peso: '62 kg' },
+      note: 'Na sala de espera, vomitou mais duas vezes e não urinou desde a chegada. Está com mãos e pés frios e pulso fraco.',
       opening: '(deitada na maca, com a voz fraca) Doutor(a)… tô muito fraca, sentindo frio… essa dor na barriga não passa e vomitei de novo lá fora.',
       questions: {
         vomitos: 'Vomitei mais duas vezes lá fora, na sala de espera. Nem a água para.',
@@ -87,8 +87,8 @@ export default [
         urina: 'Desde que cheguei não fiz xixi nenhum. Hoje foi só aquela vez de manhã, bem escura.',
       },
       physical: {
-        geral: 'Mau estado geral, lúcida e orientada, pálida e sudoreica. Mucosas secas. Extremidades frias, pulsos periféricos finos, tempo de enchimento capilar 4 s.',
-        pa_postural: 'Não tolera sentar: refere escurecimento visual. Deitada 100/86 mmHg (pressão convergente), FC 132 bpm.',
+        geral: 'Mau estado geral, lúcida e orientada. Mucosas secas. Extremidades frias, pulsos periféricos finos, tempo de enchimento capilar 4 s.',
+        pa_postural: 'Não tolera sentar: refere escurecimento visual. Deitada 108/92 mmHg (pressão convergente), FC 132 bpm.',
       },
       exams: {
         cbc: { result: 'Hematócrito 53% · Hemoglobina 17,7 g/dL · Leucócitos 3.100/mm³ · Plaquetas 41.000/mm³' },
@@ -116,7 +116,7 @@ export default [
           { id: 'plaquetas', label: 'Transfundir 1 unidade de plaquetas a cada 10 kg pela contagem de 41.000/mm³ e manter a hidratação oral até liberar a vaga de UTI.', kind: 'clearly-wrong', harmful: true },
         ],
       },
-      teaching: 'Sem hidratação venosa, a dengue com sinais de alarme pode evoluir para choque por extravasamento plasmático, em geral entre o 4º e o 5º dia, logo após a queda da febre. No choque compensado a paciente segue lúcida e a sistólica se mantém, mas a diastólica sobe e a pressão fica convergente (diferença menor que 20 mmHg), com taquicardia, extremidades frias, pulso fino e enchimento capilar lento; a hipotensão é tardia. O hematócrito em ascensão mostra a hemoconcentração. No Grupo D, a expansão com soro fisiológico 20 mL/kg em até 20 minutos começa de imediato, em qualquer nível de atenção e mesmo durante a transferência, e pode ser repetida até 3 vezes, com reavaliação a cada 15–30 minutos, hematócrito a cada 2 horas e leito de UTI. Albumina só entra se o choque persistir com hematócrito em ascensão após reposição adequada, e plaquetas não se transfundem pela contagem.',
+      teaching: 'Sem hidratação venosa, a dengue com sinais de alarme pode evoluir para choque por extravasamento plasmático, em geral entre o 4º e o 5º dia (do 3º ao 7º), logo após a queda da febre. No choque compensado a paciente segue lúcida e a sistólica se mantém, mas a diastólica sobe e a pressão fica convergente (diferença menor que 20 mmHg), com taquicardia, extremidades frias, pulso fino e enchimento capilar lento; a hipotensão é tardia. O hematócrito em ascensão mostra a hemoconcentração. No Grupo D, a expansão com soro fisiológico 20 mL/kg em até 20 minutos começa de imediato, em qualquer nível de atenção e mesmo durante a transferência, e pode ser repetida até 3 vezes, com reavaliação a cada 15–30 minutos, hematócrito a cada 2 horas e leito de UTI. Albumina só entra se o choque persistir com hematócrito em ascensão após reposição adequada, e plaquetas não se transfundem pela contagem.',
       references: [
         'Brasil. Ministério da Saúde. Dengue: diagnóstico e manejo clínico — adulto e criança. 6. ed. Brasília, 2024.',
       ],

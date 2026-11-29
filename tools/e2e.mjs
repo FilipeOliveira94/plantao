@@ -834,6 +834,8 @@ try {
       const s = window.__plantao.shift;
       s.pendingEvents = []; // no random event on this run (lesson L69)
       for (const e of s.upcoming()) e.arrivedAt = s.endsAt - 1;
+      // a real case with a path drawn into this shift would worsen too and open its own card: take it out
+      s.encounters = s.encounters.filter((x) => !x.base.deterioration);
       const e = new Encounter(fixtureCase('orange'), s.unit.type);
       e.arrivedAt = s.clock;
       e._arrivalNotified = true;
@@ -898,8 +900,8 @@ try {
       const s = window.__plantao.shift;
       s.pendingEvents = []; // no random event on this run (lesson L69)
       for (const e of s.upcoming()) e.arrivedAt = s.endsAt - 1;
-      // the shift may have drawn the dengue case already: take it out, so the one waiting is ours
-      s.encounters = s.encounters.filter((e) => e.c.id !== 'im-dengue-warning-signs');
+      // a case with a path already in this shift (the dengue case among them) would worsen too: take them out
+      s.encounters = s.encounters.filter((x) => !x.base.deterioration);
       const e = new Encounter(CASES.find((c) => c.id === 'im-dengue-warning-signs'), s.unit.type);
       e.arrivedAt = s.clock;
       e._arrivalNotified = true;
@@ -911,7 +913,7 @@ try {
     if (!(await arrivalCard.innerText()).includes(`Piorou na espera: Emergência`)) throw new Error('dengue left waiting was not reclassified as Emergência');
     await arrivalCard.getByRole('button', { name: 'Atender agora' }).click();
     await page.locator('.popup-wrap').waitFor({ state: 'detached' });
-    if (!(await page.locator('.pane .vitals').innerText()).includes('100/86')) throw new Error('the triage tab does not show the vital signs of shock');
+    if (!(await page.locator('.pane .vitals').innerText()).includes('108/92')) throw new Error('the triage tab does not show the vital signs of shock');
     await page.getByRole('tab', { name: /Decisão/ }).click();
     if (!(await page.locator('.pane .reassess-lock').innerText()).includes('Estado geral e hidratação')) throw new Error('the lock does not name the dengue reassessment item');
     await page.getByRole('tab', { name: /Exame físico/ }).click();
