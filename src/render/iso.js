@@ -82,6 +82,12 @@ class IsoPainter {
       this.box(x + 0.02, y + 0.02, hip - 0.12 * s, w - 0.04, seatFront + 0.02 - y, 0.12 * s, pants);
       this.box(x + 0.02, seatFront + 0.02, 0, w - 0.04, 0.1 * s, hip, pants);
     }
+    const hx = x + (w - 0.3 * s) / 2, hy = y + (d - 0.28 * s) / 2;
+    // feminine figure (P2-16): long hair, or a bun on an elder; infants keep the plain head
+    const longHair = look.figure === 'f' && (look.build === 'adult' || look.build === 'child');
+    const bun = look.figure === 'f' && look.build === 'elder';
+    // the back of long hair falls behind the shoulders, so it goes down before the torso covers it
+    if (longHair) this.box(hx - 0.03, hy - 0.05, hip + torsoH * 0.45, 0.36 * s, 0.08 * s, torsoH * 0.55 + headH, look.hair);
     const torsoColor = look.coat ? '#fafafa' : look.shirt;
     this.box(x, y, hip, w, d, torsoH, torsoColor);
     if (look.coat) {
@@ -97,10 +103,14 @@ class IsoPainter {
       this.box(x + w - 0.12, y + d - 0.02, hip + torsoH * 0.5, 0.16, 0.18, 0.16, carry.skin);
     }
     // head and hair
-    const hx = x + (w - 0.3 * s) / 2, hy = y + (d - 0.28 * s) / 2;
+    // long hair: a lock down each side of the face, to the shoulders; the far one goes before the head covers its inner side
+    const sideD = 0.2 * s, sideZ = hip + torsoH - 0.08 * s, sideH = headH + 0.08 * s;
+    if (longHair) this.box(hx - 0.04, hy - 0.02, sideZ, 0.05 * s, sideD, sideH, look.hair);
     this.box(hx, hy, hip + torsoH, 0.3 * s, 0.28 * s, headH, look.skin);
     this.box(hx - 0.02, hy - 0.02, hip + torsoH + headH, 0.34 * s, 0.32 * s, 0.07 * s, look.hair);
     this.box(hx - 0.02, hy - 0.02, hip + torsoH + headH * 0.4, 0.34 * s, 0.06 * s, headH * 0.6, look.hair);
+    if (longHair) this.box(hx + 0.3 * s - 0.01, hy - 0.02, sideZ, 0.05 * s, sideD, sideH, look.hair);
+    if (bun) this.box(hx + 0.08 * s, hy - 0.06, hip + torsoH + headH * 0.75, 0.16 * s, 0.14 * s, 0.16 * s, look.hair);
     // eyes
     const [ex, ey] = this.P(hx + 0.1 * s, hy + 0.28 * s, hip + torsoH + headH * 0.6);
     const [fx, fy] = this.P(hx + 0.22 * s, hy + 0.28 * s, hip + torsoH + headH * 0.6);
@@ -320,6 +330,8 @@ export class IsoScene extends IsoPainter {
         this.box(3.6, 2.6, 0.73, 0.8 * s + 0.1, 1.6 * s, 0.22, '#9fc6e8'); // sheet
         this.box(3.7, 2.05, 0.73, 0.55 * s + 0.05, 0.5 * s, 0.4 * s, look.skin); // head
         this.box(3.68, 2.0, 0.73 + 0.4 * s, 0.6 * s + 0.05, 0.3 * s, 0.1, look.hair);
+        // long hair spread on the pillow (P2-16)
+        if (look.figure === 'f' && look.build !== 'infant') this.box(3.62, 1.9, 0.73, 0.7 * s + 0.1, 0.16, 0.4 * s + 0.08, look.hair);
         this.anchors.patient = this.P(3.7 + 0.3 * s, 2.05 + 0.25 * s, 0.83 + 0.4 * s);
       });
       if (p.companion) add(1.8 + 3.8, () => { this.anchors.companion = this.person(1.8, 3.8, p.companion.look, this.reducedMotion ? 0 : Math.sin(this.time * 2) * 0.01); });

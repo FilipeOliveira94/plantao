@@ -23,7 +23,7 @@ export function fixtureCase(priority = 'orange') {
     type: 'new',
     settings: ['upa', 'hospital'],
     difficulty: 1,
-    patient: { name: 'Paciente Teste', age: '40 anos', sex: 'F', look: { skin: '#a8714f', hair: '#1d1410', shirt: '#d9536f', build: 'adult' } },
+    patient: { name: 'Paciente Teste', age: '40 anos', sex: 'F', look: { skin: '#a8714f', hair: '#1d1410', shirt: '#d9536f', figure: 'f', build: 'adult' } },
     triage: { complaint: 'Queixa de teste.', priority, vitals: { PA: '120/80 mmHg', FC: '80 bpm' }, note: 'Nota de teste da triagem.' },
     opening: 'Fala de abertura de teste.',
     questions: [

@@ -8,6 +8,10 @@ import { correctOption } from '../src/game/answers.js';
 import { deteriorationIssues } from './deterioration-rules.mjs';
 import { contentIssues } from './content-rules.mjs';
 
+// Figures the renderer draws (P2-16) and the companion roles that set one.
+const FIGURES = ['f', 'm'];
+const ROLE_FIGURE = { 'mãe': 'f', 'avó': 'f', 'filha': 'f', 'pai': 'm', 'avô': 'm', 'filho': 'm' };
+
 const errors = [];
 const warn = [];
 const err = (id, msg) => errors.push(`[${id}] ${msg}`);
@@ -53,6 +57,18 @@ for (const c of CASES) {
   const sp = c.patient?.speaker;
   if (sp !== undefined && !['patient', 'companion'].includes(sp)) err(id, `invalid patient.speaker: ${sp}`);
   if (sp === 'companion' && !c.patient.companion) err(id, 'patient.speaker is companion but there is no companion');
+  // Figure (P2-16): how the renderer draws a character, 'f' or 'm'. It must match the patient's sex
+  // and the role in the companion's name ("Jéssica (mãe)"), so a mother is never drawn as a man.
+  const pt = c.patient || {};
+  if (!FIGURES.includes(pt.look?.figure)) err(id, `invalid patient.look.figure: ${pt.look?.figure}`);
+  else if (pt.sex && pt.look.figure !== pt.sex.toLowerCase()) err(id, `patient.look.figure ${pt.look.figure} does not match sex ${pt.sex}`);
+  if (pt.companion) {
+    const fig = pt.companion.look?.figure;
+    const role = pt.companion.name?.match(/\(([^)]+)\)/)?.[1];
+    if (!FIGURES.includes(fig)) err(id, `invalid patient.companion.look.figure: ${fig}`);
+    else if (!ROLE_FIGURE[role]) err(id, `companion role "${role}" has no figure in ROLE_FIGURE (validate-cases): add it`);
+    else if (fig !== ROLE_FIGURE[role]) err(id, `companion figure ${fig} does not match role "${role}"`);
+  }
   if (!c.teaching || c.teaching.length < 80) err(id, 'teaching missing or too short');
   if (!c.references?.length) err(id, 'no references');
   // Time fit (game balance, not clinical validation): the key items must fit the case's consultation

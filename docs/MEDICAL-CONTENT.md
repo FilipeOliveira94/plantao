@@ -60,7 +60,7 @@ All player-facing text (patient speech, findings, options, teaching notes) is in
   timeCritical?: { minutes, reason },        // decision window in consultation minutes, thinking included; see below
   patient: {
     name, age: '4 meses', sex: 'F' | 'M',
-    look: { skin, hair, shirt, build: 'adult' | 'elder' | 'child' | 'infant', inBed? },
+    look: { skin, hair, shirt, figure: 'f' | 'm', build: 'adult' | 'elder' | 'child' | 'infant', inBed? }, // figure: matches sex; a companion's matches the role in its name (mãe, pai…)
     companion?: { name, look },
     speaker?: 'patient' | 'companion', // who answers on stage; default: the companion for an infant, a child or a PICU patient in bed
   },
