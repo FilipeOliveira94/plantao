@@ -175,7 +175,7 @@ export class Encounter {
     this.asked.add(id);
     this.minutesSpent += ACTION_COST.question;
     this.time.questions += ACTION_COST.question;
-    this.log.push({ kind: 'q', q: q.q, a: q.a });
+    this.log.push({ kind: 'q', id, q: q.q, a: q.a });
     return q;
   }
 
@@ -186,7 +186,7 @@ export class Encounter {
     this.examined.add(id);
     this.minutesSpent += ACTION_COST.physical;
     this.time.physical += ACTION_COST.physical;
-    this.log.push({ kind: 'p', label: p.label, finding: p.finding });
+    this.log.push({ kind: 'p', id, label: p.label, finding: p.finding });
     return p;
   }
 

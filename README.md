@@ -18,6 +18,7 @@ The game text is in **Brazilian Portuguese** on purpose: the target audience is 
 - **Scoring and rewards:** stars per encounter, XP, 10 levels (from medical student to professor), 11 achievements and unlockable units. Penalties for unnecessary tests (Choosing Wisely), waits beyond the triage target, missed time-critical windows and harmful management.
 - **Working hypothesis:** before the first lab or imaging test, you record a working diagnosis from the case's options (bedside tests don't need one). Feedback compares it with the final diagnosis, and a right one adds 20% of the diagnosis points. Once tests are out, the screen says when the patient comes back, so you can see the next patient meanwhile. Finishing an encounter asks for confirmation and cannot be undone.
 - **Guided first shift:** a fresh save offers a short tutorial: one easy case with a prompt for each step, the shift clock held while you read. It can be skipped, and replayed from the menu (🧭 Tutorial). The first finished run pays the case's XP; replays pay nothing.
+- **Resume a shift:** a shift in progress is saved in the browser as you play. After a reload or a closed tab, the menu offers to resume it where the clock stopped, or to discard it.
 - **Simplified 3D look:** a low-poly isometric scene drawn in code on Canvas 2D, with no external assets.
 - **Synthesized sound:** WebAudio only (queue call chime, PICU monitor, right/wrong, achievement).
 - No dependencies: HTML, CSS and ES modules.
@@ -111,6 +112,7 @@ src/
   game/encounter.js     # encounter state and scoring
   game/shift.js         # shift: queue, clock, pending tests, random events
   game/progress.js      # XP, levels, achievements, versioned save (localStorage)
+  game/shift-save.js    # a shift in progress as a snapshot in the save, and its restore
   game/tutorial.js      # guided first shift: its case and the prompt for each next step
   render/iso.js         # low-poly isometric renderer
   audio/sfx.js          # synthesized sounds

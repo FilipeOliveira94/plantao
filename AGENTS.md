@@ -24,7 +24,7 @@ npm run test:e2e                 # Playwright: plays every shift
 
 ## Current state (v0.1, MVP)
 
-23 cases (8 internal medicine, 8 pediatrics, 7 PICU), 5 units, Manchester-ordered queue, tests that take time, random events, follow-up visit with counter-referral, a working hypothesis before lab and imaging, a confirmed and final finish, handoff notes, XP, a 10-title career ladder from Acadêmico(a) to Professor(a) and achievements, a guided first shift (tutorial), save schema v4, isometric Canvas 2D scene, WebAudio sounds and chiptune background music per unit. Published on GitHub Pages as a private release: production from the latest release tag, `main` under `/dev/` (README, "Deploy"); the approved disclaimer lives in `src/data/about.js` and must match `docs/LEGAL-REVIEW.md`.
+23 cases (8 internal medicine, 8 pediatrics, 7 PICU), 5 units, Manchester-ordered queue, tests that take time, random events, follow-up visit with counter-referral, a working hypothesis before lab and imaging, a confirmed and final finish, handoff notes, XP, a 10-title career ladder from Acadêmico(a) to Professor(a) and achievements, a guided first shift (tutorial), resume of a shift in progress after a reload, save schema v5, isometric Canvas 2D scene, WebAudio sounds and chiptune background music per unit. Published on GitHub Pages as a private release: production from the latest release tag, `main` under `/dev/` (README, "Deploy"); the approved disclaimer lives in `src/data/about.js` and must match `docs/LEGAL-REVIEW.md`.
 
 ## Roadmap
 
