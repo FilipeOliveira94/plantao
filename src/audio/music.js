@@ -193,6 +193,15 @@ function startRain() {
   return s;
 }
 
+/** The lowpass every note goes through, into the music bus: rain muffles the music. */
+function newTone() {
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = current.weather === 'rain' ? 1600 : 12000;
+  f.connect(bus);
+  return f;
+}
+
 export const music = {
   /** Plays a unit's music ({ track, weather }), replacing whatever is playing. */
   play(spec) {
@@ -205,10 +214,7 @@ export const music = {
     bus.gain.value = 0;
     bus.gain.setTargetAtTime(level(), ctx.currentTime, 0.5);
     bus.connect(ctx.destination);
-    tone = ctx.createBiquadFilter();
-    tone.type = 'lowpass';
-    tone.frequency.value = current.weather === 'rain' ? 1600 : 12000; // rain muffles the music
-    tone.connect(bus);
+    tone = newTone();
     if (current.weather === 'rain') rain = startRain();
     nextTime = ctx.currentTime + 0.1; step = 0;
     tick();
@@ -235,12 +241,22 @@ export const music = {
     clearInterval(timer); timer = null;
     bus.gain.cancelScheduledValues(ctx.currentTime);
     bus.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    // the notes already scheduled go to a filter that leaves the bus once faded out, so they never sound on resume,
+    // and the melody steps back to the first of them
+    const old = tone;
+    tone = newTone();
+    setTimeout(() => old.disconnect(), 300);
+    const track = TRACKS[current.track];
+    const sixteenth = 60 / track.bpm / 4;
+    const ahead = Math.max(0, Math.round((nextTime - ctx.currentTime) / sixteenth));
+    const len = 16 * track.melody.length;
+    step = (((step - ahead) % len) + len) % len;
   },
   /** Picks the music up again after pause(). */
   resume() {
     if (!current || !paused) return;
     paused = false;
-    // the notes scheduled before the pause played silently; restart just ahead of now
+    // pick the melody up at the first note the pause cut off, just ahead of now
     bus.gain.cancelScheduledValues(ctx.currentTime);
     bus.gain.setTargetAtTime(level(), ctx.currentTime, 0.3);
     nextTime = ctx.currentTime + 0.1;

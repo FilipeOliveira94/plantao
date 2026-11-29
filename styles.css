@@ -341,6 +341,7 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 #toasts { position: fixed; left: 14px; top: 64px; display: flex; flex-direction: column; gap: var(--sp-2); z-index: 60; max-width: min(340px, calc(100vw - 28px)); }
 .toast { background: var(--ink); color: var(--ink-inverse); padding: var(--sp-3) 14px; border-radius: var(--r-md); font-size: var(--fs-sm); box-shadow: var(--shadow-soft); animation: slidein .25s ease-out; pointer-events: none; }
 @keyframes slidein { from { transform: translateX(-30px); opacity: 0; } }
+body:has(.game) #toasts { top: calc(var(--top-h, 56px) + var(--sp-2)); }
 /* the approved short notice under the board for the whole shift (P0-04) */
 .shift-notice { margin: 0; padding: 2px var(--sp-4); font-size: var(--fs-xs); color: var(--ink-muted); background: var(--surface-raised); border-top: 2px solid var(--ink); }
 /* result toasts open the patient's results (P2-01) */
@@ -359,8 +360,24 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
   .pane { padding: var(--sp-3); }
   .footer-actions { padding: var(--sp-2) var(--sp-3); gap: var(--sp-2); }
 }
+/* narrow tablets: the level would wrap the count beside the clock; it stays on the menu */
+@media (max-width: 760px) { .topbar .xp { display: none; } }
+/* upright phones: only two icon buttons on the right, so the unit name takes the middle of row one too */
+@media (max-width: 600px) and (height > 500px) { body .topbar { grid-template-areas: "left left ctl" "info clock ."; } }
 /* upright phones and tablets: the stage on top, the chart a bottom sheet */
 @media (max-width: 900px) and (height > 500px) {
+  /* a two-row top bar (P2-15): the unit and the controls, then the count and effects with the clock in the middle;
+     landscape phones keep the one-row bar of wide screens */
+  .topbar { grid-template-areas: "left ctl ctl" "info clock ."; }
+  .top-left { grid-area: left; flex-wrap: nowrap; }
+  .top-left > * { flex-shrink: 0; }
+  .topbar .chip.city, .topbar .spec-label { display: none; }
+  .topbar .unitname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .top-ctl > * { white-space: nowrap; }
+  .top-right { display: contents; }
+  .top-info { grid-area: info; gap: var(--sp-1) var(--sp-2); }
+  .top-ctl { grid-area: ctl; justify-self: end; flex-wrap: nowrap; }
+  .clock-wrap { grid-area: clock; }
   .main { grid-template-columns: 1fr; grid-template-rows: minmax(0, var(--stage-share)) minmax(0, var(--sheet-half)); }
   .main.room-free { grid-template-rows: minmax(0, 1fr) auto; }
   .main.sheet-full { grid-template-rows: 0 minmax(0, 1fr); }
@@ -378,15 +395,9 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
   .chart .empty-icon { display: none; }
   .chart h2 { font-size: var(--fs-lg); }
   .topbar .chip.city, .topbar .spec-label, .topbar .music-vol, .topbar .clock .clock-end, .topbar .xp, .topbar .pause-btn .lbl { display: none; }
-  /* row one: back, unit name, specialty, pause and mute; row two: the count and effects, and the clock in the middle */
-  .topbar { grid-template-areas: "left left ctl" "info clock ."; row-gap: var(--sp-1); }
-  .top-left { grid-area: left; flex-wrap: nowrap; gap: var(--sp-2); }
-  .top-right { display: contents; }
-  .top-info { grid-area: info; gap: var(--sp-1) var(--sp-2); }
-  .top-ctl { grid-area: ctl; justify-self: end; flex-wrap: nowrap; gap: var(--sp-1); }
-  .clock-wrap { grid-area: clock; }
+  .top-left { gap: var(--sp-2); }
+  .top-ctl { gap: var(--sp-1); }
   .clock { font-size: var(--fs-lg); padding: 2px var(--sp-3); }
-  body:has(.game) #toasts { top: 100px; } /* below the two-row top bar, so they never cover the clock */
   .topbar .unitname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .waiting { display: none; }
   .wait-btn { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: var(--touch); padding: var(--sp-1) var(--sp-3); border: none; border-top: 2px solid var(--ink); background: var(--unit-ground); color: var(--ink); font-size: var(--fs-sm); font-weight: var(--fw-semi); text-align: left; }
