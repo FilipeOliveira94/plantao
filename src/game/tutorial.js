@@ -9,7 +9,7 @@ export const TUTORIAL = { unitId: 'ubs-recife', specialty: 'internal-medicine', 
 /** One prompt per `data-step` the board can highlight. Each is a list of paragraphs. */
 const PROMPTS = {
   call: [
-    'Bem-vindo(a) ao seu primeiro plantão! Na fila ficam os pacientes, na ordem da classificação de risco (Manchester): vermelho primeiro, azul por último.',
+    'Bem-vindo(a) ao seu primeiro plantão! Na fila ficam os pacientes, na ordem da classificação de risco: vermelho primeiro, azul por último.',
     'Chame a paciente no botão destacado, ou clique na porta da sala.',
   ],
   'tab:triage': [
