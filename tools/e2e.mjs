@@ -25,12 +25,14 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 // the published files only, at the same sub-path as https://filipeoliveira94.github.io/plantao/
 const serveRoot = mkdtempSync(join(tmpdir(), 'plantao-e2e-'));
+let server;
+process.on('exit', () => { server?.kill(); rmSync(serveRoot, { recursive: true, force: true }); }); // never leave the server or the copy behind
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(130));
 buildSite(join(serveRoot, 'plantao'));
 // test-only fixtures sit beside the site, never inside it
 cpSync(new URL('./fixtures', import.meta.url), join(serveRoot, 'test-fixtures'), { recursive: true });
 const SITE = `http://localhost:${PORT}/plantao/`;
-const server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', serveRoot], { stdio: 'ignore' });
-process.on('exit', () => { server.kill(); rmSync(serveRoot, { recursive: true, force: true }); }); // never leave the server or the copy behind
+server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', serveRoot], { stdio: 'ignore' });
 // wait until our server answers (a slow CI runner can take more than a second)
 for (let tries = 0; ; tries++) {
   if (server.exitCode !== null) {

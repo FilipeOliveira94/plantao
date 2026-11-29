@@ -57,7 +57,7 @@ The game is published on GitHub Pages as a private release: the link is shared w
 - `.github/workflows/pages.yml` deploys only from `main`: on every push to `main` (a merged PR) or a manual run on `main`. There are no preview builds.
 - Before uploading, it runs the same checks as CI. `tools/build-site.mjs` then stages the published files into `_site`: `index.html`, `styles.css` and the JavaScript under `src/`, nothing else (no docs, tools or tests). It fails if a page or module refers to a file outside that set or by a root-absolute path, which would break under the `/plantao/` sub-path.
 - The E2E test plays that same file set under `/plantao/`. After the deploy, the workflow checks that the page answers and carries `noindex`.
-- Repository settings: Pages source "GitHub Actions"; the `github-pages` environment deploys only from `main`; `main` is protected (changes go through a PR with CI passing, no force-push).
+- Repository settings it relies on: Pages source "GitHub Actions" (Settings → Pages), the `github-pages` environment limited to `main` (Settings → Environments), and the protected `main` branch (changes go through a PR with CI passing, no force-push).
 
 ## Layout
 

@@ -43,7 +43,6 @@ jobs:
         run: npm run test:e2e
       - name: Stage the site
         run: node tools/build-site.mjs _site
-      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
@@ -67,11 +66,12 @@ jobs:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           for try in 1 2 3 4 5 6; do
-            if curl -fsS "$PAGE_URL" -o page.html && grep -q '<meta name="robots" content="noindex"' page.html; then
-              echo "Published: $PAGE_URL answers and carries robots noindex."
+            if curl -fsS "$PAGE_URL" -o page.html && grep -q '<meta name="robots" content="noindex"' page.html \
+              && curl -fsS "${PAGE_URL%/}/src/main.js" -o /dev/null && curl -fsS "${PAGE_URL%/}/styles.css" -o /dev/null; then
+              echo "Published: $PAGE_URL answers with robots noindex, and its script and stylesheet load."
               exit 0
             fi
             sleep 10
           done
-          echo "::error::$PAGE_URL did not answer with the game page and its robots noindex meta."
+          echo "::error::$PAGE_URL did not answer with the game page (robots noindex, src/main.js, styles.css)."
           exit 1
