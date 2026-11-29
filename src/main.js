@@ -729,6 +729,8 @@ function onClockTick(fired) {
   renderQueue({ ifChanged: true });
   refreshChart();
   refreshLive();
+  // Splins ran out on this minute (P2-20): the chart drops the patient's buttons now, before the coordinator's card
+  if (shift.walkedOut) renderChart();
   if (shift.done && !shift.current) setTimeout(showShiftSummary, 400);
 }
 

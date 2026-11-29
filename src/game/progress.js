@@ -343,11 +343,12 @@ export function applyShift(state, shift) {
   // the coordinator took over (P2-20): no closing bonus and no shift-wide badges; finished cases keep their XP
   const walkedOut = !!shift.walkedOut;
   // badges that judge the whole shift need every patient seen (P1-15)
-  const shiftWide = walkedOut ? {} : {
+  const shiftWide = {
     perfect_shift: rs.length > 0 && rs.every((r) => r.stars === 3),
     primum_non_nocere: rs.length > 0 && rs.every((r) => !r.harmful),
   };
-  for (const [id, met] of Object.entries(shiftWide)) {
+  for (const id of walkedOut ? [] : SHIFT_WIDE_BADGES) {
+    const met = shiftWide[id];
     if (!met) continue;
     if (!unseen) give(id);
     else if (!state.badges.includes(id)) blocked.push({ id, unseen });
