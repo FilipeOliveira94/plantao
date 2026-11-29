@@ -187,6 +187,10 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .disclaimer.ai-notice { font-size: var(--fs-sm); }
 .disclaimer.ai-notice + .disclaimer { margin-top: var(--sp-2); }
 .disclaimer a { color: inherit; text-decoration: underline; }
+/* "Sobre o jogo" (P0-04): a button that reads as a link inside the notice */
+.link-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.about-text h3 { margin: var(--sp-4) 0 var(--sp-1); }
+.about-text p { margin: 0 0 var(--sp-2); }
 
 /* ---------- game ---------- */
 /* unit theme (P2-09): light tints of the unit's own palette on the frame around the scene and the chart.
@@ -331,13 +335,16 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 #toasts { position: fixed; left: 14px; top: 64px; display: flex; flex-direction: column; gap: var(--sp-2); z-index: 60; max-width: min(340px, calc(100vw - 28px)); }
 .toast { background: var(--ink); color: var(--ink-inverse); padding: var(--sp-3) 14px; border-radius: var(--r-md); font-size: var(--fs-sm); box-shadow: var(--shadow-soft); animation: slidein .25s ease-out; pointer-events: none; }
 @keyframes slidein { from { transform: translateX(-30px); opacity: 0; } }
+/* the approved short notice under the board for the whole shift (P0-04) */
+.shift-notice { margin: 0; padding: 2px var(--sp-4); font-size: var(--fs-xs); color: var(--ink-muted); background: var(--surface-raised); border-top: 2px solid var(--ink); }
 /* result toasts open the patient's results (P2-01) */
 .toast.clickable { pointer-events: auto; cursor: pointer; border: none; font: inherit; font-size: var(--fs-sm); text-align: left; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink-inverse) 45%, transparent); text-underline-offset: 3px; }
 .toast.clickable:hover, .toast.clickable:focus-visible { background: color-mix(in srgb, var(--ink) 85%, var(--accent)); }
 
 /* ---------- phones and tablets (P2-10): the screen fits the viewport ---------- */
 @media (max-width: 900px) {
-  .game { height: 100vh; height: calc(100dvh - var(--coach-space, 0px)); grid-template-rows: auto minmax(0, 1fr); }
+  .game { height: 100vh; height: calc(100dvh - var(--coach-space, 0px)); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .shift-notice { padding: 1px var(--sp-3); }
   .topbar { gap: var(--sp-1) var(--sp-3); padding: var(--sp-2) var(--sp-3); }
   .stage { grid-template-rows: minmax(0, 1fr) auto auto auto; overflow: hidden; }
   .queue { min-height: 0; }

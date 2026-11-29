@@ -45,7 +45,7 @@ The findings split into two scopes, because how far the open rows reach in pract
 | LGPD, Marco Civil arts. 15 and 19, CDC, LBI, loot boxes, drug advertising, third-party assets | Do not apply: nothing is collected or sold, and there is no company. | Same, until a re-check trigger (P5, money, a company). See the comments on [P5-01](https://github.com/FilipeOliveira94/plantao/issues/42) and [P7-06](https://github.com/FilipeOliveira94/plantao/issues/112). |
 | AI authorship and the reach of `LICENSE` | No risk to Filipe; it matters only against someone copying the game. | Same. |
 
-Filipe approved the disclaimer and privacy note on 2026-11-28. He still picks the contact channel P0-04 shows.
+Filipe approved the disclaimer and privacy note on 2026-11-28. For the contact channel he chose both the repository's GitHub issues and his email (P0-04).
 
 ## 1. Medical councils and the practice of medicine
 
@@ -145,13 +145,13 @@ No rule found requires a disclaimer in these exact words. The rows above still a
 >
 > O jogo não pede cadastro e não envia dados. Seu progresso fica salvo só neste navegador; você pode exportá-lo ou zerá-lo no menu. O site é hospedado no GitHub Pages, que registra acessos conforme a política de privacidade do GitHub. O link "Relatar um problema" abre uma issue pública no GitHub, fora do jogo.
 >
-> **Contato:** [canal escolhido em P0-04]
+> **Contato:** abra uma issue em [github.com/FilipeOliveira94/plantao/issues](https://github.com/FilipeOliveira94/plantao/issues) ou escreva para [filipeoliveira94@hotmail.com](mailto:filipeoliveira94@hotmail.com).
 
 **Short version (start of a shift or first screen):**
 
 > Jogo educativo com casos fictícios, para médicos e estudantes de medicina. Não é orientação médica.
 
-Notes for P0-04: the page also gets `<meta name="robots" content="noindex">`, and the menu and tutorial say "classificação de risco" instead of "(Manchester)". The sentence "ainda não foram revisados por um médico" must change once cases are reviewed (v1.0). The "Contato" line needs Filipe's choice of channel. If the ECA Digital or age-rating questions end with a rating, P0-07 adds the symbol next to this text.
+Notes for P0-04: the page also gets `<meta name="robots" content="noindex">`, and the menu and tutorial say "classificação de risco" instead of "(Manchester)". The sentence "ainda não foram revisados por um médico" must change once cases are reviewed (v1.0). The "Contato" line is Filipe's choice of channel (P0-04): the repository's issues and his email. `tools/test-about.mjs` checks that the game shows this text word for word. If the ECA Digital or age-rating questions end with a rating, P0-07 adds the symbol next to this text.
 
 ## Possible future: lay mode (not cleared)
 

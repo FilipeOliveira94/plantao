@@ -45,10 +45,19 @@ Then:
 ```bash
 npm run validate   # clinical case integrity checks; also fails if docs/REFERENCES.md is out of date
 npm run references # rebuild docs/REFERENCES.md after changing a case's references or diagnosis
-npm run test:e2e   # plays every shift in headless Chromium
+npm run test:e2e   # plays every shift in headless Chromium, on the published file set served under /plantao/
 ```
 
 GitHub Actions runs `npm run validate` and `npm run test:e2e` on every pull request to `main` and every push to `main` (`.github/workflows/ci.yml`). A second check fails any pull request that targets another branch, such as one stacked on another PR, until it is retargeted to `main` (`.github/workflows/pr-target.yml`).
+
+## Deploy
+
+The game is published on GitHub Pages as a private release: the link is shared with friends and colleagues, not posted or advertised, and the page carries `<meta name="robots" content="noindex">` ([docs/LEGAL-REVIEW.md](docs/LEGAL-REVIEW.md), "Release scopes"). This README gets the link at the public release.
+
+- `.github/workflows/pages.yml` deploys only from `main`: on every push to `main` (a merged PR) or a manual run on `main`. There are no preview builds.
+- Before uploading, it runs the same checks as CI. `tools/build-site.mjs` then stages the published files into `_site`: `index.html`, `styles.css` and the JavaScript under `src/`, nothing else (no docs, tools or tests). It fails if a page or module refers to a file outside that set or by a root-absolute path, which would break under the `/plantao/` sub-path.
+- The E2E test plays that same file set under `/plantao/`. After the deploy, the workflow checks that the page answers and carries `noindex`.
+- Repository settings: Pages source "GitHub Actions"; the `github-pages` environment deploys only from `main`; `main` is protected (changes go through a PR with CI passing, no force-push).
 
 ## Layout
 
@@ -56,7 +65,8 @@ GitHub Actions runs `npm run validate` and `npm run test:e2e` on every pull requ
 index.html, styles.css
 src/
   main.js               # screens: menu, shift, patient chart, feedback
-  data/catalog.js       # tests, units, specialties, Manchester triage
+  data/catalog.js       # tests, units, specialties, triage priorities
+  data/about.js         # approved disclaimer, privacy note and contact (from docs/LEGAL-REVIEW.md)
   data/cases/*.js       # cases per specialty
   game/encounter.js     # encounter state and scoring
   game/shift.js         # shift: queue, clock, pending tests, random events
@@ -65,7 +75,7 @@ src/
   render/iso.js         # low-poly isometric renderer
   audio/sfx.js          # synthesized sounds
   ui/dom.js             # DOM helpers
-tools/                  # case validator and E2E test
+tools/                  # case validator, unit and E2E tests, site staging for GitHub Pages
 docs/MEDICAL-CONTENT.md # schema and rules for writing cases
 docs/REVIEW-STATUS.md   # physician review status of each case
 docs/REFERENCES.md      # references used by each case (generated; linked from the game menu)

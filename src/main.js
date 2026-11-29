@@ -1,5 +1,6 @@
 // Plantão — main controller (menu, shift, encounter, feedback). UI text is pt-BR by design.
 import { UNITS, SPECIALTIES, TRIAGE, EXAMS, EXAM_CATS, UNIT_TYPES, ACTION_COST } from './data/catalog.js';
+import { ABOUT, SHORT_NOTICE } from './data/about.js';
 import { Shift } from './game/shift.js';
 import { ShiftClock } from './game/clock.js';
 import { clockLabelAt } from './game/time.js';
@@ -132,9 +133,21 @@ function renderMenuNow() {
       '🤖 Os casos foram gerados por inteligência artificial com base em diretrizes e artigos publicados e ainda não passaram por revisão médica. ',
       h('a', { href: REFERENCES_URL, target: '_blank', rel: 'noopener noreferrer' }, 'Ver a tabela de referências usadas em cada caso'),
       '.'),
+    // the approved short notice (docs/LEGAL-REVIEW.md, P0-04); the full text, privacy and contact are in "Sobre o jogo"
     h('p', { class: 'disclaimer' },
-      'Jogo educativo. Casos fictícios baseados em diretrizes clínicas citadas em cada atendimento. Não substitui julgamento clínico, protocolos institucionais nem a bula/prescrição. Doses e condutas podem mudar com atualizações das diretrizes.'),
+      h('span', { class: 'short-notice' }, SHORT_NOTICE), ' ',
+      h('button', { type: 'button', class: 'link-btn', onclick: showAbout }, 'Sobre o jogo')),
   ));
+}
+
+/** The approved disclaimer, privacy note and contact channel (P0-04), word for word from src/data/about.js. */
+function showAbout() {
+  const link = (part) => h('a', { href: part.href, ...(part.href.startsWith('mailto:') ? {} : { target: '_blank', rel: 'noopener noreferrer' }) }, part.text);
+  modal(h('div', { class: 'about-text' },
+    h('h2', {}, 'Sobre o jogo'),
+    ABOUT.sections.map((sec) => [h('h3', {}, sec.heading), sec.paragraphs.map((p) => h('p', {}, p))]),
+    h('p', {}, h('b', {}, ABOUT.contact.label), ' ', ABOUT.contact.parts.map((part) => (typeof part === 'string' ? part : link(part)))),
+  ), { className: 'about' });
 }
 
 /** First visit (P2-04): an inline card, never a modal, so the menu stays usable. */
@@ -313,7 +326,7 @@ function showHelp() {
     h('h2', {}, 'Como jogar'),
     h('ol', {},
       h('li', {}, 'Primeira vez? O botão 🧭 Tutorial do menu faz um plantão guiado, passo a passo.'),
-      h('li', {}, 'Escolha uma unidade e uma especialidade. Cada plantão traz pacientes de forma escalonada, com classificação de risco (Manchester).'),
+      h('li', {}, 'Escolha uma unidade e uma especialidade. Cada plantão traz pacientes de forma escalonada, com classificação de risco.'),
       h('li', {}, 'Chame o paciente da fila. Comece pela triagem e pelos documentos (passagem de caso, contrarreferência).'),
       h('li', {}, 'A cena também responde a cliques: a porta chama o próximo, o paciente abre o exame físico por região e o computador abre os exames. Abrir não gasta tempo; cada pergunta, item examinado ou exame pedido, sim.'),
       h('li', {}, 'Pergunte, examine e peça exames. Cada ação consome minutos do plantão; enquanto isso, a fila espera.'),
@@ -444,6 +457,8 @@ function renderGame() {
         ui.queue),
       h('div', { class: 'sheet', id: 'chart-sheet' }, ui.handle, ui.chart),
     ),
+    // the approved short notice stays on screen for the whole shift (P0-04)
+    h('p', { class: 'shift-notice' }, SHORT_NOTICE),
   ));
   scene = new IsoScene(ui.canvas);
   scene.reducedMotion = reducedMotion();

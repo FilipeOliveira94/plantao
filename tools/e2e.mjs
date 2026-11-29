@@ -1,9 +1,13 @@
 // End-to-end test: plays a full shift in every unit/specialty, always picking the correct answers.
 // Requires Playwright (`npm ci && npx playwright install chromium`) and Python 3 to serve the files.
+// It plays the site as GitHub Pages publishes it (P0-04): the files tools/build-site.mjs stages, under /plantao/.
 // Usage: node tools/e2e.mjs [--shots dir]
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
+import { buildSite } from './build-site.mjs';
 import { clockLabelAt } from '../src/game/time.js';
 
 const require = createRequire(import.meta.url);
@@ -19,15 +23,21 @@ const shotsIdx = process.argv.indexOf('--shots');
 const SHOTS = shotsIdx > -1 ? process.argv[shotsIdx + 1] : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
-const server = spawn('python3', ['-m', 'http.server', String(PORT)], { stdio: 'ignore' });
-process.on('exit', () => server.kill()); // never leave the server running, whatever fails below
+// the published files only, at the same sub-path as https://filipeoliveira94.github.io/plantao/
+const serveRoot = mkdtempSync(join(tmpdir(), 'plantao-e2e-'));
+buildSite(join(serveRoot, 'plantao'));
+// test-only fixtures sit beside the site, never inside it
+cpSync(new URL('./fixtures', import.meta.url), join(serveRoot, 'test-fixtures'), { recursive: true });
+const SITE = `http://localhost:${PORT}/plantao/`;
+const server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', serveRoot], { stdio: 'ignore' });
+process.on('exit', () => { server.kill(); rmSync(serveRoot, { recursive: true, force: true }); }); // never leave the server or the copy behind
 // wait until our server answers (a slow CI runner can take more than a second)
 for (let tries = 0; ; tries++) {
   if (server.exitCode !== null) {
     console.error(`E2E server exited (is port ${PORT} already in use?).`);
     process.exit(1);
   }
-  try { if ((await fetch(`http://localhost:${PORT}/index.html`, { signal: AbortSignal.timeout(1000) })).ok) break; } catch { /* not up yet */ }
+  try { if ((await fetch(SITE, { signal: AbortSignal.timeout(1000) })).ok) break; } catch { /* not up yet */ }
   if (tries >= 50) {
     console.error(`E2E server did not start on port ${PORT}.`);
     process.exit(1);
@@ -51,6 +61,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 820 } });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  // a file left out of the published site, or a path that breaks under /plantao/, shows up as a failed request
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`HTTP ${r.status()} ${r.url()}`); });
+  page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()} (${r.failure()?.errorText})`));
   // arrival popups: the full-shift runs answer "Depois"; the arrival check near the end covers both answers
   const arrivalCard = page.locator('.popup.arrival:not(.out)');
   const dismissArrival = async () => { await arrivalCard.getByRole('button', { name: 'Depois' }).click(); };
@@ -68,11 +81,35 @@ try {
       }, want, { timeout: 3000 });
     } catch { throw new Error(`${what}: next step ${JSON.stringify(await steps())}, expected exactly one${want ? ` (${want})` : ''}`); }
   };
-  await page.goto(`http://localhost:${PORT}/index.html?clock=manual`); // the test steps the clock itself (P1-11)
+  await page.goto(`${SITE}?clock=manual`); // the test steps the clock itself (P1-11)
   // the menu states that the cases are AI-generated and links to the references table
   const refs = page.locator('.ai-notice a');
   if (!/docs\/REFERENCES\.md$/.test(await refs.getAttribute('href'))) throw new Error('menu notice does not link to docs/REFERENCES.md');
   if (await refs.getAttribute('target') !== '_blank' || !/noopener/.test(await refs.getAttribute('rel') || '')) throw new Error('references link must open in a new tab with rel=noopener');
+  // private release (P0-04): not indexed, the approved notice on the first screen, the full text with the contact
+  // channel in "Sobre o jogo", and "classificação de risco" with no Manchester in the help
+  {
+    if (await page.locator('meta[name="robots"]').getAttribute('content') !== 'noindex') throw new Error('the page has no robots noindex meta');
+    const short = 'Jogo educativo com casos fictícios, para médicos e estudantes de medicina. Não é orientação médica.';
+    if ((await page.locator('.menu .short-notice').textContent())?.trim() !== short) throw new Error('the menu does not show the short notice');
+    await page.locator('.menu').getByRole('button', { name: 'Sobre o jogo' }).click();
+    const about = page.locator('.modal-back.about');
+    await about.waitFor();
+    const text = await about.textContent();
+    for (const want of ['Aviso', 'Plantão é um jogo educativo, feito para médicos e estudantes de medicina.', 'sem os fluxogramas do Sistema Manchester', 'Privacidade', 'O jogo não pede cadastro e não envia dados.', 'Contato:']) {
+      if (!text.includes(want)) throw new Error(`"Sobre o jogo" lacks "${want}"`);
+    }
+    const issues = about.getByRole('link', { name: 'github.com/FilipeOliveira94/plantao/issues' });
+    if (await issues.getAttribute('href') !== 'https://github.com/FilipeOliveira94/plantao/issues' || await issues.getAttribute('target') !== '_blank' || !/noopener/.test(await issues.getAttribute('rel') || '')) throw new Error('the issues contact link is wrong');
+    if (await about.getByRole('link', { name: 'filipeoliveira94@hotmail.com' }).getAttribute('href') !== 'mailto:filipeoliveira94@hotmail.com') throw new Error('the email contact link is wrong');
+    await page.keyboard.press('Escape');
+    await page.locator('.menu').getByRole('button', { name: /Como jogar/ }).click();
+    const help = await page.locator('.modal-back').textContent();
+    if (!help.includes('classificação de risco') || help.includes('Manchester')) throw new Error('"Como jogar" must say "classificação de risco" without Manchester');
+    await page.keyboard.press('Escape');
+    if (await page.locator('.modal-back').count()) throw new Error('a modal stayed open');
+    console.log('✔ private release: noindex, short notice in the menu, "Sobre o jogo" with the contact channel, no Manchester in the help');
+  }
   // guided first shift (P2-04): a fresh save offers it inline; it follows the next step with a coach card, holds the
   // clock while the coach is up, pays the case's XP on the first run only, and can be skipped and replayed from the menu
   {
@@ -89,6 +126,8 @@ try {
     if (JSON.stringify(setup) !== JSON.stringify({ unit: 'ubs-recife', cases: ['im-cystitis'], events: 0, strong: true })) throw new Error(`tutorial setup ${JSON.stringify(setup)}`);
     await expectStep('call', 'tutorial start');
     await coachSays(/primeiro plantão/, 'start');
+    if (!/classificação de risco: vermelho/.test(await coach.locator('.coach-text').textContent())) throw new Error('the first tutorial card must say "classificação de risco" without Manchester');
+    if (!await page.locator('.game .shift-notice').isVisible()) throw new Error('the guided shift does not show the short notice');
     if (SHOTS) { await page.waitForTimeout(400); await page.screenshot({ path: `${SHOTS}/20a-tutorial-call.png` }); }
     // the clock holds while the coach is up: real time does not reach the shift
     const held = await page.evaluate(() => { const before = window.__plantao.shift.clock; window.__plantao.clock.step(60000); return { paused: window.__plantao.clock.paused, moved: window.__plantao.shift.clock - before }; });
@@ -187,6 +226,7 @@ try {
     await page.getByRole('button', { name: /Começar plantão/ }).click();
     await page.waitForSelector('.game');
     if (await coach.count() || await page.evaluate(() => document.body.classList.contains('tutorial'))) throw new Error('a normal shift shows the tutorial coach');
+    if ((await page.locator('.game .shift-notice').textContent())?.trim() !== 'Jogo educativo com casos fictícios, para médicos e estudantes de medicina. Não é orientação médica.') throw new Error('a normal shift does not show the short notice');
     await page.getByRole('button', { name: 'Sair do plantão' }).click();
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
     await page.waitForSelector('.menu');
@@ -828,7 +868,7 @@ try {
     await page.getByRole('button', { name: /Começar plantão/ }).click();
     await page.waitForSelector('.game');
     const fx = await page.evaluate(async () => {
-      const { fixtureCase } = await import('./tools/fixtures/deterioration-case.mjs');
+      const { fixtureCase } = await import('/test-fixtures/deterioration-case.mjs');
       const { Encounter } = await import('./src/game/encounter.js');
       const { deteriorateAt } = await import('./src/game/deterioration.js');
       const s = window.__plantao.shift;
@@ -1176,7 +1216,7 @@ async function phoneAndTablet() {
     p.on('console', (m) => { if (m.type() === 'error') errors.push(`${vp.name}: ${m.text()}`); });
     const fail = (msg) => { throw new Error(`${vp.name} ${vp.width}x${vp.height}: ${msg}`); };
     const arrival = p.locator('.popup.arrival:not(.out)');
-    await p.goto(`http://localhost:${PORT}/index.html?clock=manual`);
+    await p.goto(`${SITE}?clock=manual`);
     // the guided first shift: the coach card never covers the next-step control, the tabs or the footer
     await p.locator('.tutorial-offer').getByRole('button', { name: 'Começar tutorial' }).click();
     await p.waitForSelector('.game');
@@ -1287,7 +1327,7 @@ async function accessibility() {
     p.on('pageerror', (e) => errors.push(`keyboard ${vp.name}: ${e.message}`));
     p.on('console', (m) => { if (m.type() === 'error') errors.push(`keyboard ${vp.name}: ${m.text()}`); });
     const fail = (msg) => { throw new Error(`keyboard ${vp.name}: ${msg}`); };
-    await p.goto(`http://localhost:${PORT}/index.html?clock=manual`);
+    await p.goto(`${SITE}?clock=manual`);
     await p.evaluate((v) => localStorage.setItem('plantao.save.v1', v), SKIP_TUTORIAL);
     await p.reload();
     const focused = () => p.evaluate(() => {
@@ -1412,7 +1452,7 @@ async function accessibility() {
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(`reduced motion: ${e.message}`));
     const fail = (msg) => { throw new Error(`reduced motion: ${msg}`); };
-    await p.goto(`http://localhost:${PORT}/index.html?clock=manual`);
+    await p.goto(`${SITE}?clock=manual`);
     await p.evaluate((v) => localStorage.setItem('plantao.save.v1', v), SKIP_TUTORIAL);
     await p.reload();
     const menu = await p.evaluate(() => ({ cls: document.documentElement.classList.contains('reduce-motion'), box: document.querySelector('.reduce-motion-toggle input')?.checked, locked: document.querySelector('.reduce-motion-toggle input')?.disabled, text: document.querySelector('.reduce-motion-toggle')?.textContent }));
@@ -1442,7 +1482,7 @@ async function accessibility() {
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(`motion toggle: ${e.message}`));
     const fail = (msg) => { throw new Error(`motion toggle: ${msg}`); };
-    await p.goto(`http://localhost:${PORT}/index.html?clock=manual`);
+    await p.goto(`${SITE}?clock=manual`);
     await p.evaluate((v) => localStorage.setItem('plantao.save.v1', v), SKIP_TUTORIAL);
     await p.reload();
     const on = () => p.evaluate(() => document.documentElement.classList.contains('reduce-motion'));
