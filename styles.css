@@ -512,6 +512,8 @@ body:has(.game) #toasts { top: calc(var(--top-h, 56px) + var(--sp-2)); }
   .topbar .consult-chip { flex-direction: row; align-items: center; gap: var(--sp-2); padding: 2px var(--sp-2); }
   .topbar .consult-chip .consult-label span { display: none; }
   .topbar .consult-chip .tbar { width: 90px; flex: none; }
+  .top-left, .top-ctl { flex-wrap: nowrap; }
+  .topbar:has(.in-room) .top-info:not(:has(.effect)) { display: none; }
 }
 .top-ctl .clock { font-size: var(--fs-md); padding: 2px var(--sp-2); border-radius: var(--r-sm); }
 .top-ctl .clock .clock-end { display: none; }

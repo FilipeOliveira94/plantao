@@ -507,7 +507,7 @@ function renderTopNow({ ifChanged = false } = {}) {
   if (ifChanged && face && ui.topSig === sig) {
     face.firstChild.textContent = shift.clockLabel;
     face.setAttribute('aria-label', clockText());
-    if (shift.current) ui.top.querySelector('.consult-chip')?.replaceWith(consultChip(shift.current));
+    if (shift.current) refreshConsult();
     return;
   }
   ui.topSig = sig;
@@ -1055,12 +1055,21 @@ function consultChip(enc) {
       h('i', { class: 'cut', style: { left: pctW(b.left - b.cut), width: pctW(b.cut) } })));
 }
 
+/** Redraws the timer inside the same element, so its red pulse keeps running across ticks. */
+function refreshConsult() {
+  const el = ui.top.querySelector('.consult-chip');
+  if (!el) return;
+  const fresh = consultChip(shift.current);
+  if (el.className !== fresh.className) el.className = fresh.className;
+  el.replaceChildren(...fresh.childNodes);
+}
+
 /** Hover and focus handlers that preview an action's cut of the consultation bar. */
 function previewCost(cost) {
   const set = (v) => () => {
     if ((ui.hoverCost ?? 0) === v || !shift?.current) return;
     ui.hoverCost = v;
-    ui.top.querySelector('.consult-chip')?.replaceWith(consultChip(shift.current));
+    refreshConsult();
   };
   return { onmouseenter: set(cost), onfocus: set(cost), onmouseleave: set(0), onblur: set(0) };
 }
