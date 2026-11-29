@@ -107,10 +107,13 @@ export function returnFocus(el, closing) {
 /**
  * A dialog over the page. It takes the focus (its first control; the caller may focus another one right after),
  * keeps Tab inside, closes on Escape when `closable`, and gives the focus back to whatever had it (P2-11).
+ * With `back` (screens opened from the menu, P2-18) it also has a "Voltar" button pinned at its top, and it takes a
+ * history entry so the phone's back gesture closes it instead of leaving the page.
  */
-export function modal(content, { onClose, closable = true, className = '' } = {}) {
+export function modal(content, { onClose, closable = true, className = '', back: withBack = false } = {}) {
   const back = h('div', { class: `modal-back ${className}`.trim() });
-  const box = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }, content);
+  const backBtn = withBack && closable ? h('button', { type: 'button', class: 'btn modal-close', onclick: () => close() }, '← Voltar') : null;
+  const box = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }, backBtn, content);
   const heading = box.querySelector('h2, h3');
   if (heading) { heading.id ||= `modal-h-${++modalSeq}`; box.setAttribute('aria-labelledby', heading.id); }
   back.append(box);
@@ -122,10 +125,21 @@ export function modal(content, { onClose, closable = true, className = '' } = {}
     if (e.key === 'Escape' && closable) { e.preventDefault(); e.stopPropagation(); close(); return; }
     trapTab(e, box);
   };
+  // the history entry: a back gesture to below it closes this modal; closing otherwise takes the entry back
+  const seq = ++modalSeq;
+  let pushed = false;
+  const onPop = () => {
+    const st = history.state;
+    if (st?.page === PAGE && st.plantaoModal >= seq) return; // still on this entry or on one a later modal took
+    pushed = false;
+    close();
+  };
   const close = () => {
     if (closed) return;
     closed = true;
     document.removeEventListener('keydown', onKey, true);
+    removeEventListener('popstate', onPop);
+    if (pushed) { pushed = false; history.back(); }
     back.remove();
     onClose?.();
     returnFocus(opener, back);
@@ -133,7 +147,10 @@ export function modal(content, { onClose, closable = true, className = '' } = {}
   if (closable) back.addEventListener('click', (e) => { if (e.target === back) close(); });
   document.body.append(back);
   document.addEventListener('keydown', onKey, true);
+  if (backBtn) { history.pushState({ plantaoModal: seq, page: PAGE }, ''); pushed = true; addEventListener('popstate', onPop); }
   (focusables(box)[0] ?? box).focus({ preventScroll: true });
   return { close, box };
 }
 let modalSeq = 0;
+// entries left by an earlier load of the page (a reload with a modal open) never count as this load's
+const PAGE = `${Date.now()}-${Math.random()}`;

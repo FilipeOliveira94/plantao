@@ -1,9 +1,13 @@
 // Speech balloons over the stage canvas, anchored to whoever speaks.
 // One balloon for the doctor and one for the patient side; each shows that speaker's latest line,
 // the newest one at full strength and the other dimmed, so the last question and answer stay visible.
+// Each balloon keeps to its speaker's side of the stage (P2-18): the stage splits between the two speakers, so
+// the balloons never overlap and never trade places, and a balloon holds still through the idle bob.
 import { h } from './dom.js';
 
 const GAP = 12, EDGE = 6;
+const STILL = 4; // px a balloon may be off its spot before it moves (the speakers bob while idle)
+const HALF_GAP = EDGE / 2 + STILL; // each side of the split, so two balloons held off their spots still never touch
 
 export function createTalk() {
   const el = h('div', { class: 'talk', 'aria-live': 'polite' });
@@ -16,7 +20,7 @@ export function createTalk() {
     slots[side] = { box, who, text, anchor: null, size: null, pos: '' };
   }
   let gen = 0;
-  let lastW = 0;
+  let lastW = 0, lastH = 0;
 
   /** side: 'doctor' | 'pt'; anchor: 'doctor' | 'patient' | 'companion' (a key of IsoScene.anchors). */
   function say(side, name, anchor, text) {
@@ -26,6 +30,7 @@ export function createTalk() {
     s.text.textContent = text;
     s.anchor = anchor;
     s.size = null;
+    s.pos = ''; // a new line places afresh
     s.box.hidden = false;
     for (const [k, o] of Object.entries(slots)) o.box.classList.toggle('old', k !== side);
   }
@@ -38,8 +43,17 @@ export function createTalk() {
   /** Called every frame with the scene's head anchors (CSS px in the canvas' box). */
   function place(anchors) {
     const W = el.clientWidth, H = el.clientHeight;
-    if (W !== lastW) { lastW = W; for (const s of Object.values(slots)) { s.size = null; s.pos = ''; } } // wrapping changes with the width
-    const rects = [];
+    // wrapping changes with the width, and the text's height cap with the height (the full sheet leaves none)
+    if (W !== lastW || H !== lastH) { lastW = W; lastH = H; for (const s of Object.values(slots)) { s.size = null; s.pos = ''; } }
+    // where the stage splits: halfway between the doctor and whoever speaks on the patient's side (the patient
+    // when nobody has yet), kept wide enough for a balloon at its widest on each side
+    const docPt = anchors.doctor, ptPt = anchors[slots.pt.anchor ?? 'patient'] ?? anchors.patient;
+    let split = null;
+    if (docPt && ptPt) {
+      const widest = Math.min(300, 0.46 * W); // .balloon max-width in styles.css
+      const lo = EDGE + widest + HALF_GAP, hi = W - lo;
+      split = { mid: lo <= hi ? Math.max(lo, Math.min(hi, (docPt[0] + ptPt[0]) / 2)) : W / 2, docLeft: docPt[0] <= ptPt[0] };
+    }
     for (const side of ['doctor', 'pt']) {
       const s = slots[side];
       if (s.box.hidden) continue;
@@ -47,31 +61,22 @@ export function createTalk() {
       if (!pt) { s.box.style.visibility = 'hidden'; s.pos = ''; continue; }
       s.size ||= [s.box.offsetWidth, s.box.offsetHeight];
       const [bw, bh] = s.size;
-      const left = Math.max(EDGE, Math.min(W - bw - EDGE, pt[0] - bw / 2));
+      const onLeft = split && (side === 'doctor') === split.docLeft;
+      const [from, to] = !split ? [EDGE, W - EDGE] : onLeft ? [EDGE, split.mid - HALF_GAP] : [split.mid + HALF_GAP, W - EDGE];
+      const left = Math.max(from, Math.min(to - bw, pt[0] - bw / 2));
       let top = pt[1] - bh - GAP, below = false;
       if (top < EDGE) { top = pt[1] + GAP; below = true; }
-      rects.push({ s, pt, left, top, bw, bh, below, newest: !s.box.classList.contains('old') });
-    }
-    // two balloons overlapping: move the older one above (or else below) the newer one
-    if (rects.length === 2) {
-      const [a, b] = rects[0].newest ? rects : [rects[1], rects[0]];
-      if (a.left < b.left + b.bw && b.left < a.left + a.bw && a.top < b.top + b.bh && b.top < a.top + a.bh) {
-        const up = a.top - b.bh - EDGE;
-        b.top = up >= EDGE ? up : a.top + a.bh + EDGE;
-        b.below = b.top > b.pt[1];
-        b.loose = true; // no longer next to its speaker: drop the tail
-      }
-    }
-    for (const r of rects) {
-      const top = Math.max(EDGE, Math.min(H - r.bh - EDGE, r.top));
-      const tail = Math.max(14, Math.min(r.bw - 14, r.pt[0] - r.left));
-      const pos = `${Math.round(r.left)},${Math.round(top)},${Math.round(tail)},${r.below},${Boolean(r.loose)}`;
-      if (pos === r.s.pos) continue;
-      r.s.pos = pos;
-      Object.assign(r.s.box.style, { left: `${Math.round(r.left)}px`, top: `${Math.round(top)}px`, visibility: 'visible' });
-      r.s.box.style.setProperty('--tail', `${Math.round(tail)}px`);
-      r.s.box.classList.toggle('below', r.below);
-      r.s.box.classList.toggle('loose', Boolean(r.loose));
+      top = Math.max(EDGE, Math.min(H - bh - EDGE, top));
+      const tail = Math.max(14, Math.min(bw - 14, pt[0] - left));
+      const loose = pt[0] < left || pt[0] > left + bw; // pushed off its speaker to stay on its side: no tail
+      // hold still unless the spot moved past the bob, or the tail flips
+      const [pl, pt0, , pb, plo] = s.pos.split(',');
+      if (s.pos && Math.abs(left - pl) <= STILL && Math.abs(top - pt0) <= STILL && String(below) === pb && String(loose) === plo) continue;
+      s.pos = `${Math.round(left)},${Math.round(top)},${Math.round(tail)},${below},${loose}`;
+      Object.assign(s.box.style, { left: `${Math.round(left)}px`, top: `${Math.round(top)}px`, visibility: 'visible' });
+      s.box.style.setProperty('--tail', `${Math.round(tail)}px`);
+      s.box.classList.toggle('below', below);
+      s.box.classList.toggle('loose', loose);
     }
   }
 
