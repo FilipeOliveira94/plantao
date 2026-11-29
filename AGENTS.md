@@ -28,7 +28,7 @@ npm run test:e2e                 # Playwright: plays every shift
 
 ## Roadmap
 
-The issue backlog lives in `docs/ROADMAP.md`: one GitHub issue per row, with its Expected/Seen Risk and Size, dependencies and a suggested order. Pick work from there. The roadmap changes twice per phase (`workflow.md`, "Size and risk"): the first issue of a phase writes the expected ratings of the phase's unrated issues, and the PR of the phase's last open issue runs `change-ledger roadmap --write` and sets the Status of the phase's issues. Other issue PRs leave the roadmap rows alone, ratings and Status included; the ledger holds the ratings in between.
+The issue backlog lives in `docs/ROADMAP.md`: one GitHub issue per row, with its Expected/Seen Risk and Size, dependencies and a suggested order. Pick work from there. Releases are GitHub milestones, listed in its "Releases" section; a new issue joins one only when Filipe picks it. The roadmap changes twice per phase (`workflow.md`, "Size and risk"): the first issue of a phase writes the expected ratings of the phase's unrated issues, and the PR of the phase's last open issue runs `change-ledger roadmap --write` and sets the Status of the phase's issues. Other issue PRs leave the roadmap rows alone, ratings and Status included; the ledger holds the ratings in between.
 
 ## Planning checks
 
