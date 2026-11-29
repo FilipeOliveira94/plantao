@@ -2,7 +2,7 @@
 // Usage: node --test tools/test-save.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fromStored, exportSave, encodeCode, parseImport, SAVE_VERSION, MAX_IMPORT_BYTES } from '../src/game/progress.js';
+import { fromStored, exportSave, encodeCode, parseImport, saveKey, SAVE_VERSION, MAX_IMPORT_BYTES } from '../src/game/progress.js';
 
 const V1 = {
   xp: 1234, shifts: 7, cases: { 'im-dengue-warning-signs': 3, 'im-stemi': 2 }, badges: ['first_shift', 'sherlock'],
@@ -151,4 +151,10 @@ test('a __proto__ key cannot pollute prototypes', () => {
   const lenient = fromStored(text.replace('"cases":{"__proto__":{"polluted":1},', '"cases":{'));
   assert.equal(Object.getPrototypeOf(lenient), Object.prototype);
   assert.equal(lenient.polluted, undefined);
+});
+
+test('the release keeps the historical save key; dev, on the same origin, uses its own (P0-08)', () => {
+  assert.equal(saveKey('release'), 'plantao.save.v1');
+  assert.notEqual(saveKey('dev'), saveKey('release'));
+  assert.match(saveKey('dev'), /^plantao\./);
 });

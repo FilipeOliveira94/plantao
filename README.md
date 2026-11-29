@@ -54,10 +54,50 @@ GitHub Actions runs `npm run validate` and `npm run test:e2e` on every pull requ
 
 The game is published on GitHub Pages as a private release: the link is shared with friends and colleagues, not posted or advertised, and the page carries `<meta name="robots" content="noindex">` ([docs/LEGAL-REVIEW.md](docs/LEGAL-REVIEW.md), "Release scopes"). This README gets the link at the public release.
 
-- `.github/workflows/pages.yml` deploys only from `main`: on every push to `main` (a merged PR) or a manual run on `main`. There are no preview builds.
-- Before uploading, it runs the same checks as CI. `tools/build-site.mjs` then stages the published files into `_site`: `index.html`, `styles.css` and the JavaScript under `src/`, nothing else (no docs, tools or tests). It fails if a page or module refers to a file outside that set or by a root-absolute path, which would break under the `/plantao/` sub-path.
-- The E2E test plays that same file set under `/plantao/`. After the deploy, the workflow checks that the page answers and carries `noindex`.
-- Repository settings it relies on: Pages source "GitHub Actions" (Settings → Pages), the `github-pages` environment limited to `main` (Settings → Environments), and the protected `main` branch (changes go through a PR with CI passing, no force-push).
+The site has two builds, published together by `.github/workflows/pages.yml` (P0-08):
+
+| Build | Path | Built from | Changes when |
+| --- | --- | --- | --- |
+| Production | `/plantao/` | the highest `vX.Y.Z` tag on `main` | Filipe pushes a release tag |
+| Dev | `/plantao/dev/` | `main` | a PR merges |
+
+- The workflow runs on a push to `main`, a push of a `v*` tag, and a manual run on `main`. Each run builds both halves into one Pages artifact. A merge rebuilds production from the same tag, so its files stay the same: the job summary shows a digest of the production files, which only a new release changes.
+- Production is built and tested by the release's own tree (`git worktree` of the tag). A tag that is not on `main`, or is not `vX.Y.Z`, is never deployed, and a pushed one fails the run.
+- Dev shows a `dev · <commit>` badge on every screen. Both builds share the `filipeoliveira94.github.io` origin, so dev keeps its progress under its own save key (`plantao.dev.save.v1`); production keeps `plantao.save.v1`. Both carry the same `noindex`, disclaimer and privacy note.
+- Before uploading, the run validates the cases, runs the unit tests, and plays each staged folder end to end at its published path (`E2E_SITE_DIR`, `E2E_PATH` and `E2E_CHANNEL` in `tools/e2e.mjs`). `tools/build-site.mjs` stages only `index.html`, `styles.css` and the JavaScript under `src/`, and fails on a reference outside that set or a root-absolute path. After the deploy, the run checks that both pages answer with `noindex` and the expected build.
+- There are no per-PR preview builds; P5-02 brings them with the move to Cloudflare.
+
+### Cut a release
+
+Only Filipe pushes release tags. Tag a commit on `main` whose CI passed:
+
+```bash
+git fetch origin
+git tag -a v0.2.0 origin/main -m "v0.2.0"
+git push origin v0.2.0
+```
+
+The tag push runs the workflow, which publishes the tag at `/plantao/`. A GitHub release can then be written on that tag for the notes; the tag is what deploys. A release must be a commit that includes P0-08: an older tree fails the run because its tests cannot check a staged site. Until the first tag exists, every Pages run fails with "No release tag on main yet" and nothing is published, dev included; the first tag, `v0.1.0`, goes on P0-08's merge commit.
+
+### Roll back
+
+Tag the last good commit with a higher version and push it. Production is always the highest version on `main`, so a lower tag would change nothing:
+
+```bash
+git tag -a v0.2.1 'v0.1.0^{commit}' -m "v0.2.1: roll back to v0.1.0"
+git push origin v0.2.1
+```
+
+A tag run uses the `pages.yml` of the tagged commit, so a rollback tag runs that older workflow. The next merge to `main` rebuilds production from the same tag with the current workflow.
+
+Tags are never deleted or moved, so the history of what was live stays readable. Runs never overlap; when several wait, GitHub may drop all but the newest. Every run picks the highest tag again, so production ends up right either way.
+
+### Repository settings it relies on
+
+- Settings → Pages: source "GitHub Actions".
+- Settings → Environments → `github-pages`: deployment branches and tags limited to the branch `main` and the tag pattern `v*`.
+- Settings → Rules → Rulesets: a tag ruleset on `v*` that restricts creation, updates and deletions, with only Filipe allowed to bypass it. This is what keeps production safe: a tag run uses the workflow file of the tagged commit, so the workflow's own "tag is on `main`" check cannot stop a tag that someone else pushes on an unreviewed commit.
+- The protected `main` branch: changes go through a PR with CI passing, no force-push.
 
 ## Layout
 
