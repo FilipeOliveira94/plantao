@@ -3,6 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromStored, exportSave, encodeCode, parseImport, saveKey, SAVE_VERSION, MAX_IMPORT_BYTES } from '../src/game/progress.js';
+import { Shift } from '../src/game/shift.js';
+import { snapshotShift } from '../src/game/shift-save.js';
+import { UNITS } from '../src/data/catalog.js';
 
 const V1 = {
   xp: 1234, shifts: 7, cases: { 'im-dengue-warning-signs': 3, 'im-stemi': 2 }, badges: ['first_shift', 'sherlock'],
@@ -14,11 +17,10 @@ test('a v1 save (no version) migrates and keeps every field', () => {
   const s = fromStored(JSON.stringify(V1));
   assert.equal(s.version, SAVE_VERSION);
   // v3 (P2-04): someone who already played a shift is not offered the guided first shift
-  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', version: undefined });
+  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', activeShift: null, version: undefined });
 });
 
 test('v2 → v3 adds the tutorial state: done after a shift, null on a fresh career', () => {
-  assert.equal(SAVE_VERSION, 3);
   assert.equal(fromStored(JSON.stringify({ ...V1, version: 2 })).tutorial, 'done');
   assert.equal(fromStored(JSON.stringify({ ...V1, version: 2, shifts: 0 })).tutorial, null);
   assert.equal(fromStored(JSON.stringify({ xp: 50 })).tutorial, null);
@@ -173,4 +175,48 @@ test('a v3 save keeps its XP, badges and stars on load (P1-15 changes scoring, n
   assert.equal(s.xp, V1.xp);
   assert.deepEqual(s.badges, v3.badges);
   assert.deepEqual(s.cases, V1.cases);
+});
+
+// a shift in progress (P3-14), as main.js stores it
+const snapshot = () => {
+  const sh = new Shift({ unit: UNITS.find((u) => u.type === 'upa'), specialty: 'internal-medicine', seed: 5 });
+  sh.call(sh.queue()[0]);
+  sh.current.ask(sh.current.availableQuestions[0].id);
+  sh.spend(2);
+  return JSON.parse(JSON.stringify(snapshotShift(sh)));
+};
+
+test('v3 → v4 adds an empty shift in progress and keeps the rest', () => {
+  assert.equal(SAVE_VERSION, 4);
+  const s = fromStored(JSON.stringify({ ...V1, version: 3, tutorial: 'done' }));
+  assert.equal(s.version, 4);
+  assert.equal(s.activeShift, null);
+  assert.equal(s.xp, 1234);
+  assert.equal(fromStored(null).activeShift, null);
+});
+
+test('a stored shift in progress round-trips', () => {
+  const snap = snapshot();
+  const s = fromStored(JSON.stringify({ ...V1, version: 4, activeShift: snap }));
+  assert.deepEqual(s.activeShift, snap);
+});
+
+test('a broken shift in progress is dropped and the progress stays', () => {
+  for (const bad of [{ ...snapshot(), unit: 'nowhere' }, { ...snapshot(), format: 99 }, 'x', 7, []]) {
+    const s = fromStored(JSON.stringify({ ...V1, version: 4, tutorial: 'done', activeShift: bad }));
+    assert.equal(s.activeShift, null);
+    assert.equal(s.xp, 1234);
+    assert.deepEqual(s.cases, V1.cases);
+  }
+});
+
+test('export leaves out the shift in progress and import ignores one', () => {
+  const state = fromStored(JSON.stringify({ ...V1, version: 4, activeShift: snapshot() }));
+  assert.ok(state.activeShift);
+  const out = exportSave(state);
+  assert.equal(Object.hasOwn(JSON.parse(out), 'activeShift'), false);
+  const crafted = JSON.stringify({ ...JSON.parse(out), activeShift: snapshot() });
+  const r = parseImport(crafted);
+  assert.ok(r.ok);
+  assert.equal(r.state.activeShift, null);
 });

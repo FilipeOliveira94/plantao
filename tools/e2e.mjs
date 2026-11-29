@@ -67,6 +67,14 @@ async function reassessIfNeeded(pg) {
   await pg.getByRole('tab', { name: /Decisão/ }).click();
   return true;
 }
+// A reload in the middle of a shift brings the menu back with that shift saved (P3-14). The runs that reload to get a
+// fresh shift discard it, as a player would, so their next "Começar plantão" asks nothing.
+async function reloadFresh(pg) {
+  await pg.evaluate(() => { location.reload(); });
+  await pg.waitForSelector('.unit');
+  const drop = pg.locator('.resume-card').getByRole('button', { name: 'Descartar' });
+  if (await drop.count()) await drop.click();
+}
 const errors = [];
 
 try {
@@ -388,7 +396,7 @@ try {
 
   // save: the menu says progress lives in this browser; the v1 seed above was migrated
   if (!/só neste navegador/.test(await page.locator('.save-notice').textContent())) throw new Error('menu misses the browser-only save notice');
-  if (await page.evaluate(() => window.__plantao.state.version) !== 3) throw new Error('v1 save was not migrated to version 3');
+  if (await page.evaluate(() => window.__plantao.state.version) !== 4) throw new Error('v1 save was not migrated to version 4');
   // export as a code, reset, import the code back
   await page.getByRole('button', { name: /Exportar progresso/ }).click();
   const code = await page.locator('.modal .save-code').inputValue();
@@ -877,8 +885,7 @@ try {
     await page.waitForSelector('.game');
     if (await page.evaluate(() => window.__plantao.shift.encounters.find((e) => e.arrivedAt === 0).c.triage.priority !== 'green')) break;
     if (tries >= 20) throw new Error('the green patient arrived first in 20 shifts');
-    await page.evaluate(() => { location.reload(); });
-    await page.waitForSelector('.unit');
+    await reloadFresh(page);
   }
   const green = await page.evaluate(async () => {
     const { impatienceAt, leaveAt } = await import('./src/game/shift.js');
@@ -886,7 +893,7 @@ try {
     const g = s.encounters.find((e) => e.c.triage.priority === 'green');
     if (!g) return null;
     g.arrivedAt = 0; // waiting from 07:00
-    s.waitRnd = () => 0; // every impatient patient complains, so the toast is deterministic
+    s.waitRnd = Object.assign(() => 0, { state: () => 0 }); // every impatient patient complains, so the toast is deterministic; state() for the autosave (P3-14)
     return { name: g.c.patient.name, impatientAt: impatienceAt('green'), leaveAt: leaveAt('green') };
   });
   if (!green) throw new Error('UBS internal medicine has no green patient');
@@ -956,19 +963,16 @@ try {
     await page.getByRole('tab', { name: /Decisão/ }).click();
     if (await page.locator('[data-step=decide]').count()) throw new Error('P2-14: decision button shown on Decisão');
     // a reload keeps "Expandir tudo"; "Recolher tudo" is kept the same way
-    await page.evaluate(() => { location.reload(); });
-    await page.waitForSelector('.unit');
+    await reloadFresh(page);
     await startAndOpenTests();
     if (!(await page.locator('.test-cat').count()) || await page.locator('.test-cat:not([open])').count()) throw new Error('P2-14: "Expandir tudo" did not survive a reload');
     await page.getByRole('button', { name: 'Recolher tudo' }).click();
     if (await page.locator('.test-cat[open]').count()) throw new Error('P2-14: "Recolher tudo" left a group open');
-    await page.evaluate(() => { location.reload(); });
-    await page.waitForSelector('.unit');
+    await reloadFresh(page);
     await startAndOpenTests();
     if (await page.locator('.test-cat[open]').count()) throw new Error('P2-14: "Recolher tudo" did not survive a reload');
     if (!(await page.getByRole('button', { name: 'Expandir tudo' }).count())) throw new Error('P2-14: "Expandir tudo" label missing after collapse');
-    await page.evaluate(() => { location.reload(); });
-    await page.waitForSelector('.unit');
+    await reloadFresh(page);
     console.log('✔ chart tabs (P2-14): ordering keeps the scroll, expand/collapse all survives a reload, no decision button on Decisão');
   }
 
@@ -1366,6 +1370,7 @@ try {
   await page.locator('[data-step=summary-menu]').click();
   await phoneAndTablet();
   await accessibility();
+  await resumeAfterReload();
   // PICU scene
   if (SHOTS) {
     await page.locator('.unit').last().click();
@@ -1676,6 +1681,116 @@ async function accessibility() {
     await ctx.close();
   }
   console.log('✔ reduced motion: OS setting (toggle shown on and locked), popup fades, patient in place at once, no pulse or slide; menu toggle saved');
+}
+
+// A shift in progress survives a reload (P3-14): the menu offers it, Retomar brings it back where it stopped, a
+// finished case's XP is not counted twice, starting another shift over it asks first, the end of the shift clears it,
+// the guided first shift leaves it alone, and a broken snapshot shows no card and keeps the progress.
+async function resumeAfterReload() {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`resume: ${e.message}`));
+  const fail = (msg) => { throw new Error(`resume: ${msg}`); };
+  const arrival = p.locator('.popup.arrival:not(.out)');
+  await p.addLocatorHandler(arrival, async () => { await arrival.getByRole('button', { name: 'Depois' }).click(); }, { noWaitAfter: true });
+  const event = p.locator('.popup.event:not(.out)');
+  await p.addLocatorHandler(event, async () => { await event.getByRole('button', { name: 'Entendi' }).click(); }, { noWaitAfter: true });
+  const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)));
+  const shiftState = () => p.evaluate(() => {
+    const s = window.__plantao.shift;
+    return { clock: s.clock, satisfaction: s.satisfaction, current: s.current?.c.id ?? null, results: s.results.length,
+      encounters: s.encounters.map((e) => [e.c.id, e.status, e.arrivedAt, [...e.asked], [...e.requested.keys()], e.minutesSpent, e.dxOptions.map((o) => o.id)]) };
+  });
+  await p.goto(`${SITE}?clock=manual`);
+  // a v3 save from before P3-14: it migrates and keeps its progress
+  await p.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), JSON.stringify({ version: 3, tutorial: 'skipped', xp: 120 }));
+  await p.reload();
+  if (await p.locator('.resume-card').count()) fail('a save with no shift in progress shows the resume card');
+
+  // play part of a shift: call, ask, order a test, step the clock; a reload brings back the same shift
+  await p.locator('.unit:not(.locked)').nth(1).click();
+  await p.evaluate(() => window.__plantao.seedNextShift(314));
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  await p.waitForSelector('.game');
+  if ((await stored()).version !== 4) fail('the save was not migrated to v4');
+  await p.locator('.qcard button:not([disabled])').first().click();
+  await p.getByRole('tab', { name: /Anamnese/ }).click();
+  await p.locator('.pane .opt').first().click();
+  await p.locator('.pane .opt').first().click();
+  await p.evaluate(() => window.__plantao.clock.step(25_000));
+  const before = await shiftState();
+  if (!(await stored()).activeShift) fail('no shift in progress in the save');
+  await p.reload();
+  const card = p.locator('.resume-card');
+  await card.waitFor();
+  const cardText = await card.textContent();
+  if (!cardText.includes(`Relógio parado às ${clockLabelAt(before.clock)}`) || !cardText.includes(`0/${before.encounters.length} atendidos`)) fail(`card: ${cardText}`);
+  await card.getByRole('button', { name: /Retomar plantão/ }).click();
+  await p.waitForSelector('.game');
+  const after = await shiftState();
+  if (JSON.stringify(after) !== JSON.stringify(before)) fail(`resumed shift differs:\n${JSON.stringify(before)}\n${JSON.stringify(after)}`);
+  if (await p.getByRole('tab', { name: /Anamnese/ }).getAttribute('aria-selected') !== 'true') fail('the chart did not come back on its tab');
+  if (!/Plantão retomado às/.test(await p.locator('.toast').first().textContent())) fail('no "Plantão retomado" toast');
+
+  // finish the case, reload before closing the feedback: the XP is counted once
+  const right = await p.evaluate(() => { const c = window.__plantao.shift.current.c; return { dx: c.diagnosis.options.find((o) => o.kind === 'correct').id, cd: c.conduct.options.find((o) => o.kind === 'correct').id }; });
+  await p.getByRole('tab', { name: /Decisão/ }).click();
+  await p.locator(`input[name=dx][value="${right.dx}"]`).check();
+  await p.locator(`input[name=cd][value="${right.cd}"]`).check();
+  await reassessIfNeeded(p);
+  await p.getByRole('button', { name: /Finalizar atendimento/ }).click();
+  await p.locator('[data-step=finish-confirm]').click();
+  await p.waitForSelector('.modal-back.feedback');
+  const xp = await p.evaluate(() => window.__plantao.state.xp);
+  if ((await stored()).xp !== xp || (await stored()).activeShift.results.length !== 1) fail('the XP and the finished case were not saved together');
+  await p.reload();
+  await p.locator('.resume-card').getByRole('button', { name: /Retomar plantão/ }).click();
+  await p.waitForSelector('.game');
+  if (await p.evaluate(() => window.__plantao.state.xp) !== xp) fail('the XP changed on resume');
+  if (await p.evaluate(() => window.__plantao.shift.results.length) !== 1) fail('the finished case did not come back');
+
+  // starting another shift over the saved one asks first; Cancelar keeps it
+  await p.reload();
+  await p.locator('.unit:not(.locked)').first().click();
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  const drop = p.locator('.modal-back.confirm-drop');
+  await drop.waitFor();
+  if (!/descarta esse/.test(await drop.textContent())) fail('the popup does not say the saved shift is discarded');
+  await drop.getByRole('button', { name: 'Cancelar' }).click();
+  if (!await p.locator('.menu .resume-card').count()) fail('Cancelar dropped the saved shift');
+  // the guided first shift leaves the saved one alone
+  await p.locator('.menu').getByRole('button', { name: /Tutorial/ }).click();
+  await p.waitForSelector('.game');
+  await p.reload();
+  if (!await p.locator('.resume-card').count()) fail('the tutorial dropped the saved shift');
+  // Descartar e começar: a new shift, and the old one is gone
+  await p.locator('.unit:not(.locked)').first().click();
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  await drop.getByRole('button', { name: /Descartar e começar/ }).click();
+  await p.waitForSelector('.game');
+  if (await p.evaluate(() => window.__plantao.shift.results.length) !== 0) fail('the new shift is the old one');
+
+  // the end of the shift clears the snapshot; Descartar on the card does too
+  // a minute before the end with no one in the room: the next clock minute closes the shift and opens its summary
+  await p.evaluate(() => { const s = window.__plantao.shift; s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+  await p.waitForSelector('text=Fim de plantão', { timeout: 3000 });
+  if ((await stored()).activeShift !== null) fail('the end of the shift left a saved shift');
+  await p.reload();
+  if (await p.locator('.resume-card').count()) fail('a finished shift is offered again');
+  await p.locator('.unit:not(.locked)').first().click();
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  await p.waitForSelector('.game');
+  await p.reload();
+  await p.locator('.resume-card').getByRole('button', { name: 'Descartar' }).click();
+  if (await p.locator('.resume-card').count() || (await stored()).activeShift !== null) fail('Descartar kept the saved shift');
+
+  // a broken snapshot: no card, the progress stays
+  await p.evaluate((key) => { const s = JSON.parse(localStorage.getItem(key)); s.activeShift = { format: 1, unit: 'nowhere' }; localStorage.setItem(key, JSON.stringify(s)); }, await p.evaluate(() => window.__plantao.saveKey));
+  await p.reload();
+  if (await p.locator('.resume-card').count()) fail('a broken snapshot shows the resume card');
+  if (await p.evaluate(() => window.__plantao.state.xp) !== xp) fail('a broken snapshot lost the progress');
+  await ctx.close();
+  console.log('✔ resume after a reload: same shift back, XP counted once, popup before discarding, cleared at the end, broken snapshot dropped');
 }
 
 if (errors.length) { console.error('Console errors:\n' + errors.join('\n')); process.exit(1); }

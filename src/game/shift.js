@@ -16,13 +16,16 @@ export { DETERIORATION_MARGIN, deteriorateAt } from './deterioration.js';
 export const ARRIVAL_WINDOW = 120;
 export const PATIENTS_PER_SHIFT = { default: 5, picu: 4 };
 
+/** A seeded random stream. `rnd.state()` is the seed that continues it from here (a saved shift, P3-14). */
 export function mulberry32(seed) {
-  return function () {
+  const rnd = function () {
     seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  rnd.state = () => seed | 0;
+  return rnd;
 }
 
 // Waiting consequences (P1-06): non-clinical; clinical worsening while waiting is P1-07 (deterioration.js, checkWaiting). Scaled targets and the impatience
@@ -116,6 +119,8 @@ const EVENTS = [
   { id: 'no_beds', text: () => 'Central de regulação: “Estamos sem leito de retaguarda agora, aguardem atualização.”' },
 ];
 export const EVENT_IDS = EVENTS.map((e) => e.id);
+/** What a lab or imaging order shows at a UBS, where results come only at the follow-up visit. */
+export const DEFERRED_RESULT = 'Solicitado. O resultado chegará apenas no retorno (dias). Na UBS, decida com o que tem hoje.';
 
 export class Shift {
   // caseIds: a fixed list of cases played in that order (the guided first shift, P2-04); events: false turns random events
@@ -429,7 +434,7 @@ export class Shift {
     if (!meta.poc && !rec.brought) {
       if (this.unitType.labResultsOnReturn) {
         rec.readyAt = this.clock;
-        rec.result = 'Solicitado. O resultado chegará apenas no retorno (dias). Na UBS, decida com o que tem hoje.';
+        rec.result = DEFERRED_RESULT;
         rec.deferred = true;
       } else if (this.labExtra && enc.minutesSpent > before) {
         delay(this.labExtra, 'lab_delay');

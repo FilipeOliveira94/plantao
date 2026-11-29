@@ -4,13 +4,14 @@ import { UNITS } from '../data/catalog.js';
 import { CASES } from '../data/cases/index.js';
 import { satisfactionXp } from './shift.js';
 import { BUILD } from '../build-info.js';
+import { validSnapshot } from './shift-save.js';
 
 // The key keeps its historical name; the schema version lives in the save's `version` field.
 // The dev build of main shares the release's origin (P0-08), so it keeps its progress under its own key.
 export const saveKey = (channel) => (channel === 'dev' ? 'plantao.dev.save.v1' : 'plantao.save.v1');
 const KEY = saveKey(BUILD.channel);
 const APP = 'plantao';
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const MAX_IMPORT_BYTES = 64 * 1024;
 
 const MAX_COUNT = 10_000_000;
@@ -52,6 +53,8 @@ export const BADGES = {
 const fresh = () => ({
   version: SAVE_VERSION, xp: 0, shifts: 0, cases: {}, badges: [], states: [],
   counters: { cleanStreak: 0 }, settings: { muted: false }, doctorName: '', tutorial: null,
+  // the shift in progress (P3-14): a snapshot from game/shift-save.js, or null. Never exported or imported.
+  activeShift: null,
 });
 
 // MIGRATIONS[n] turns a version-n save into version n+1. A schema change bumps SAVE_VERSION and adds one entry.
@@ -60,6 +63,8 @@ const MIGRATIONS = {
   1: (s) => ({ ...s, version: 2 }),
   // v3 adds `tutorial` (P2-04). Someone who already played a shift is not offered the guided first shift.
   2: (s) => ({ ...s, version: 3, tutorial: Number.isInteger(s.shifts) && s.shifts > 0 ? 'done' : null }),
+  // v4 adds the shift in progress (P3-14)
+  3: (s) => ({ ...s, version: 4, activeShift: null }),
 };
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -128,6 +133,8 @@ function normalize(raw, strict) {
     if (raw.tutorial === null || TUTORIAL_STATES.includes(raw.tutorial)) out.tutorial = raw.tutorial;
     else bad('tutorial');
   }
+  // a stored shift in progress is kept only when it restores cleanly; an imported one is ignored (strict mode is import)
+  if (!strict && has('activeShift') && validSnapshot(raw.activeShift)) out.activeShift = raw.activeShift;
   return out;
 }
 
@@ -164,7 +171,8 @@ export function save(state) {
 
 /** The export file: the current save marked with the app name. */
 export function exportSave(state) {
-  return JSON.stringify({ app: APP, ...normalize({ ...state }, false), version: SAVE_VERSION, exportedAt: new Date().toISOString() });
+  const { activeShift, ...progress } = normalize({ ...state }, false); // a shift in progress stays in this browser
+  return JSON.stringify({ app: APP, ...progress, version: SAVE_VERSION, exportedAt: new Date().toISOString() });
 }
 
 // Base64 of the UTF-8 JSON, so names with accents survive copy and paste.
