@@ -5,7 +5,8 @@ import { Shift } from './game/shift.js';
 import { ShiftClock } from './game/clock.js';
 import { clockLabelAt } from './game/time.js';
 import { consultBar, patienceBar, examProgress, waitSnapshot, jumpImpact, queueSummary } from './game/timebars.js';
-import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, applyCase, applyShift, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES } from './game/progress.js';
+import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, applyCase, applyShift, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
+import { BUILD } from './build-info.js';
 import { IsoScene, WaitingRoom } from './render/iso.js';
 import { sfx } from './audio/sfx.js';
 import { music } from './audio/music.js';
@@ -23,6 +24,10 @@ import { correctOption } from './game/answers.js';
 import { regionsFor } from './game/regions.js';
 
 const app = document.getElementById('app');
+// the dev build of main (P0-08) says so on every screen, with its commit, so testers know which build they are on
+if (BUILD.channel === 'dev') {
+  document.body.append(h('div', { class: 'build-badge' }, `dev · ${BUILD.commit.slice(0, 7)}`));
+}
 let state = load();
 sfx.setMuted(state.settings.muted);
 music.setMuted(state.settings.muted);
@@ -1641,6 +1646,7 @@ window.__plantao = {
   // exposed so the stronger highlight of the guided first shift (P2-04) can be checked
   setNextStepEmphasis,
   get tutorial() { return tutorial && { firstRun: tutorial.firstRun }; },
+  saveKey: saveKey(BUILD.channel),
 };
 // with ?clock=manual the test drives real time: step(ms) passes it on unless something holds the clock.
 // Local server only (see manualClock).

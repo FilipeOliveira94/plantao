@@ -3,9 +3,9 @@
 // It plays the site as GitHub Pages publishes it (P0-04): the files tools/build-site.mjs stages, under /plantao/.
 // Usage: node tools/e2e.mjs [--shots dir]
 import { spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { buildSite } from './build-site.mjs';
 import { clockLabelAt } from '../src/game/time.js';
@@ -24,14 +24,22 @@ const SHOTS = shotsIdx > -1 ? process.argv[shotsIdx + 1] : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 // the published files only, at the same sub-path as https://filipeoliveira94.github.io/plantao/
+// The Pages workflow (P0-08) tests the folders it uploads instead: E2E_SITE_DIR is served at /plantao/<E2E_PATH>
+// (E2E_PATH is "" for the release at the root, "dev/" for main), and E2E_CHANNEL is the build it must find there.
+const SITE_DIR = process.env.E2E_SITE_DIR ? resolve(process.env.E2E_SITE_DIR) : null;
+const SITE_PATH = process.env.E2E_PATH || '';
+const CHANNEL = process.env.E2E_CHANNEL || 'release';
+if (!/^(?:[a-z0-9-]+\/)*$/.test(SITE_PATH)) { console.error(`E2E_PATH must be empty or like "dev/", got "${SITE_PATH}".`); process.exit(2); }
+if (SITE_DIR && !existsSync(join(SITE_DIR, 'index.html'))) { console.error(`E2E_SITE_DIR ${SITE_DIR} holds no index.html.`); process.exit(2); }
 const serveRoot = mkdtempSync(join(tmpdir(), 'plantao-e2e-'));
 let server;
 process.on('exit', () => { server?.kill(); rmSync(serveRoot, { recursive: true, force: true }); }); // never leave the server or the copy behind
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(130));
-buildSite(join(serveRoot, 'plantao'));
+if (SITE_DIR) cpSync(SITE_DIR, join(serveRoot, 'plantao', SITE_PATH), { recursive: true });
+else buildSite(join(serveRoot, 'plantao'));
 // test-only fixtures sit beside the site, never inside it
 cpSync(new URL('./fixtures', import.meta.url), join(serveRoot, 'test-fixtures'), { recursive: true });
-const SITE = `http://localhost:${PORT}/plantao/`;
+const SITE = `http://localhost:${PORT}/plantao/${SITE_PATH}`;
 server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', serveRoot], { stdio: 'ignore' });
 // wait until our server answers (a slow CI runner can take more than a second)
 for (let tries = 0; ; tries++) {
@@ -84,6 +92,16 @@ try {
     } catch { throw new Error(`${what}: next step ${JSON.stringify(await steps())}, expected exactly one${want ? ` (${want})` : ''}`); }
   };
   await page.goto(`${SITE}?clock=manual`); // the test steps the clock itself (P1-11)
+  // the build it was given (P0-08): dev shows its badge with the commit on every screen, the release shows none
+  {
+    const build = await page.evaluate(async () => (await import('./src/build-info.js')).BUILD);
+    if (build.channel !== CHANNEL) throw new Error(`expected the ${CHANNEL} build at ${SITE}, found ${build.channel}`);
+    const badge = page.locator('.build-badge');
+    if (CHANNEL === 'dev') {
+      if ((await badge.textContent())?.trim() !== `dev · ${build.commit.slice(0, 7)}`) throw new Error('the dev build does not show its badge with the commit');
+      if (await page.evaluate(() => window.__plantao.saveKey) === 'plantao.save.v1') throw new Error('the dev build would share the release save');
+    } else if (await badge.count()) throw new Error('the release build shows a dev badge');
+  }
   // the menu states that the cases are AI-generated and links to the references table
   const refs = page.locator('.ai-notice a');
   if (!/docs\/REFERENCES\.md$/.test(await refs.getAttribute('href'))) throw new Error('menu notice does not link to docs/REFERENCES.md');
@@ -120,7 +138,7 @@ try {
       try { await page.waitForFunction((src) => new RegExp(src).test(document.querySelector('.popup.coach:not(.out) .coach-text')?.textContent ?? ''), re.source, { timeout: 3000 }); }
       catch { throw new Error(`tutorial ${what}: coach says "${await coach.locator('.coach-text').textContent().catch(() => '')}", expected ${re}`); }
     };
-    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('plantao.save.v1') || '{}'));
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey) || '{}'));
     if (!(await page.locator('.tutorial-offer').count())) throw new Error('a fresh save does not offer the guided first shift');
     await page.locator('.tutorial-offer').getByRole('button', { name: 'Começar tutorial' }).click();
     await page.waitForSelector('.game');
@@ -212,11 +230,11 @@ try {
     if (await page.locator('.modal-back').count()) throw new Error('skipping the tutorial left a modal open');
     if ((await saved()).tutorial !== 'done') throw new Error('skipping a replay downgraded the tutorial state');
     // a fresh save: "Pular" on the offer, and "Pular tutorial" mid-shift, both save 'skipped'
-    await page.evaluate(() => localStorage.removeItem('plantao.save.v1'));
+    await page.evaluate(() => localStorage.removeItem(window.__plantao.saveKey));
     await page.reload();
     await page.locator('.tutorial-offer').getByRole('button', { name: 'Pular' }).click();
     if (await page.locator('.tutorial-offer').count() || (await saved()).tutorial !== 'skipped') throw new Error('"Pular" did not dismiss the offer');
-    await page.evaluate(() => localStorage.removeItem('plantao.save.v1'));
+    await page.evaluate(() => localStorage.removeItem(window.__plantao.saveKey));
     await page.reload();
     await page.locator('.tutorial-offer').getByRole('button', { name: 'Começar tutorial' }).click();
     await coach.getByRole('button', { name: 'Pular tutorial' }).click();
@@ -298,7 +316,7 @@ try {
   }
   // career screen and locked unit cards, at three points of the track
   const career = async (xp) => {
-    await page.evaluate((v) => { localStorage.setItem('plantao.save.v1', JSON.stringify({ xp: v })); }, xp);
+    await page.evaluate((v) => { localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ xp: v })); }, xp);
     await page.reload();
     await page.getByRole('button', { name: /Carreira/ }).click();
     const rows = page.locator('.career-level');
@@ -327,7 +345,7 @@ try {
   c = await career(9000);
   if (c.rows.slice(0, 7).some((r) => state(r) !== 'reached') || state(c.rows[7]) !== 'current' || !/Nível máximo/.test(c.rows[7].text)) throw new Error('at 9000 XP levels 1-7 must be reached and level 8 current at max');
   // unlock every unit for the test
-  await page.evaluate(() => { localStorage.setItem('plantao.save.v1', JSON.stringify({ xp: 2000 })); });
+  await page.evaluate(() => { localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ xp: 2000 })); });
   await page.reload();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/01-menu.png` });
 
@@ -354,7 +372,7 @@ try {
   await page.getByRole('button', { name: 'Substituir' }).click();
   if (await page.evaluate(() => window.__plantao.state.xp) !== 2000) throw new Error('import did not restore XP');
   await page.reload();
-  if (await page.evaluate(() => JSON.parse(localStorage.getItem('plantao.save.v1')).xp) !== 2000) throw new Error('imported progress was not saved');
+  if (await page.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)).xp) !== 2000) throw new Error('imported progress was not saved');
   // export as a file
   await page.getByRole('button', { name: /Exportar progresso/ }).click();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Baixar plantao-progresso-/ }).click()]);
@@ -392,7 +410,7 @@ try {
       if (!musicChecked) {
         musicChecked = true;
         await page.locator('.topbar .music-vol input').fill('20');
-        const vol = await page.evaluate(() => JSON.parse(localStorage.getItem('plantao.save.v1')).settings.musicVolume);
+        const vol = await page.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)).settings.musicVolume);
         if (vol !== 0.2) throw new Error(`music volume not saved: ${vol}`);
       }
       let guard = 0;
@@ -1330,7 +1348,7 @@ async function accessibility() {
     p.on('console', (m) => { if (m.type() === 'error') errors.push(`keyboard ${vp.name}: ${m.text()}`); });
     const fail = (msg) => { throw new Error(`keyboard ${vp.name}: ${msg}`); };
     await p.goto(`${SITE}?clock=manual`);
-    await p.evaluate((v) => localStorage.setItem('plantao.save.v1', v), SKIP_TUTORIAL);
+    await p.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), SKIP_TUTORIAL);
     await p.reload();
     const focused = () => p.evaluate(() => {
       const a = document.activeElement;
@@ -1455,7 +1473,7 @@ async function accessibility() {
     p.on('pageerror', (e) => errors.push(`reduced motion: ${e.message}`));
     const fail = (msg) => { throw new Error(`reduced motion: ${msg}`); };
     await p.goto(`${SITE}?clock=manual`);
-    await p.evaluate((v) => localStorage.setItem('plantao.save.v1', v), SKIP_TUTORIAL);
+    await p.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), SKIP_TUTORIAL);
     await p.reload();
     const menu = await p.evaluate(() => ({ cls: document.documentElement.classList.contains('reduce-motion'), box: document.querySelector('.reduce-motion-toggle input')?.checked, locked: document.querySelector('.reduce-motion-toggle input')?.disabled, text: document.querySelector('.reduce-motion-toggle')?.textContent }));
     if (!menu.cls || !menu.box || !menu.locked || !/ativado pelo sistema/.test(menu.text)) fail(`OS setting: ${JSON.stringify(menu)}`);
@@ -1485,7 +1503,7 @@ async function accessibility() {
     p.on('pageerror', (e) => errors.push(`motion toggle: ${e.message}`));
     const fail = (msg) => { throw new Error(`motion toggle: ${msg}`); };
     await p.goto(`${SITE}?clock=manual`);
-    await p.evaluate((v) => localStorage.setItem('plantao.save.v1', v), SKIP_TUTORIAL);
+    await p.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), SKIP_TUTORIAL);
     await p.reload();
     const on = () => p.evaluate(() => document.documentElement.classList.contains('reduce-motion'));
     if (await on()) fail('reduced motion is on without the OS setting or the toggle');

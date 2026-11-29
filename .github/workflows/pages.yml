@@ -1,13 +1,16 @@
 name: Pages
 
-# Publishes the game on GitHub Pages (P0-04) at https://filipeoliveira94.github.io/plantao/.
-# Deploys only from main: a push (a merged PR; main is protected) or a manual run on main.
-# The site holds only the game's files (tools/build-site.mjs); the tests play that same copy under /plantao/
-# before it is uploaded. Private release: the page carries robots noindex (docs/LEGAL-REVIEW.md, "Release scopes").
+# Publishes the game on GitHub Pages at https://filipeoliveira94.github.io/plantao/ (P0-04, P0-08), in one artifact:
+#   /plantao/      production: the highest vX.Y.Z tag on main, built and tested from that tag's own tree;
+#   /plantao/dev/  main, with a "dev" badge, its commit and its own save key.
+# A merge to main rebuilds production from the same tag, so its files stay the same (the digest in the job summary
+# shows it); only a release tag that Filipe pushes changes production (README, "Deploy").
+# Private release: both pages carry robots noindex (docs/LEGAL-REVIEW.md, "Release scopes").
 
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -21,12 +24,18 @@ concurrency:
 jobs:
   build:
     name: test and stage the site
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    outputs:
+      dev_commit: ${{ steps.dev.outputs.commit }}
     steps:
+      # always main with its tags, whatever ref started the run: dev is main, production is a tag on it
       - uses: actions/checkout@v7
         with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -39,10 +48,76 @@ jobs:
         run: npm run test:unit
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: End-to-end test (the staged site under /plantao/)
+
+      - name: Stage dev (main)
+        id: dev
+        run: |
+          node tools/build-site.mjs _dev --channel dev --commit "$(git rev-parse HEAD)"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: End-to-end test (dev, the staged folder under /plantao/dev/)
+        env:
+          E2E_SITE_DIR: ${{ github.workspace }}/_dev
+          E2E_PATH: dev/
+          E2E_CHANNEL: dev
         run: npm run test:e2e
-      - name: Stage the site
-        run: node tools/build-site.mjs _site
+
+      - name: Pick the release
+        id: release
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [[ "$REF" == refs/tags/* ]]; then
+            tag="${REF#refs/tags/}"
+            if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Tag $tag is not a release tag (vX.Y.Z)."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$tag^{commit}" HEAD; then
+              echo "::error::Tag $tag is not on main. A release must be a commit that reached main through a PR."
+              exit 1
+            fi
+          fi
+          release=$(git tag --merged HEAD --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
+          if [ -z "$release" ]; then
+            echo "::error::No release tag on main yet: push the first one (README, \"Deploy\")."
+            exit 1
+          fi
+          echo "tag=$release" >> "$GITHUB_OUTPUT"
+          echo "Production: $release ($(git rev-parse --short "$release^{commit}")). Dev: main at $(git rev-parse --short HEAD)."
+      - name: Check out the release
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          RELEASE: ${{ runner.temp }}/release
+        run: |
+          git worktree add --detach "$RELEASE" "$TAG"
+          if ! grep -q E2E_SITE_DIR "$RELEASE/tools/e2e.mjs"; then
+            echo "::error::$TAG predates P0-08: its tests cannot check a staged site. Tag a newer commit on main."
+            exit 1
+          fi
+          cd "$RELEASE" && npm ci && npx playwright install chromium
+      - name: Stage production (the release)
+        env:
+          RELEASE: ${{ runner.temp }}/release
+        run: |
+          node "$RELEASE/tools/build-site.mjs" _site
+      - name: End-to-end test (production, the staged folder under /plantao/, with the release's own tests)
+        env:
+          RELEASE: ${{ runner.temp }}/release
+          E2E_SITE_DIR: ${{ github.workspace }}/_site
+          E2E_CHANNEL: release
+        run: node "$RELEASE/tools/e2e.mjs"
+
+      - name: Join dev to the artifact
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          digest=$(cd _site && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
+          mv _dev _site/dev
+          {
+            echo "### Pages build"
+            echo "- Production (\`/plantao/\`): \`$TAG\` at \`$(git rev-parse --short "$TAG^{commit}")\`, files digest \`$digest\`"
+            echo "- Dev (\`/plantao/dev/\`): main at \`$(git rev-parse --short HEAD)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
@@ -61,17 +136,24 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
-      - name: Smoke check the published page
+      - name: Smoke check the published pages
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          DEV_COMMIT: ${{ needs.build.outputs.dev_commit }}
         run: |
+          page_ok() { # $1: the page's URL, ending in /
+            curl -fsS "$1" -o page.html && grep -q '<meta name="robots" content="noindex"' page.html \
+              && curl -fsS "${1}src/main.js" -o /dev/null && curl -fsS "${1}styles.css" -o /dev/null
+          }
+          root="${PAGE_URL%/}/"
+          dev="${PAGE_URL%/}/dev/"
           for try in 1 2 3 4 5 6; do
-            if curl -fsS "$PAGE_URL" -o page.html && grep -q '<meta name="robots" content="noindex"' page.html \
-              && curl -fsS "${PAGE_URL%/}/src/main.js" -o /dev/null && curl -fsS "${PAGE_URL%/}/styles.css" -o /dev/null; then
-              echo "Published: $PAGE_URL answers with robots noindex, and its script and stylesheet load."
+            if page_ok "$root" && curl -fsS "${root}src/build-info.js" | grep -q "channel: 'release'" \
+              && page_ok "$dev" && curl -fsS "${dev}src/build-info.js" | grep -q "\"commit\":\"$DEV_COMMIT\""; then
+              echo "Published: $root (release) and $dev (main at $DEV_COMMIT) answer with robots noindex, and their script and stylesheet load."
               exit 0
             fi
             sleep 10
           done
-          echo "::error::$PAGE_URL did not answer with the game page (robots noindex, src/main.js, styles.css)."
+          echo "::error::$root or $dev did not answer with the expected game page (robots noindex, src/main.js, styles.css, build info)."
           exit 1

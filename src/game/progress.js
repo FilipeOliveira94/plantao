@@ -3,9 +3,12 @@
 import { UNITS } from '../data/catalog.js';
 import { CASES } from '../data/cases/index.js';
 import { satisfactionXp } from './shift.js';
+import { BUILD } from '../build-info.js';
 
 // The key keeps its historical name; the schema version lives in the save's `version` field.
-const KEY = 'plantao.save.v1';
+// The dev build of main shares the release's origin (P0-08), so it keeps its progress under its own key.
+export const saveKey = (channel) => (channel === 'dev' ? 'plantao.dev.save.v1' : 'plantao.save.v1');
+const KEY = saveKey(BUILD.channel);
 const APP = 'plantao';
 export const SAVE_VERSION = 3;
 export const MAX_IMPORT_BYTES = 64 * 1024;
