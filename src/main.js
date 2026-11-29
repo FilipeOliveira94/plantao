@@ -1,6 +1,7 @@
 // Plantão — main controller (menu, shift, encounter, feedback). UI text is pt-BR by design.
 import { UNITS, SPECIALTIES, TRIAGE, EXAMS, EXAM_CATS, UNIT_TYPES, ACTION_COST } from './data/catalog.js';
 import { ABOUT, SHORT_NOTICE } from './data/about.js';
+import { CHANGELOG, CHANGELOG_GROUPS } from './data/changelog.js';
 import { Shift } from './game/shift.js';
 import { snapshotShift, restoreShift } from './game/shift-save.js';
 import { ShiftClock } from './game/clock.js';
@@ -9,6 +10,7 @@ import { consultTarget } from './game/encounter.js';
 import { consultBar, patienceBar, examProgress, waitSnapshot, jumpImpact, queueSummary } from './game/timebars.js';
 import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyShift, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
 import { BUILD } from './build-info.js';
+import { shownVersion, devBadgeText, hasNews, latestVersion, dateLabel } from './game/changelog.js';
 import { IsoScene, WaitingRoom } from './render/iso.js';
 import { sfx } from './audio/sfx.js';
 import { music } from './audio/music.js';
@@ -27,9 +29,9 @@ import { correctOption } from './game/answers.js';
 import { regionsFor } from './game/regions.js';
 
 const app = document.getElementById('app');
-// the dev build of main (P0-08) says so on every screen, with its commit, so testers know which build they are on
+// the dev build of main (P0-08) says so on every screen, with its commit and the release it builds on (P0-10)
 if (BUILD.channel === 'dev') {
-  document.body.append(h('div', { class: 'build-badge' }, `dev · ${BUILD.commit.slice(0, 7)}`));
+  document.body.append(h('div', { class: 'build-badge' }, devBadgeText(BUILD)));
 }
 let state = load();
 sfx.setMuted(state.settings.muted);
@@ -131,6 +133,7 @@ function renderMenuNow() {
         h('button', { class: 'btn', onclick: showCareer }, '🎓 Carreira'),
         h('button', { class: 'btn', onclick: showBadges }, '🏅 Conquistas'),
         h('button', { class: 'btn', onclick: showHelp }, '❓ Como jogar'),
+        h('button', { class: 'btn', 'data-focus': 'news', onclick: showChangelog }, '📰 Novidades', newMark()),
         h('button', { class: 'btn ghost', 'data-focus': 'mute', onclick: toggleMute, title: 'Som', 'aria-label': state.settings.muted ? 'Ligar o som' : 'Desligar o som' }, state.settings.muted ? '🔇' : '🔊'),
         musicSlider(),
         motionToggle(),
@@ -156,7 +159,10 @@ function renderMenuNow() {
     // the approved short notice (docs/LEGAL-REVIEW.md, P0-04); the full text, privacy and contact are in "Sobre o jogo"
     h('p', { class: 'disclaimer' },
       h('span', { class: 'short-notice' }, SHORT_NOTICE), ' ',
-      h('button', { type: 'button', class: 'link-btn', onclick: showAbout }, 'Sobre o jogo')),
+      h('button', { type: 'button', class: 'link-btn', onclick: showAbout }, 'Sobre o jogo'), ' · ',
+      h('span', { class: 'version-wrap' },
+        h('button', { type: 'button', class: 'link-btn version-label', 'data-focus': 'version', onclick: showChangelog, 'aria-label': `Versão ${shownVersion(BUILD)}: ver novidades` }, shownVersion(BUILD)),
+        newMark())),
   ));
 }
 
@@ -180,7 +186,34 @@ function showAbout() {
     h('h2', {}, 'Sobre o jogo'),
     ABOUT.sections.map((sec) => [h('h3', {}, sec.heading), sec.paragraphs.map((p) => h('p', {}, p))]),
     h('p', {}, h('b', {}, ABOUT.contact.label), ' ', ABOUT.contact.parts.map((part) => (typeof part === 'string' ? part : link(part)))),
+    // outside the approved text (docs/LEGAL-REVIEW.md), which stays word for word
+    h('p', { class: 'small muted about-version' }, `Versão ${shownVersion(BUILD)}`),
   ), { className: 'about' });
+}
+
+/** The one-time mark on "Novidades" after an update (P0-10), visible text rather than a dot. */
+function newMark() {
+  return hasNews(state.seenChangelog) ? h('span', { class: 'new-mark' }, 'novo') : null;
+}
+
+/** Every release, newest first (P0-10). Opening it clears the "novo" mark. */
+function showChangelog() {
+  sfx.click();
+  if (hasNews(state.seenChangelog)) {
+    state.seenChangelog = latestVersion();
+    persist();
+    app.querySelectorAll('.new-mark').forEach((el) => el.remove()); // no re-render: the focus goes back to the opener
+  }
+  modal(h('div', { class: 'changelog' },
+    h('h2', {}, '📰 Novidades'),
+    CHANGELOG.map((e) => h('section', { class: 'changelog-entry', 'data-version': e.version },
+      h('h3', {}, e.version, ' ', h('span', { class: 'small muted' }, dateLabel(e.date))),
+      CHANGELOG_GROUPS.filter((g) => e.notes[g.key]?.length).map((g) => [
+        h('h4', {}, g.label),
+        h('ul', {}, e.notes[g.key].map((n) => h('li', {}, n))),
+      ]),
+    )),
+  ), { className: 'changelog-modal' });
 }
 
 /** First visit (P2-04): an inline card, never a modal, so the menu stays usable. */

@@ -5,6 +5,7 @@ import { CASES } from '../data/cases/index.js';
 import { satisfactionXp } from './shift.js';
 import { BUILD } from '../build-info.js';
 import { validSnapshot } from './shift-save.js';
+import { latestVersion, VERSION_RE } from './changelog.js';
 
 // The key keeps its historical name; the schema version lives in the save's `version` field.
 // The dev build of main shares the release's origin (P0-08), so it keeps its progress under its own key.
@@ -79,6 +80,9 @@ const fresh = () => ({
   counters: { cleanStreak: 0 }, settings: { muted: false }, doctorName: '', tutorial: null, careerNotice: null,
   // the shift in progress (P3-14): a snapshot from game/shift-save.js, or null. Never exported or imported.
   activeShift: null,
+  // the newest changelog version the player has seen in "Novidades" (P0-10). A new player starts up to date;
+  // a save from before the field reads as null (normalize), so the menu marks "Novidades" once.
+  seenChangelog: latestVersion(),
 });
 
 // MIGRATIONS[n] turns a version-n save into version n+1. A schema change bumps SAVE_VERSION and adds one entry.
@@ -170,6 +174,13 @@ function normalize(raw, strict) {
     const n = raw.careerNotice;
     if (n === null || (Number.isInteger(n) && n >= 1 && n <= LEGACY_LEVELS.length)) out.careerNotice = n;
     else bad('careerNotice');
+  }
+  // a save from before P0-10 has no field: null, so the menu marks "Novidades" once
+  out.seenChangelog = null;
+  if (has('seenChangelog')) {
+    const v = raw.seenChangelog;
+    if (v === null || (typeof v === 'string' && VERSION_RE.test(v))) out.seenChangelog = v;
+    else bad('seenChangelog');
   }
   // a stored shift in progress is kept only when it restores cleanly; an imported one is ignored (strict mode is import)
   if (!strict && has('activeShift') && validSnapshot(raw.activeShift)) out.activeShift = raw.activeShift;
