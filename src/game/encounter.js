@@ -1,6 +1,8 @@
 // Runtime state of a single encounter: what was asked, examined and ordered, plus final scoring.
 import { EXAMS, ACTION_COST } from '../data/catalog.js';
 import { impatienceAt } from './waiting.js';
+import { worsenedCase } from './deterioration.js';
+import { clockLabelAt } from './time.js';
 
 export const DEFAULT_EXAM_RESULT = 'Sem alterações significativas.';
 
@@ -53,7 +55,11 @@ export const gatedExam = (examId) => !EXAMS[examId]?.poc;
 
 export class Encounter {
   constructor(caseData, unitType) {
+    // `base`: the case as written; `c`: the case in play, which becomes the worsened case if the patient
+    // deteriorates while waiting (P1-07). Everything on screen and the score read `c`.
+    this.base = caseData;
     this.c = caseData;
+    this.deterioratedAt = null; // shift clock when the patient worsened while waiting (P1-07)
     this.unitType = unitType;
     this.asked = new Set();
     this.examined = new Set();
@@ -82,6 +88,34 @@ export class Encounter {
     for (const [id, ex] of Object.entries(this.c.exams || {})) {
       if (ex.brought) this.requested.set(id, { readyAt: 0, ...ex, brought: true });
     }
+  }
+
+  /** Priority given at triage on arrival. Wait thresholds (impatience, leaving, the wait penalty and bars) keep
+   *  measuring against it after a reclassification (P1-07). */
+  get arrivalPriority() { return (this.deterioratedAt == null ? this.c : this.base).triage.priority; }
+
+  /** Swaps the case in play for its worsened case (P1-07), once, dated `at` (shift clock). The shift reshuffles
+   *  the options. Returns false when the case has no path or the patient already worsened. */
+  deteriorate(at) {
+    if (this.deterioratedAt != null) return false;
+    const worse = worsenedCase(this.base);
+    if (!worse) return false;
+    this.c = worse;
+    this.deterioratedAt = at;
+    this.dxOptions = worse.diagnosis.options;
+    this.cdOptions = worse.conduct.options;
+    return true;
+  }
+
+  /** The physical exam item a worsened patient must be reassessed on before the decision, or null. */
+  get reassessItem() {
+    return this.deterioratedAt == null ? null : this.c.physical.find((p) => p.id === this.base.deterioration.reassess) ?? null;
+  }
+
+  /** True while a worsened patient has not been reassessed: the final decision waits for it (P1-07). */
+  get needsReassessment() {
+    const item = this.reassessItem;
+    return !!item && !this.examined.has(item.id);
   }
 
   /** Who answers for the patient: `patient.speaker` when the case sets it, else the companion for an infant, a child or a PICU patient in bed. */
@@ -179,6 +213,8 @@ export class Encounter {
 
   /** Final score. Returns a detailed object for the feedback screen. */
   score({ diagnosisId, conductId, now, excusedWait = 0 }) {
+    // the decision waits for the reassessment of a worsened patient (P1-07); the screen locks it, this keeps any route honest
+    if (this.needsReassessment) throw new Error(`reassess ${this.reassessItem.id} before scoring ${this.c.id}`);
     const c = this.c;
     const lines = [];
     let pts = 0;
@@ -229,9 +265,14 @@ export class Encounter {
     // Waiting time vs. triage target
     // `excusedWait`: minutes of that wait a random event took from the doctor (Shift.excusedWait), not held against them
     const waited = this.firstSeenAt != null ? Math.max(0, this.firstSeenAt - this.arrivedAt - excusedWait) : 0;
-    const overWait = waited - impatienceAt(c.triage.priority);
+    const overWait = waited - impatienceAt(this.arrivalPriority);
     // EPS: real-time steps leave float noise on the wait; a wait that is the threshold to the eye costs nothing
     if (overWait > EPS) add(-Math.min(WAIT_CAP, Math.ceil(overWait * WAIT_POINTS_PER_MINUTE - EPS)), 'Espera acima do alvo da classificação');
+
+    // Worsened while waiting (P1-07): no points of its own; the wait penalty above already measures the delay,
+    // and the worsened case changed the right answer
+    const deteriorated = this.deterioratedAt == null ? null : { at: this.deterioratedAt, from: this.arrivalPriority, to: c.triage.priority };
+    if (deteriorated) add(0, `Piorou na espera: reclassificado(a) às ${clockLabelAt(deteriorated.at)}`);
 
     // Time-critical cases: the window counts consultation time, thinking included (P1-12)
     if (c.timeCritical) {
@@ -255,7 +296,7 @@ export class Encounter {
       harmful: !!cdOpt?.harmful, unnecessaryCount: unnecessary.length,
       keyHit, keyTotal, questionsAsked: this.asked.size, minutesSpent: this.minutesSpent,
       waited, consultTarget: goal, time: { ...this.time }, timeCriticalOk: c.timeCritical ? this.minutesSpent <= c.timeCritical.minutes : null,
-      noUnnecessary: unnecessary.length === 0 && this.requested.size > 0, hypothesis,
+      noUnnecessary: unnecessary.length === 0 && this.requested.size > 0, hypothesis, deteriorated,
     };
   }
 }

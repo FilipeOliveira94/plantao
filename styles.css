@@ -296,6 +296,13 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .hx-recorded, .return-note { background: var(--surface-sunken); border-radius: var(--r-md); padding: 6px var(--sp-3); margin: 0 0 var(--sp-3); font-size: var(--fs-sm); }
 .hx-note { border-left: 4px solid var(--accent); padding-left: var(--sp-3); }
 .pending-warn { color: var(--warning-ink); font-weight: var(--fw-bold); }
+/* deterioration while waiting (P1-07): the reclassification, and the reassessment the decision waits for */
+.reclassified { color: var(--danger-ink); font-weight: var(--fw-bold); }
+.reassess-note { border-left: 4px solid var(--danger); background: var(--surface-sunken); border-radius: var(--r-md); padding: 6px var(--sp-3); margin: var(--sp-2) 0 var(--sp-3); }
+.reassess-note h4 { margin: 0 0 4px; font-size: var(--fs-sm); }
+.reassess-note p { margin: 0 0 4px; }
+.reassess-lock { border: 2px dashed var(--danger); border-radius: var(--r-md); padding: 6px var(--sp-3); margin: 14px 0 0; font-size: var(--fs-sm); }
+.opt.reassess { border-color: var(--danger); font-weight: var(--fw-bold); }
 .exam-row { display: grid; grid-template-columns: 1fr auto; gap: 6px var(--sp-3); align-items: center; border-bottom: 1px solid var(--line); padding: var(--sp-2) 0; font-size: var(--fs-base); }
 .exam-row .res { grid-column: 1 / -1; font-family: var(--mono); font-size: var(--fs-sm); background: var(--surface-sunken); border-left: 3px solid var(--well-rule); border-radius: var(--r-sm); padding: 6px var(--sp-2); }
 .exam-row .res.pending { background: var(--warning-soft); border-left-color: var(--t-late); font-family: var(--font); }

@@ -94,3 +94,14 @@ test('scene hotspots mirror the next step only when they would change the screen
   assert.equal(hotspotHint('hypothesis', 'tests'), null);
   for (const step of ['tab:triage', 'tab:history', 'decide', 'finish', 'wait-next', 'send-wait', null]) assert.equal(hotspotHint(step, 'triage'), null);
 });
+
+test('worsened while waiting (P1-07): after triage, reassess on the physical exam tab, even from the decision tab', () => {
+  const r = room({ tab: 'triage', opened: ['triage'], needsReassessment: true });
+  assert.equal(nextStep(board({ room: r })), 'tab:triage', 'triage first: the reclassification is there');
+  assert.equal(nextStep(board({ room: { ...r, opened: ['triage', 'history'], tab: 'history' } })), 'tab:physical');
+  assert.equal(nextStep(board({ room: { ...r, opened: ['triage', 'decision'], tab: 'decision' } })), 'tab:physical');
+  assert.equal(nextStep(board({ room: { ...r, opened: ['triage', 'physical'], tab: 'physical' } })), 'reassess');
+  // done: back to the usual order
+  assert.equal(nextStep(board({ room: { ...r, opened: ['triage', 'physical'], tab: 'physical', needsReassessment: false, examined: 1 } })), 'tab:history');
+  assert.equal(hotspotHint('tab:physical', 'decision'), 'patient');
+});

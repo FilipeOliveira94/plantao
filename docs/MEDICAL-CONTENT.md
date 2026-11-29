@@ -60,12 +60,43 @@ All player-facing text (patient speech, findings, options, teaching notes) is in
   // 2 plausible, 1 or 2 clearly wrong, at most 5 options per list (rule 6, "Distractor kinds")
   teaching: '3–6 sentences explaining the reasoning',
   references: ['…'],
+  deterioration?: { … },               // how the patient worsens if left waiting; see below
 }
 ```
 
 ### Time-critical windows
 
 `timeCritical.minutes` is game balance, not a clinical claim. It counts consultation time: the internal minutes the doctor spends with the patient in the room, on actions and on thinking (real time in the room, P1-11). Waiting for a result and time a random event takes do not count. The shift clock runs on a compressed scale (`src/game/time.js`), so the window cannot match a real deadline. Put the real one ("ECG em até 10 min", "alteplase até 4 h 30 min") in `reason`, with the case's references behind it. `npm run validate` requires the key items plus the thinking allowance (`THINKING_ALLOWANCE` in `src/game/encounter.js`) to fit the window, so a focused player at a moderate pace can make it.
+
+### Deterioration while waiting
+
+A case may carry one `deterioration` path (P1-07): what the patient looks like if they wait too long for first contact, for example dengue with warning signs left without fluids going into shock. The path is medical content like the rest of the case. Every finding, vital sign, result, diagnosis and management in it follows rules 1 to 6 and comes from the path's `references`.
+
+```js
+deterioration: {
+  priority: 'red',                  // more urgent than triage.priority
+  vitals: { … },                    // the same signs as triage.vitals, with their values on reassessment
+  note: 'nursing reassessment note',
+  complaint?: '…',                  // replaces triage.complaint
+  opening?: '…',                    // replaces the opening line
+  questions?: { <question id>: 'new answer' },
+  physical?: { <item id>: 'new finding' },
+  exams?: { <exam id>: { result, note? } }, // the relevance stays; not for a test the patient brought
+  reassess: '<physical item id>',   // the item the player must examine before the decision; it becomes key
+  diagnosis: { correct, acceptable?, options: [{ id, label, kind }] }, // the worsened case's own lists,
+  conduct:   { correct, options: [{ id, label, kind, harmful? }] },   // same rules as any list (rule 6)
+  teaching: 'why the patient worsened and what changes',  // shown after the case's teaching
+  references: ['…'],                // added to the case's references in docs/REFERENCES.md
+}
+```
+
+- Only a `new` case that is not red at triage may carry a path. Red cannot rise, and worsening in an ICU bed belongs to P7-03.
+- When it fires: a patient still waiting for first contact past `deteriorateAt(priority)` (`src/game/deterioration.js`) worsens. That is the impatience threshold plus a margin, on the internal clock. It is game balance, not a claim about how fast the disease moves. The real course belongs in `teaching`, with the references behind it. A patient already called (in the room, paused or waiting for results) never worsens, and neither does anyone in the guided first shift.
+- What the player sees: a nursing reclassification at a clock time, the new color and label in the queue, the waiting room and the chart (the previous label is shown too), and the urgent card for a rise to orange or red. Player text says "classificação de risco" and uses only the five colors and their labels.
+- Reassessment is mandatory: the decision stays locked until the `reassess` item is examined.
+- Scoring uses the worsened lists. Worsening costs no points of its own. The wait penalty keeps the priority at arrival.
+- `npm run validate` checks the path: the fields, the ids it overrides, the option mix and the time fit of the worsened case.
+- A case that gains or changes a path goes back to `pending` in `docs/REVIEW-STATUS.md`.
 
 ## Scoring (src/game/encounter.js)
 
@@ -78,6 +109,7 @@ All player-facing text (patient speech, findings, options, teaching notes) is in
 | Wait beyond the Manchester target (+15 min tolerance) | down to −40 |
 | Time-critical window met / missed (consultation time, thinking included) | +25 / −30 |
 | Consultation time over the target (triage default until P6-07 sets per-case targets) | −2 per minute, down to −40 |
+| Worsened while waiting (P1-07): scored on the worsened lists, wait penalty on the priority at arrival | 0 (a line in the feedback) |
 
 ## Checklist before opening a case PR
 
@@ -88,4 +120,5 @@ All player-facing text (patient speech, findings, options, teaching notes) is in
 - [ ] At least one question with `requires` (information that only comes out if you insist)
 - [ ] At least two tempting "unnecessary" tests
 - [ ] Each plausible distractor is ruled out by something the case shows; each list has 2 plausible and 1 or 2 clearly wrong options
+- [ ] A `deterioration` path, if any, has its own references and every change checked against them
 - [ ] Reviewed by a physician of the specialty, or listed as pending in `docs/REVIEW-STATUS.md` (allowed until v1.0)

@@ -26,7 +26,10 @@ for (const spec of Object.keys(SPECIALTIES)) {
   lines.push('', `## ${SPECIALTY_EN[spec] || spec}`, '', '| Case id | Diagnosis | References |', '| --- | --- | --- |');
   for (const c of cases) {
     const dx = c.diagnosis.options.find((o) => o.id === c.diagnosis.correct)?.label || '';
-    lines.push(`| \`${c.id}\` | ${cell(dx)} | ${c.references.map(cell).join('<br>')} |`);
+    // a deterioration path (P1-07) adds the worsened diagnosis and its references
+    const worse = c.deterioration?.diagnosis?.options?.find((o) => o.id === c.deterioration.diagnosis.correct)?.label;
+    const refs = [...new Set([...c.references, ...(c.deterioration?.references || [])])];
+    lines.push(`| \`${c.id}\` | ${cell(dx)}${worse ? `<br>Se piorar na espera: ${cell(worse)}` : ''} | ${refs.map(cell).join('<br>')} |`);
   }
 }
 const text = lines.join('\n') + '\n';

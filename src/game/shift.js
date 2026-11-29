@@ -5,9 +5,11 @@ import { CASES, casesFor } from '../data/cases/index.js';
 import { Encounter } from './encounter.js';
 import { SHIFT_MINUTES, REAL_SECONDS_PER_MINUTE, clockLabelAt } from './time.js';
 import { scaledTarget, impatienceAt } from './waiting.js';
+import { deteriorateAt } from './deterioration.js';
 
 export { SHIFT_START_HOUR, SHIFT_MINUTES, REAL_SHIFT_MINUTES, clockLabelAt } from './time.js';
 export { scaledTarget, IMPATIENCE_MARGIN, impatienceAt } from './waiting.js';
+export { DETERIORATION_MARGIN, deteriorateAt } from './deterioration.js';
 // Internal minutes (see time.js): the shift lasts SHIFT_MINUTES, shown as 07:00 to 19:00, and patients
 // arrive within the first ARRIVAL_WINDOW (shown as 8 hours). Five patients keep a shift to about
 // 10 to 15 minutes of real play.
@@ -23,7 +25,7 @@ export function mulberry32(seed) {
   };
 }
 
-// Waiting consequences (P1-06): non-clinical only, no vital sign changes. Scaled targets and the impatience
+// Waiting consequences (P1-06): non-clinical; clinical worsening while waiting is P1-07 (deterioration.js, checkWaiting). Scaled targets and the impatience
 // thresholds live in waiting.js.
 // Only these priorities give up and leave unseen, once their wait passes the scaled target plus this margin.
 export const CAN_LEAVE = ['green', 'blue'];
@@ -49,6 +51,7 @@ const COMPLAINTS = [
   (enc) => `Enfermagem: “${familyOf(enc)} perguntou de novo quanto falta. O clima na sala de espera está pesado.”`,
 ];
 const leftText = (enc) => `Recepção: “${familyOf(enc)} cansou de esperar e foi embora sem atendimento.”`;
+const worsenedText = (enc) => `Enfermagem: “Reavaliei ${enc.c.patient.name} na sala de espera e ${enc.c.patient.sex === 'F' ? 'ela' : 'ele'} piorou. Nova classificação de risco: ${TRIAGE[enc.c.triage.priority].label}.”`;
 
 const shuffle = (arr, rnd) => {
   const a = [...arr];
@@ -115,8 +118,9 @@ const EVENTS = [
 export const EVENT_IDS = EVENTS.map((e) => e.id);
 
 export class Shift {
-  // caseIds: a fixed list of cases played in that order (the guided first shift, P2-04); events: false turns random events off.
-  constructor({ unit, specialty, seed = Date.now(), completedCases = {}, caseIds = null, events = true }) {
+  // caseIds: a fixed list of cases played in that order (the guided first shift, P2-04); events: false turns random events
+  // off; deterioration: false keeps every patient as triaged, however long they wait (P1-07; the guided first shift).
+  constructor({ unit, specialty, seed = Date.now(), completedCases = {}, caseIds = null, events = true, deterioration = true }) {
     this.unit = unit;
     this.unitType = UNIT_TYPES[unit.type];
     this.specialty = specialty;
@@ -134,6 +138,7 @@ export class Shift {
     this.lostSpans = [];
     // a separate stream for complaints, so they do not change arrivals, options or events
     this.waitRnd = mulberry32(seed ^ 0x2545f491);
+    this.deterioration = deterioration;
 
     let picked;
     if (caseIds) picked = caseIds.map((id) => CASES.find((c) => c.id === id)).filter(Boolean);
@@ -150,7 +155,7 @@ export class Shift {
     }
 
     // a separate stream, so shuffling options does not change arrivals or events for a given seed
-    const optionRnd = mulberry32(seed ^ 0x5bd1e995);
+    const optionRnd = this.optionRnd = mulberry32(seed ^ 0x5bd1e995); // reshuffles worsened options later (P1-07)
     // the first patient is waiting at 07:00; the rest spread evenly over the arrival window, ±8 internal min
     const step = picked.length > 1 ? ARRIVAL_WINDOW / (picked.length - 1) : 0;
     let prev = 0;
@@ -328,16 +333,18 @@ export class Shift {
     return next;
   }
 
-  /** Marks newly impatient patients and lets low-priority ones leave. Only patients never called count:
-   *  the target is the wait for first contact. Waits stop counting at the end of the shift (those patients
-   *  already count as unseen). Returns the messages to show, as event-like objects. */
+  /** Marks newly impatient patients, worsens those on a case with a deterioration path (P1-07) and lets low-priority
+   *  ones leave. Only patients never called count: the target is the wait for first contact. Thresholds use the
+   *  priority at arrival, so a reclassification does not restart or stack them; a worsened patient never leaves.
+   *  Waits stop counting at the end of the shift (those patients already count as unseen). Waits are raw: time an
+   *  event took from the doctor still passes for the patient. Returns the messages to show, as event-like objects. */
   checkWaiting() {
     const out = [];
     const now = Math.min(this.clock, SHIFT_MINUTES);
     for (const e of this.encounters) {
       if (e.status !== 'waiting' || e.firstSeenAt != null || e.arrivedAt > now) continue;
       const wait = now - e.arrivedAt;
-      const pr = e.c.triage.priority;
+      const pr = e.arrivalPriority;
       // each loss keeps its threshold, so grading can tell whether the player's own time crossed it (excusedBy)
       if (!e.impatient && wait > impatienceAt(pr)) {
         e.impatient = true;
@@ -348,7 +355,16 @@ export class Shift {
           out.push({ id: 'complaint', enc: e, text: say(e, wait) });
         }
       }
-      const limit = leaveAt(pr);
+      // worsening comes before leaving: for green and blue it is the shorter wait (deteriorateAt < leaveAt)
+      if (this.deterioration && e.base.deterioration && e.deterioratedAt == null && wait > deteriorateAt(pr)) {
+        // dated at the first whole minute past the point, even inside a long clock jump
+        e.deteriorate(e.arrivedAt + Math.floor(deteriorateAt(pr)) + 1);
+        e.dxOptions = shuffle(e.c.diagnosis.options, this.optionRnd);
+        e.cdOptions = shuffle(e.c.conduct.options, this.optionRnd);
+        const to = e.c.triage.priority;
+        out.push({ id: 'deteriorated', enc: e, from: pr, to, urgent: TRIAGE[to].order <= TRIAGE.orange.order, text: worsenedText(e) });
+      }
+      const limit = e.deterioratedAt == null ? leaveAt(pr) : null;
       if (limit != null && wait > limit) {
         e.status = 'left';
         e.leftAt = e.arrivedAt + limit + 1; // when the threshold was crossed, even inside a long clock jump
@@ -448,7 +464,7 @@ export class Shift {
     const paid = [];
     for (const e of this.encounters) {
       if (e === enc) continue;
-      const pr = e.c.triage.priority;
+      const pr = e.arrivalPriority; // wait thresholds keep the priority at arrival (P1-07)
       const end = Math.min(e.firstSeenAt ?? Infinity, e.leftAt ?? Infinity, SHIFT_MINUTES);
       // measured on the player's time, without the minutes events took from the doctor (P1-09)
       const pt = (t) => t - this.lostWithin(0, t);
@@ -457,10 +473,10 @@ export class Shift {
       let soon = null;
       if (e.status === 'waiting' && e.firstSeenAt == null && e.arrivedAt <= now) {
         const wait = now - e.arrivedAt;
-        const next = !e.impatient ? ['impatient', impatienceAt(pr)] : leaveAt(pr) != null ? ['leave', leaveAt(pr)] : null;
+        const next = !e.impatient ? ['impatient', impatienceAt(pr)] : leaveAt(pr) != null && e.deterioratedAt == null ? ['leave', leaveAt(pr)] : null;
         if (next && next[1] - wait <= SOON_MARGIN && e.arrivedAt + next[1] < SHIFT_MINUTES) soon = next[0];
       }
-      if (overdue > 0 || events.length || soon) paid.push({ name: e.c.patient.name, priority: pr, overdue, events, soon });
+      if (overdue > 0 || events.length || soon) paid.push({ name: e.c.patient.name, priority: e.c.triage.priority, overdue, events, soon });
     }
     return paid.sort((a, b) => TRIAGE[a.priority].order - TRIAGE[b.priority].order || b.overdue - a.overdue);
   }

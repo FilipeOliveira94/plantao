@@ -12,6 +12,7 @@
  * @property {boolean} canExamine physical exam items left
  * @property {number} pending tests still running
  * @property {boolean} [needsHypothesis] no working hypothesis yet and a lab or imaging test is still orderable (P1-08)
+ * @property {boolean} [needsReassessment] the patient worsened while waiting and the reassessment item is not done (P1-07)
  *
  * @typedef {object} NextStepView
  * @property {null|'pause'|'summary'|'feedback'|'confirm'|'other'|'event'|'arrival'} overlay what covers the board, if anything
@@ -58,6 +59,8 @@ export const gathered = (r) => (r.asked > 0 || !r.canAsk) && (r.examined > 0 || 
 function roomStep(r, v) {
   // just called: the chart opens on triage and nothing else was looked at yet
   if (!r.opened.includes('triage') || (r.tab === 'triage' && r.opened.length === 1)) return TAB_STEP.triage;
+  // worsened while waiting (P1-07): reassess on the physical exam tab before anything else; the decision waits for it
+  if (r.needsReassessment) return r.tab === 'physical' ? 'reassess' : TAB_STEP.physical;
   if (r.newResults > 0 && r.tab !== 'tests') return TAB_STEP.tests;
   if (r.tab === 'decision') return 'finish';
   if (!gathered(r)) return r.asked > 0 || !r.canAsk ? TAB_STEP.physical : TAB_STEP.history;

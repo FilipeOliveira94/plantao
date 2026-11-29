@@ -4,6 +4,7 @@ import { EXAMS, EXAM_CATS, UNIT_TYPES, UNITS, SPECIALTIES, TRIAGE } from '../src
 import { LEVELS } from '../src/game/progress.js';
 import { actionTarget, focusedMinutes, THINKING_ALLOWANCE } from '../src/game/encounter.js';
 import { distractorMix } from './distractor-mix.mjs';
+import { deteriorationIssues } from './deterioration-rules.mjs';
 
 const errors = [];
 const warn = [];
@@ -103,6 +104,16 @@ for (const c of CASES) {
     if (mix.length) { mixed.off++; mixIssue(id, `${k} distractor mix: ${mix.join('; ')}`); }
   }
   if (c.conduct?.options?.find((o) => o.id === c.conduct.correct)?.harmful) err(id, 'correct conduct is marked harmful');
+
+  // deterioration while waiting (P1-07, tools/deterioration-rules.mjs); its lists get the same balance warning
+  for (const m of deteriorationIssues(c)) err(id, m);
+  for (const k of ['diagnosis', 'conduct']) {
+    const block = c.deterioration?.[k];
+    if (!block?.options?.length || block.options.some((o) => typeof o.label !== 'string')) continue;
+    const unbalanced = optionBalance(block);
+    if (unbalanced.length) { balanced.off++; balance(id, `deterioration ${k} unbalanced: ${unbalanced.join('; ')}`); }
+    balanced.total++;
+  }
 }
 
 // every unit unlocks at a level the career screen shows
