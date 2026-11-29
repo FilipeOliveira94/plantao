@@ -28,7 +28,18 @@ npm run test:e2e                 # Playwright: plays every shift
 
 ## Roadmap
 
-The issue backlog lives in `docs/ROADMAP.md`: one GitHub issue per row, with its Expected/Seen Risk and Size, dependencies and a suggested order. Pick work from there. When an issue closes, fill the seen half of its ratings in the same PR.
+The issue backlog lives in `docs/ROADMAP.md`: one GitHub issue per row, with its Expected/Seen Risk and Size, dependencies and a suggested order. Pick work from there. The roadmap changes twice per phase (`workflow.md`, "Size and risk"): the first issue of a phase writes the expected ratings of the phase's unrated issues, and the PR of the phase's last open issue runs `change-ledger roadmap --write` and sets the Status of the phase's issues. Other issue PRs leave the roadmap rows alone, ratings and Status included; the ledger holds the ratings in between.
+
+## Planning checks
+
+Lessons from earlier issues. Answer each one that applies in the plan.
+
+- **Planned TODOs:** when the plan lists `TODO(medical review)` markers or other TODOs to add, grep the diff for each one before review.
+- **Save fields:** the save normalizer (`normalize` in `src/game/progress.js`) drops unknown keys. After merging `main`, grep for new `state.settings.*` or other save fields and check that `fresh()` and `normalize` know them.
+- **Mechanics named by an effect:** when an event or rule names a game mechanic ("procedures that need an infusion pump"), check it against `src/data/catalog.js` while writing the plan.
+- **Time and the score:** for every effect that costs time, say how grading treats that time; ask "is this fair to the score?".
+- **Locked controls:** a gated control explains why it is locked in visible text, not only in a tooltip; the plan says how.
+- **Tagging options:** when the plan tags some options of a list and not others, offer tagging every option as a choice.
 
 ## PR conventions
 
@@ -46,3 +57,4 @@ Language, size and risk, review gates and model policy: `~/.agents/claude/workfl
 - **Extra reviewers:** none
 - **Skip review:** none (docs-only changes always skip `code-reviewer`)
 - **Model exceptions:** none
+- **Shared resources:** the E2E server port: `tools/e2e.mjs` serves on `E2E_PORT` (default 8765), so each worktree sets its own, or picks a free one, before `npm run test:e2e`; otherwise another checkout's server answers and the run tests the wrong code. The same goes for the dev server (`python3 -m http.server <port>`): one port per worktree, which also keeps each worktree's save apart, since `localStorage` is per origin.
