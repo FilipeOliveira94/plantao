@@ -357,11 +357,14 @@ function showHelp() {
 // ======================================================================
 // SHIFT
 // ======================================================================
+// a seed for the next normal shift only, set by the E2E test on a local server (seedNextShift below)
+let nextShiftSeed = null;
 function startShift(unit, specialty) {
   stopTutorial();
   sfx.unlock();
   clearArrivals();
-  shift = new Shift({ unit, specialty, completedCases: state.cases });
+  shift = new Shift({ unit, specialty, completedCases: state.cases, ...(nextShiftSeed != null && { seed: nextShiftSeed }) });
+  nextShiftSeed = null;
   if (!shift.encounters.length) { toast('Ainda não há casos para essa combinação.'); return; }
   clock = new ShiftClock(shift);
   clock.subscribe(onClockTick);
@@ -1750,6 +1753,9 @@ window.__plantao = {
 // with ?clock=manual the test drives real time: step(ms) passes it on unless something holds the clock.
 // Local server only (see manualClock).
 if (localDev) {
+  // the next normal shift starts from this seed instead of Date.now(), so a test draws the same cases,
+  // arrivals and events on every run (#157). One shot: later shifts are random again.
+  window.__plantao.seedNextShift = (seed) => { nextShiftSeed = seed; };
   window.__plantao.clock = {
     step: (ms) => { syncClockHolds(); return clock?.step(ms) ?? []; },
     get paused() { syncClockHolds(); return !!clock?.paused; },
