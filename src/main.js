@@ -339,7 +339,7 @@ function showHelp() {
       h('li', {}, 'O relógio também anda enquanto você pensa: com o paciente na sala, esse tempo conta na consulta. Use ⏸ Pausar para parar o relógio.'),
       h('li', {}, 'Exames de laboratório e imagem demoram: mande o paciente aguardar e atenda o próximo. Ele volta quando o resultado sair.'),
       h('li', {}, 'Os pacientes nem sempre sabem contar a história nem o nome dos remédios. Pergunte de novo, peça a receita, a caixinha.'),
-      h('li', {}, 'Feche com diagnóstico e conduta. A nota considera acerto, itens-chave, exames desnecessários (Choosing Wisely), tempo de espera e janelas críticas.'),
+      h('li', {}, 'Feche com diagnóstico e conduta. A nota considera acerto, itens-chave, exames desnecessários, tempo de espera e janelas críticas.'),
     ),
     h('p', { class: 'small muted' }, 'Dica: em casos graves, o relógio conta. Decida rápido, mas não às cegas.'),
     h('h3', { class: 'help-keys-title' }, '⌨️ Teclado'),
@@ -387,7 +387,7 @@ function startTutorial() {
   syncClockHolds(); // hold before the first tick
   music.play(unit.music);
   renderGame();
-  tutorial.coach = createCoach({ onSkip: skipTutorial });
+  tutorial.coach = createCoach({ onSkip: confirmSkipTutorial });
   coachSize.observe(tutorial.coach.el);
   setNextStepEmphasis(true);
   updateNextStep();
@@ -402,6 +402,17 @@ function stopTutorial() {
   placeCoach();
   setNextStepEmphasis(false);
   clock?.release('tutorial');
+}
+
+/** "Pular tutorial" asks first and says how to replay it (P2-13). */
+function confirmSkipTutorial() {
+  const m = modal(h('div', {},
+    h('h2', {}, 'Sair do tutorial?'),
+    h('p', {}, 'Você pode refazê-lo quando quiser pelo botão 🧭 Tutorial do menu.'),
+    h('div', { class: 'menu-actions' },
+      h('button', { class: 'btn warn', onclick: () => { m.close(); skipTutorial(); } }, 'Sair do tutorial'),
+      h('button', { class: 'btn', onclick: () => m.close() }, 'Continuar tutorial')),
+  ), { className: 'confirm-skip' });
 }
 
 function skipTutorial() {
@@ -1170,7 +1181,7 @@ function footerFor(enc) {
     // after the end of the shift a patient sent out could not be called back, so they stay in the room
     pend && !shift.over ? h('button', { class: 'btn', 'data-step': 'send-wait', onclick: () => sendToWait(enc) }, `🪑 Aguardar na recepção (volta às ${clockAt(Math.min(Math.max(...pending.map(([, r]) => r.readyAt)), shift.endsAt))})`) : null,
     h('span', { class: 'spacer', style: { flex: 1 } }),
-    h('button', { class: 'btn', 'data-step': 'decide', onclick: () => { tab = 'decision'; renderChart(); } }, 'Diagnóstico e conduta →'),
+    h('button', { class: 'btn', 'data-step': 'decide', onclick: () => { tab = 'decision'; renderChart(); } }, 'Ir para Decisão →'),
   );
 }
 
@@ -1581,6 +1592,7 @@ function nextStepView() {
     } : null,
     next: next ? callKind(next) : null,
     canWait: waitButtonShown(q),
+    tutorial: !!tutorial,
   };
 }
 

@@ -1,5 +1,6 @@
 // Coach card of the guided first shift (P2-04): a non-blocking popup (src/ui/popup.js) docked bottom-left,
-// so the board stays usable. Its text follows the next step; "Pular tutorial" ends the tutorial.
+// so the board stays usable. Its text follows the next step. "Pular tutorial" is a secondary link set apart from the
+// text (P2-13); it calls onSkip, which asks for confirmation before ending the tutorial.
 // While a modal is open (feedback, summary, pause, help) the card hides, so it never covers the modal.
 import { h } from './dom.js';
 
@@ -18,7 +19,7 @@ export function createCoach({ onSkip }) {
     className: 'coach',
     dock: 'bottom-left',
     label: 'Plantão guiado',
-    actions: [{ label: 'Pular tutorial', onclick: onSkip }],
+    actions: [{ label: 'Pular tutorial', className: 'ghost coach-skip', keepOpen: true, onclick: onSkip }],
   });
   let shown = null;
   return {
