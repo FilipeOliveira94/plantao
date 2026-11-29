@@ -137,6 +137,7 @@ deterioration: {
 - [ ] `npm run references` was run and `docs/REFERENCES.md` is committed
 - [ ] `npm run validate` passes
 - [ ] References include year and source
+- [ ] The copy of each source you read is the edition and year the reference cites; if the only copy found is another edition, say so in the PR and do not use its numbers
 - [ ] Correct management checked line by line against the reference
 - [ ] At least one question with `requires` (information that only comes out if you insist)
 - [ ] At least two tempting "unnecessary" tests
