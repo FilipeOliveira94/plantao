@@ -1321,7 +1321,7 @@ function renderChartNow() {
       ),
       tc,
     ),
-    h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Ficha do paciente', onkeydown: onTabKey }, CHART_TABS.map((t) => {
+    h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Ficha do paciente', onkeydown: onTabKey, onscroll: syncTabHint }, tabHint('left'), CHART_TABS.map((t) => {
       const state = t.id === 'tests' && newResults && tab !== 'tests' ? 'new' : seen.opened.has(t.id) ? 'done' : 'unopened';
       return h('button', {
         class: `tab ${state} ${tab === t.id ? 'active' : ''}`, role: 'tab', 'aria-selected': String(tab === t.id), 'data-step': TAB_STEP[t.id],
@@ -1335,7 +1335,7 @@ function renderChartNow() {
       counts[t.id] ? h('span', { class: 'count', 'aria-hidden': 'true' }, counts[t.id]) : null,
       state === 'new' ? h('span', { class: 'mark new', title: 'Resultados novos', 'aria-hidden': 'true' }, `+${newResults}`)
         : state === 'unopened' ? h('span', { class: 'mark', 'aria-hidden': 'true' }, '●') : null);
-    })),
+    }), tabHint('right')),
     pane,
     footerFor(enc),
   );
@@ -1818,9 +1818,34 @@ function nextStepView() {
   };
 }
 
+// On a phone the tab row scrolls sideways, so the highlighted tab can sit past an edge (Decisão, P2-18). A hint
+// pinned to that edge names it; a tap scrolls the tab into view, and the player then taps the tab itself. It is for
+// touch and mouse only: the keyboard moves between tabs with the arrows.
+function tabHint(side) {
+  return h('button', { type: 'button', class: `tab-hint ${side}`, hidden: true, tabindex: '-1', 'aria-hidden': 'true',
+    onclick: () => ui.chart.querySelector('.tab.next-step')?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }) });
+}
+
+function syncTabHint() {
+  const row = ui.chart?.querySelector('.tabs');
+  if (!row) return;
+  const tab = row.querySelector('.tab.next-step');
+  const r = row.getBoundingClientRect(), b = tab?.getBoundingClientRect();
+  const side = !b ? null : b.left < r.left - 1 ? 'left' : b.right > r.right + 1 ? 'right' : null;
+  const t = side && CHART_TABS.find((x) => tabId(x.id) === tab.id);
+  for (const el of row.querySelectorAll('.tab-hint')) {
+    const on = el.classList.contains(side);
+    const text = on ? (side === 'left' ? `‹ ${t.icon} ${t.label}` : `${t.icon} ${t.label} ›`) : '';
+    if (el.hidden === on) el.hidden = !on;
+    if (el.textContent !== text) el.textContent = text; // only on a change: a text edit wakes the next-step observer
+  }
+}
+addEventListener('resize', () => syncTabHint());
+
 function updateNextStep() {
   const step = shift && ui.chart?.isConnected ? nextStep(nextStepView()) : null;
   markNextStep(step);
+  syncTabHint();
   if (ui.chart?.isConnected) refreshHotspots(step);
   // the coach follows the highlight; a step with no prompt (help, a confirmation) keeps the last one
   if (tutorial?.coach) {

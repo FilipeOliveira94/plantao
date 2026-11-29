@@ -144,6 +144,11 @@ h3 { font-size: var(--fs-md); }
 .next-step { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn.next-step:not(.primary) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface-raised)); }
 .tab.next-step { outline-offset: 1px; }
+/* the highlighted tab is past an edge of the scrolling tab row (phones, P2-18): a hint pinned to that edge */
+.tabs .tab-hint { display: none; position: sticky; z-index: 2; flex: none; align-items: center; min-height: var(--touch); padding: var(--sp-1) var(--sp-2); border: 2px solid var(--accent); border-bottom: none; border-radius: var(--r-md) var(--r-md) 0 0; background: color-mix(in srgb, var(--accent) 12%, var(--surface-raised)); color: var(--ink); font-weight: var(--fw-heavy); font-size: var(--fs-sm); white-space: nowrap; box-shadow: var(--lift-1); }
+.tabs .tab-hint:not([hidden]) { display: inline-flex; }
+.tabs .tab-hint.left { left: 0; }
+.tabs .tab-hint.right { right: 0; margin-left: auto; }
 body.tutorial .next-step { outline-width: 3px; outline-offset: 3px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent); }
 body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(--accent) 22%, var(--surface-raised)); }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px var(--sp-3); border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: var(--fw-bold); background: var(--surface-sunken); }

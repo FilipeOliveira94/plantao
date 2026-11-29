@@ -1653,9 +1653,24 @@ async function phoneFixes() {
   for (const later of await p.locator('.popup:not(.out) [data-step=later]').all()) await later.tap().catch(() => {});
   await tabBtn('Anamnese').tap();
   await p.waitForTimeout(100);
-  const hint = await p.evaluate(() => { const el = document.querySelector('.next-step'); return el && { id: el.id, shown: !!el.getClientRects().length }; });
-  if (!hint || hint.id !== 'chart-tab-decision' || !hint.shown) fail(`the decide highlight: ${JSON.stringify(hint)}`);
+  const tabSpot = () => p.evaluate(() => {
+    const el = document.querySelector('.next-step'), row = document.querySelector('.tabs').getBoundingClientRect(), b = el?.getBoundingClientRect();
+    const hint = document.querySelector('.tab-hint:not([hidden])');
+    return el && { id: el.id, inRow: b.left >= row.left - 1 && b.right <= row.right + 1, hint: hint && { side: hint.classList.contains('left') ? 'left' : 'right', text: hint.textContent, h: hint.getBoundingClientRect().height } };
+  });
+  // the tab row scrolls sideways on a phone: the Decisão tab starts past the right edge, and a hint there names it
+  let spot = await tabSpot();
+  if (!spot || spot.id !== 'chart-tab-decision') fail(`the decide highlight: ${JSON.stringify(spot)}`);
+  if (spot.inRow) fail('the Decisão tab is already in view, so the hint check proves nothing');
+  if (spot.hint?.side !== 'right' || !/Decisão ›/.test(spot.hint.text) || spot.hint.h < 44) fail(`no hint toward the Decisão tab: ${JSON.stringify(spot)}`);
   await shots('4-no-decision-button');
+  await p.locator('.tab-hint.right').tap();
+  await p.waitForTimeout(700); // a smooth scroll
+  spot = await tabSpot();
+  if (!spot.inRow || spot.hint) fail(`the hint did not bring the Decisão tab into view: ${JSON.stringify(spot)}`);
+  await shots('4b-decision-tab-in-view');
+  await tabBtn('Decisão').tap();
+  if (await p.locator('.tab[aria-selected=true]').getAttribute('id') !== 'chart-tab-decision') fail('the Decisão tab does not open after the hint');
   await ctx.close();
 
   // a mouse keeps the hover preview and the footer button, with no cost tags
