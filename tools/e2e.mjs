@@ -9,10 +9,12 @@ import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { buildSite } from './build-site.mjs';
 import { clockLabelAt } from '../src/game/time.js';
+import { consultTarget } from '../src/game/encounter.js';
+import { ACTION_COST } from '../src/data/catalog.js';
 
 const require = createRequire(import.meta.url);
-let chromium;
-try { ({ chromium } = require('playwright')); } catch (e) {
+let chromium, devices;
+try { ({ chromium, devices } = require('playwright')); } catch (e) {
   if (e.code !== 'MODULE_NOT_FOUND') throw e;
   console.error('Playwright not found: run `npm ci && npx playwright install chromium`.');
   process.exit(1);
@@ -1365,6 +1367,7 @@ try {
   console.log('✔ next step: one highlight per state (call, triage, anamnese, physical, decide, hypothesis, finish, finish-confirm, wait, feedback, paused, pause, arrival, summary); result toast opens the results');
   await page.locator('[data-step=summary-menu]').click();
   await phoneAndTablet();
+  await phoneFixes();
   await accessibility();
   // PICU scene
   if (SHOTS) {
@@ -1404,9 +1407,9 @@ async function phoneAndTablet() {
         const coach = box(document.querySelector('.popup.coach:not(.out)'));
         const hit = (el) => { const b = box(el); return b && b.height > 0 && b.bottom > coach.top + 1 && b.top < coach.bottom - 1 && b.right > coach.left + 1 && b.left < coach.right - 1; };
         const step = document.querySelector('.next-step');
-        return { coach: !!coach, step: step?.dataset.step, covered: [step, document.querySelector('.tabs'), document.querySelector('.footer-actions')].filter((el) => el && hit(el)).map((el) => el.className) };
+        return { coach: !!coach, step: step?.dataset.step, stepShown: !!step?.getClientRects().length, covered: [step, document.querySelector('.tabs'), document.querySelector('.footer-actions')].filter((el) => el && hit(el)).map((el) => el.className) };
       });
-      if (!r.coach || r.covered.length) fail(`coach covers ${what}: ${JSON.stringify(r)}`);
+      if (!r.coach || !r.stepShown || r.covered.length) fail(`coach covers ${what}, or the highlight is hidden: ${JSON.stringify(r)}`);
     };
     await coachCheck('the call');
     await p.locator('[data-step=call]').click();
@@ -1492,6 +1495,167 @@ async function phoneAndTablet() {
     await ctx.close();
   }
   console.log('✔ phone, tablet and landscape: fits the viewport, stage above the chart sheet, 44px targets, sheet handle, waiting button, hotspots after resize, coach clear of the controls');
+}
+
+// Phone playtest fixes (P2-18), on Playwright's Pixel 7 profile: the start button after a unit tap, a way back from
+// the menu's screens, action costs without hover, no decision button in the footer, the latest exchange with the
+// sheet at full height, and speech balloons that stay put.
+async function phoneFixes() {
+  const SKIP_TUTORIAL = JSON.stringify({ version: 3, tutorial: 'skipped' });
+  const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`P2-18: ${e.message}`));
+  p.on('console', (m) => { if (m.type() === 'error') errors.push(`P2-18: ${m.text()}`); });
+  const fail = (msg) => { throw new Error(`P2-18 phone: ${msg}`); };
+  const inView = (loc) => loc.evaluate((el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1; });
+  const shots = async (name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/p2-18-${name}.png` }); };
+  await p.goto(`${SITE}?clock=manual`);
+  await p.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), SKIP_TUTORIAL);
+  await p.reload();
+
+  // a unit tap brings the start button into view
+  const start = p.getByRole('button', { name: /Começar plantão/ });
+  if (await inView(start)) fail('the start button is on screen before any tap, so the check proves nothing');
+  await p.locator('.unit:not(.locked)').first().tap();
+  await p.waitForTimeout(700); // a smooth scroll
+  if (!await inView(start)) fail('a unit tap leaves the start button off screen');
+  await shots('1-unit-tap');
+
+  // Conquistas, Como jogar and Carreira close with their Voltar button, with Escape and with the back gesture
+  await p.evaluate(() => scrollTo(0, 0));
+  for (const name of ['Conquistas', 'Como jogar', 'Carreira']) {
+    for (const how of ['button', 'escape', 'gesture']) {
+      await p.locator('.menu-actions .btn', { hasText: name }).tap();
+      const back = p.locator('.modal .modal-close');
+      await back.waitFor();
+      if (how === 'button') {
+        if (!await inView(back)) fail(`${name}: Voltar is not on screen`);
+        if (name === 'Como jogar') await shots('6-back-button');
+        // still reachable at the end of a long screen
+        await p.locator('.modal').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+        if (!await inView(back)) fail(`${name}: Voltar scrolls away`);
+        await back.tap();
+      } else if (how === 'escape') await p.keyboard.press('Escape');
+      else await p.evaluate(() => history.back());
+      await p.waitForFunction(() => !document.querySelector('.modal-back'), null, { timeout: 2000 }).catch(() => fail(`${name}: ${how} does not close it`));
+      await p.waitForTimeout(100); // the history step that closing by button or Escape takes back
+      const after = await p.evaluate(() => ({ menu: !!document.querySelector('.menu'), state: history.state, url: location.href }));
+      if (!after.menu || after.state != null || !after.url.startsWith(SITE)) fail(`${name}: after ${how}: ${JSON.stringify(after)}`);
+    }
+  }
+
+  // a shift: call the first patient
+  await p.locator('.unit:not(.locked)').first().tap();
+  await p.evaluate((seed) => window.__plantao.seedNextShift(seed), SHIFT_SEED);
+  await start.tap();
+  await p.waitForSelector('.game');
+  for (let i = 0; i < 10 && !(await p.locator('[data-step=call]:not([disabled])').count()); i++) await p.evaluate(() => window.__plantao.clock.step(20000));
+  for (const later of await p.locator('.popup:not(.out) [data-step=later]').all()) await later.tap().catch(() => {});
+  await p.locator('[data-step=call]').tap();
+  await p.waitForFunction(() => !!window.__plantao.shift.current);
+  await p.evaluate(() => document.getElementById('toasts')?.replaceChildren());
+  await p.locator('.hotspot.hs-patient').waitFor({ state: 'visible' }); // at the desk
+  const tabBtn = (name) => p.getByRole('tab', { name: new RegExp(`^${name}`) });
+
+  // every action shows its share of the consultation target, without a hover
+  const c = await p.evaluate(() => window.__plantao.shift.current.c);
+  const share = (cost) => `⏱ +${Math.max(1, Math.round((cost / consultTarget(c)) * 100))}%`;
+  for (const [tabName, cost, sel] of [['Anamnese', ACTION_COST.question, '.pane .opts .opt'], ['Exame físico', ACTION_COST.physical, '.pane .opts .opt'], ['Exames', ACTION_COST.order, '.pane .opts .opt:not(.locked)']]) {
+    await tabBtn(tabName).tap();
+    if (tabName === 'Exames') for (let i = 0; i < 20 && await p.locator('.test-cat:not([open]) summary').count(); i++) await p.locator('.test-cat:not([open]) summary').first().tap();
+    const tags = await p.locator(sel).evaluateAll((els) => els.map((el) => { const t = el.querySelector('.cost'); return t && t.getClientRects().length ? t.textContent : null; }));
+    if (!tags.length || tags.some((t) => t !== share(cost))) fail(`${tabName}: cost tags ${JSON.stringify(tags.slice(0, 5))}, expected ${share(cost)} on all ${tags.length}`);
+    if (tabName === 'Anamnese') await shots('3-cost-tags');
+  }
+
+  // no decision button in the footer on any tab; the Decisão tab is the way there
+  for (const name of ['Triagem', 'Anamnese', 'Exame físico', 'Exames']) {
+    await tabBtn(name).tap();
+    if (await p.locator('.footer-actions [data-step=decide]').isVisible()) fail(`the footer decision button shows on ${name}`);
+  }
+
+  // the sheet at full height hides the stage: the latest question and its answer stay in view in the Anamnese tab
+  const handle = p.locator('.sheet-handle');
+  await tabBtn('Anamnese').tap();
+  await handle.tap();
+  const last = p.locator('.pane .last-exchange');
+  const expectLast = async (round) => {
+    const want = await p.evaluate(() => { const e = window.__plantao.shift.current; const l = e.log.filter((x) => x.kind === 'q').at(-1); return { q: l.q, a: e.speakerFor(l.a).text }; });
+    if (!await last.isVisible() || !await inView(last)) fail(`${round}: the latest exchange is not in view`);
+    const text = await last.textContent();
+    if (!text.includes(want.q) || !text.includes(want.a)) fail(`${round}: the latest exchange shows "${text}", expected ${JSON.stringify(want)}`);
+  };
+  await p.locator('.pane .opts .opt').first().tap();
+  await expectLast('first question');
+  await p.locator('.pane .opts .opt').first().tap();
+  await p.locator('.pane').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await expectLast('second question, list scrolled down');
+  await shots('2-latest-exchange');
+  await handle.tap();
+  if (await last.isVisible()) fail('the latest exchange card stays with the stage in view');
+
+  // the balloons stay on their speaker's side, apart and inside the stage, and hold still between lines
+  const balloons = () => p.evaluate(() => {
+    const r = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+    const one = (side) => { const el = document.querySelector(`.balloon.${side}`); return el && !el.hidden && getComputedStyle(el).visibility === 'visible' ? r(el) : null; };
+    return { stage: r(document.querySelector('.scene-box')), doctor: one('doctor'), pt: one('pt') };
+  });
+  const check = (b, round) => {
+    if (!b.doctor || !b.pt) fail(`${round}: a balloon is missing: ${JSON.stringify(b)}`);
+    for (const k of ['doctor', 'pt']) {
+      const x = b[k];
+      if (x.l < b.stage.l - 1 || x.r > b.stage.r + 1 || x.t < b.stage.t - 1 || x.b > b.stage.b + 1) fail(`${round}: the ${k} balloon leaves the stage: ${JSON.stringify(b)}`);
+    }
+    if (b.doctor.l < b.pt.r && b.pt.l < b.doctor.r && b.doctor.t < b.pt.b && b.pt.t < b.doctor.b) fail(`${round}: the balloons overlap: ${JSON.stringify(b)}`);
+    return b.doctor.l < b.pt.l ? 'doctor-left' : 'doctor-right';
+  };
+  const ask = async () => { await tabBtn('Anamnese').tap(); await p.locator('.pane .opts .opt').first().tap(); await p.waitForTimeout(300); };
+  await ask();
+  const b1 = await balloons();
+  const side = check(b1, 'third question');
+  await shots('5-balloons');
+  await ask();
+  const b2 = await balloons();
+  if (check(b2, 'fourth question') !== side) fail(`the balloons swapped sides: ${JSON.stringify([b1, b2])}`);
+  let drift = 0;
+  for (let i = 0; i < 8; i++) {
+    await p.waitForTimeout(125);
+    const b = await balloons();
+    for (const k of ['doctor', 'pt']) if (b[k]) drift = Math.max(drift, Math.abs(b[k].l - b2[k].l), Math.abs(b[k].t - b2[k].t));
+  }
+  if (drift > 4) fail(`the balloons drift ${drift}px with nobody talking`);
+
+  // the next-step highlight lands on the Decisão tab once enough is gathered
+  await tabBtn('Exame físico').tap();
+  await p.locator('.pane .opts .opt').first().tap();
+  for (const later of await p.locator('.popup:not(.out) [data-step=later]').all()) await later.tap().catch(() => {});
+  await tabBtn('Anamnese').tap();
+  await p.waitForTimeout(100);
+  const hint = await p.evaluate(() => { const el = document.querySelector('.next-step'); return el && { id: el.id, shown: !!el.getClientRects().length }; });
+  if (!hint || hint.id !== 'chart-tab-decision' || !hint.shown) fail(`the decide highlight: ${JSON.stringify(hint)}`);
+  await shots('4-no-decision-button');
+  await ctx.close();
+
+  // a mouse keeps the hover preview and the footer button, with no cost tags
+  {
+    const dctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
+    const d = await dctx.newPage();
+    d.on('pageerror', (e) => errors.push(`P2-18 desktop: ${e.message}`));
+    await d.goto(`${SITE}?clock=manual`);
+    await d.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), SKIP_TUTORIAL);
+    await d.reload();
+    await d.locator('.unit:not(.locked)').first().click();
+    await d.getByRole('button', { name: /Começar plantão/ }).click();
+    await d.waitForSelector('.game');
+    for (let i = 0; i < 10 && !(await d.locator('[data-step=call]:not([disabled])').count()); i++) await d.evaluate(() => window.__plantao.clock.step(20000));
+    for (const later of await d.locator('.popup:not(.out) [data-step=later]').all()) await later.click().catch(() => {});
+    await d.locator('[data-step=call]').click();
+    await d.getByRole('tab', { name: /^Anamnese/ }).click();
+    if (await d.locator('.pane .opt .cost').first().isVisible()) throw new Error('P2-18 desktop: cost tags show with a mouse');
+    if (!await d.locator('.footer-actions [data-step=decide]').isVisible()) throw new Error('P2-18 desktop: the footer decision button is gone');
+    await dctx.close();
+  }
+  console.log('✔ phone fixes (Pixel 7): start button after a unit tap, Voltar/Escape/back gesture on Conquistas, Como jogar and Carreira, cost tags without hover, no footer decision button, latest exchange with the full sheet, balloons on their sides and still');
 }
 
 // Accessibility (P2-11), in its own contexts like the layout checks above.
@@ -1590,7 +1754,9 @@ async function accessibility() {
     if (!sr.canvas.includes(sr.name) || !/^Classificação de risco: \S/.test(sr.triage) || !/^Relógio do plantão: \d\d:\d\d, termina às \d\d:\d\d$/.test(sr.clock)) fail(`labels: ${JSON.stringify(sr)}`);
     if (sr.hotspots.some((t) => /\bmin/.test(t))) fail(`a hotspot speaks of minutes: ${sr.hotspots}`);
     // decide and finish; the confirmation and the feedback keep the keyboard, Escape closes the feedback
-    await press('[data-step=decide]');
+    // phones have no footer decision button (P2-18): End on the tabs reaches Decisão
+    if (vp.name === 'phone') await press('.tab[aria-selected=true]', 'End', true);
+    else await press('[data-step=decide]');
     await press('[data-focus^="dx:"]', 'Space');
     await press('[data-focus^="cd:"]', 'Space');
     await press('[data-step=finish]');

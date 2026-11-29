@@ -4,6 +4,7 @@ import { ABOUT, SHORT_NOTICE } from './data/about.js';
 import { Shift } from './game/shift.js';
 import { ShiftClock } from './game/clock.js';
 import { clockLabelAt } from './game/time.js';
+import { consultTarget } from './game/encounter.js';
 import { consultBar, patienceBar, examProgress, waitSnapshot, jumpImpact, queueSummary } from './game/timebars.js';
 import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, applyCase, applyShift, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
 import { BUILD } from './build-info.js';
@@ -74,6 +75,11 @@ function renderMenu() {
   menuShown = true;
 }
 
+/** After a unit tap, the start button (below the cards on a phone, P2-18) comes into view; no scroll when it is on screen. */
+function revealStart() {
+  app.querySelector('[data-focus="start"]')?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+
 function renderMenuNow() {
   stopTutorial();
   clearArrivals();
@@ -85,7 +91,7 @@ function renderMenuNow() {
     return h('button', {
       class: `unit ${locked ? 'locked' : ''} ${menuSel.unit?.id === u.id ? 'selected' : ''}`,
       disabled: locked, 'data-focus': `unit:${u.id}`, 'aria-pressed': locked ? null : String(menuSel.unit?.id === u.id),
-      onclick: () => { sfx.unlock(); sfx.click(); menuSel = { unit: u, spec: u.specialties[0] }; renderMenu(); },
+      onclick: () => { sfx.unlock(); sfx.click(); menuSel = { unit: u, spec: u.specialties[0] }; renderMenu(); revealStart(); },
     },
     h('div', { class: 'band', style: { background: `linear-gradient(135deg, ${u.palette.accent}, ${u.palette.wall})` } }, h('span', { class: 'band-label' }, `${UNIT_TYPES[u.type].label} · ${u.city}/${u.uf}`)),
     h('div', { class: 'body' },
@@ -220,7 +226,7 @@ function showCareer() {
         ? `Desbloqueia: ${l.unlocks.map((u) => `${u.name} (${u.city}/${u.uf})`).join(', ')}`
         : 'Nenhum desbloqueio por enquanto'),
     ))),
-  ));
+  ), { back: true });
 }
 
 function toggleMute() {
@@ -324,7 +330,7 @@ function showBadges(newOnes = []) {
     h('div', { class: 'badges' }, Object.entries(BADGES).map(([id, b]) => h('div', {
       class: `badge ${state.badges.includes(id) ? '' : 'locked'} ${list.includes(id) ? 'new' : ''}`,
     }, h('span', { class: 'ic' }, b.icon), h('div', {}, h('b', {}, b.name), h('div', { class: 'small muted' }, b.desc))))),
-  ));
+  ), { back: true });
 }
 
 function showHelp() {
@@ -351,7 +357,7 @@ function showHelp() {
       h('li', {}, h('kbd', {}, 'Esc'), ' fecha janelas e o menu do paciente.'),
       h('li', {}, 'Movimento reduzido (no menu) tira as animações; ele já vem ligado se o sistema pedir.'),
     ),
-  ));
+  ), { back: true });
 }
 
 // ======================================================================
@@ -1083,6 +1089,12 @@ function refreshConsult() {
   el.replaceChildren(...fresh.childNodes);
 }
 
+/** An action's share of the consultation target, as the timer counts it (P2-18). Shown only on screens with no
+ *  hover (styles.css), where the bar's preview cannot appear; screen readers get the cost from the timer. */
+function costTag(enc, cost) {
+  return h('span', { class: 'cost', 'aria-hidden': 'true' }, `⏱ +${Math.max(1, Math.round((cost / consultTarget(enc.c)) * 100))}%`);
+}
+
 /** Hover and focus handlers that preview an action's cut of the consultation bar. */
 function previewCost(cost) {
   const set = (v) => () => {
@@ -1193,6 +1205,8 @@ function renderChartNow() {
       const state = t.id === 'tests' && newResults && tab !== 'tests' ? 'new' : seen.opened.has(t.id) ? 'done' : 'unopened';
       return h('button', {
         class: `tab ${state} ${tab === t.id ? 'active' : ''}`, role: 'tab', 'aria-selected': String(tab === t.id), 'data-step': TAB_STEP[t.id],
+        // where the next-step highlight goes when the footer's decision button is hidden (phones, P2-18)
+        'data-step-alt': t.id === 'decision' ? 'decide' : undefined,
         id: tabId(t.id), 'aria-controls': 'chart-panel', tabindex: tab === t.id ? '0' : '-1', 'data-focus': `tab:${t.id}`,
         'aria-label': [t.label, counts[t.id] ? `${counts[t.id]} ${COUNT_LABEL[t.id]}` : null, state === 'new' ? `${newResults} resultado${newResults > 1 ? 's' : ''} novo${newResults > 1 ? 's' : ''}` : TAB_STATE_LABEL[state]].filter(Boolean).join(', '), style: `--tab: ${t.color}`,
         onclick: () => { sfx.page(); tab = t.id; renderChart(); },
@@ -1249,9 +1263,8 @@ function footerFor(enc) {
     // after the end of the shift a patient sent out could not be called back, so they stay in the room
     pend && !shift.over ? h('button', { class: 'btn', 'data-step': 'send-wait', onclick: () => sendToWait(enc) }, `🪑 Aguardar na recepção (volta às ${clockAt(Math.min(Math.max(...pending.map(([, r]) => r.readyAt)), shift.endsAt))})`) : null,
     h('span', { class: 'spacer', style: { flex: 1 } }),
-    // the Decisão tab is where it leads, so it hides there (P2-14); phones show a shorter label
-    tab === 'decision' ? null : h('button', { class: 'btn', 'data-step': 'decide', onclick: () => { tab = 'decision'; renderChart(); } },
-      h('span', { class: 'lbl-long' }, 'Ir para Decisão →'), h('span', { class: 'lbl-short' }, 'Decisão →')),
+    // the Decisão tab is where it leads, so it hides there (P2-14); phones hide it (P2-18), the tab does the same job
+    tab === 'decision' ? null : h('button', { class: 'btn go-decide', 'data-step': 'decide', onclick: () => { tab = 'decision'; renderChart(); } }, 'Ir para Decisão →'),
   );
 }
 
@@ -1275,11 +1288,14 @@ function paneFor(enc) {
     const avail = enc.availableQuestions.filter((q) => !enc.asked.has(q.id));
     const groups = CAT_ORDER.map((cat) => [cat, avail.filter((q) => q.cat === cat)]).filter(([, qs]) => qs.length);
     const asked = enc.log.filter((l) => l.kind === 'q');
+    const latest = asked.at(-1);
     return [
+      // the sheet at full height hides the stage and its balloons (P2-18): the latest question and answer stay pinned here
+      latest ? h('div', { class: 'last-exchange' }, h('p', {}, h('b', {}, 'Você: '), latest.q), h('p', {}, h('b', {}, `${enc.speakerFor(latest.a).name}: `), enc.speakerFor(latest.a).text)) : null,
       asked.length ? h('details', { class: 'asked', open: askedOpen, ontoggle: (e) => { askedOpen = e.target.open; } },
         h('summary', { 'data-focus': 'asked' }, `Já perguntado (${asked.length})`),
         h('ul', {}, asked.map((l) => h('li', {}, h('b', {}, l.q), ' ', enc.speakerFor(l.a).text)))) : null,
-      groups.length ? groups.map(([cat, qs]) => h('div', { class: 'opt-group' }, h('h5', {}, cat), h('div', { class: 'opts' }, qs.map((q) => h('button', { class: 'opt', 'data-focus': `q:${q.id}`, ...previewCost(ACTION_COST.question), onclick: () => doAsk(enc, q.id) }, q.q))))) : h('p', { class: 'muted' }, 'Sem mais perguntas relevantes. Siga para o exame físico ou para a decisão.'),
+      groups.length ? groups.map(([cat, qs]) => h('div', { class: 'opt-group' }, h('h5', {}, cat), h('div', { class: 'opts' }, qs.map((q) => h('button', { class: 'opt', 'data-focus': `q:${q.id}`, ...previewCost(ACTION_COST.question), onclick: () => doAsk(enc, q.id) }, q.q, costTag(enc, ACTION_COST.question)))))) : h('p', { class: 'muted' }, 'Sem mais perguntas relevantes. Siga para o exame físico ou para a decisão.'),
     ];
   }
   if (tab === 'physical') {
@@ -1290,7 +1306,7 @@ function paneFor(enc) {
         g.done.map((p) => h('div', { class: 'finding' }, h('b', {}, p.label), p.finding)),
         g.left.length ? h('div', { class: 'opts' }, g.left.map((p) => {
           const reassess = enc.needsReassessment && enc.reassessItem.id === p.id;
-          return h('button', { class: `opt${reassess ? ' reassess' : ''}`, 'data-focus': `px:${p.id}`, 'data-step': reassess ? 'reassess' : undefined, ...previewCost(ACTION_COST.physical), onclick: () => doExamine(enc, p.id) }, reassess ? '🔁 ' : '🩺 ', p.label, reassess ? ' (reavaliar)' : '');
+          return h('button', { class: `opt${reassess ? ' reassess' : ''}`, 'data-focus': `px:${p.id}`, 'data-step': reassess ? 'reassess' : undefined, ...previewCost(ACTION_COST.physical), onclick: () => doExamine(enc, p.id) }, reassess ? '🔁 ' : '🩺 ', p.label, reassess ? ' (reavaliar)' : '', costTag(enc, ACTION_COST.physical));
         })) : null)),
       c.physical.every((p) => enc.examined.has(p.id)) ? h('p', { class: 'muted' }, 'Exame físico completo. Siga para os exames ou para a decisão.') : null,
     ];
@@ -1406,7 +1422,8 @@ function testGroups(enc) {
     const locked = enc.needsHypothesis(id);
     return h('button', { class: `opt${locked ? ' locked' : ''}`, 'data-focus': `test:${id}`, disabled: locked, title: locked ? 'Registre a hipótese de trabalho antes' : null, ...(locked ? {} : previewCost(ACTION_COST.order)), onclick: () => doRequest(enc, id) },
       // a disabled button shows no tooltip on touch screens, so the locked ones say why in their own text
-      locked ? '🔒 ' : null, EXAMS[id].label, h('span', { class: 'muted small' }, locked ? ' · registre a hipótese antes' : EXAMS[id].poc ? ' · resultado na consulta' : (UNIT_TYPES[shift.unit.type].labResultsOnReturn ? ' · resultado em dias' : ' · laboratório')));
+      locked ? '🔒 ' : null, EXAMS[id].label, h('span', { class: 'muted small' }, locked ? ' · registre a hipótese antes' : EXAMS[id].poc ? ' · resultado na consulta' : (UNIT_TYPES[shift.unit.type].labResultsOnReturn ? ' · resultado em dias' : ' · laboratório')),
+      locked ? null : costTag(enc, ACTION_COST.order));
   }))));
 }
 
@@ -1698,6 +1715,8 @@ function updateNextStep() {
 // Upright phones and tablets (P2-10): the coach docks at the bottom and the game shrinks by its height, so it covers
 // nothing. Landscape phones dock it over the stage column, as on wide screens.
 const wideLayout = matchMedia('(min-width: 901px)');
+// phones (as in styles.css) hide the footer's decision button, so the highlight moves to the Decisão tab (P2-18)
+matchMedia('(max-width: 600px), (max-width: 900px) and (height <= 500px)').addEventListener('change', () => updateNextStep());
 const sheetLayout = matchMedia('(max-width: 900px) and (height > 500px)'); // as in styles.css
 function placeCoach() {
   const wide = wideLayout.matches;
