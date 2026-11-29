@@ -7,6 +7,7 @@ import { h } from './dom.js';
 
 const GAP = 12, EDGE = 6;
 const STILL = 4; // px a balloon may be off its spot before it moves (the speakers bob while idle)
+const HALF_GAP = EDGE / 2 + STILL; // each side of the split, so two balloons held off their spots still never touch
 
 export function createTalk() {
   const el = h('div', { class: 'talk', 'aria-live': 'polite' });
@@ -19,7 +20,7 @@ export function createTalk() {
     slots[side] = { box, who, text, anchor: null, size: null, pos: '' };
   }
   let gen = 0;
-  let lastW = 0;
+  let lastW = 0, lastH = 0;
 
   /** side: 'doctor' | 'pt'; anchor: 'doctor' | 'patient' | 'companion' (a key of IsoScene.anchors). */
   function say(side, name, anchor, text) {
@@ -42,14 +43,15 @@ export function createTalk() {
   /** Called every frame with the scene's head anchors (CSS px in the canvas' box). */
   function place(anchors) {
     const W = el.clientWidth, H = el.clientHeight;
-    if (W !== lastW) { lastW = W; for (const s of Object.values(slots)) { s.size = null; s.pos = ''; } } // wrapping changes with the width
+    // wrapping changes with the width, and the text's height cap with the height (the full sheet leaves none)
+    if (W !== lastW || H !== lastH) { lastW = W; lastH = H; for (const s of Object.values(slots)) { s.size = null; s.pos = ''; } }
     // where the stage splits: halfway between the doctor and whoever speaks on the patient's side (the patient
     // when nobody has yet), kept wide enough for a balloon at its widest on each side
     const docPt = anchors.doctor, ptPt = anchors[slots.pt.anchor ?? 'patient'] ?? anchors.patient;
     let split = null;
     if (docPt && ptPt) {
       const widest = Math.min(300, 0.46 * W); // .balloon max-width in styles.css
-      const lo = EDGE + widest + EDGE / 2, hi = W - lo;
+      const lo = EDGE + widest + HALF_GAP, hi = W - lo;
       split = { mid: lo <= hi ? Math.max(lo, Math.min(hi, (docPt[0] + ptPt[0]) / 2)) : W / 2, docLeft: docPt[0] <= ptPt[0] };
     }
     for (const side of ['doctor', 'pt']) {
@@ -60,7 +62,7 @@ export function createTalk() {
       s.size ||= [s.box.offsetWidth, s.box.offsetHeight];
       const [bw, bh] = s.size;
       const onLeft = split && (side === 'doctor') === split.docLeft;
-      const [from, to] = !split ? [EDGE, W - EDGE] : onLeft ? [EDGE, split.mid - EDGE / 2] : [split.mid + EDGE / 2, W - EDGE];
+      const [from, to] = !split ? [EDGE, W - EDGE] : onLeft ? [EDGE, split.mid - HALF_GAP] : [split.mid + HALF_GAP, W - EDGE];
       const left = Math.max(from, Math.min(to - bw, pt[0] - bw / 2));
       let top = pt[1] - bh - GAP, below = false;
       if (top < EDGE) { top = pt[1] + GAP; below = true; }

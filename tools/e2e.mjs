@@ -1574,6 +1574,21 @@ async function phoneFixes() {
     if (await p.locator('.footer-actions [data-step=decide]').isVisible()) fail(`the footer decision button shows on ${name}`);
   }
 
+  // the speech balloons: both shown, inside the stage, apart; returns which side the doctor's is on
+  const balloons = () => p.evaluate(() => {
+    const r = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+    const one = (side) => { const el = document.querySelector(`.balloon.${side}`); return el && !el.hidden && getComputedStyle(el).visibility === 'visible' ? r(el) : null; };
+    return { stage: r(document.querySelector('.scene-box')), doctor: one('doctor'), pt: one('pt') };
+  });
+  const check = (b, round) => {
+    if (!b.doctor || !b.pt) fail(`${round}: a balloon is missing: ${JSON.stringify(b)}`);
+    for (const k of ['doctor', 'pt']) {
+      const x = b[k];
+      if (x.l < b.stage.l - 1 || x.r > b.stage.r + 1 || x.t < b.stage.t - 1 || x.b > b.stage.b + 1) fail(`${round}: the ${k} balloon leaves the stage: ${JSON.stringify(b)}`);
+    }
+    if (b.doctor.l < b.pt.r && b.pt.l < b.doctor.r && b.doctor.t < b.pt.b && b.pt.t < b.doctor.b) fail(`${round}: the balloons overlap: ${JSON.stringify(b)}`);
+    return b.doctor.l < b.pt.l ? 'doctor-left' : 'doctor-right';
+  };
   // the sheet at full height hides the stage: the latest question and its answer stay in view in the Anamnese tab
   const handle = p.locator('.sheet-handle');
   await tabBtn('Anamnese').tap();
@@ -1593,22 +1608,11 @@ async function phoneFixes() {
   await shots('2-latest-exchange');
   await handle.tap();
   if (await last.isVisible()) fail('the latest exchange card stays with the stage in view');
+  await p.waitForTimeout(300);
+  // the lines said while the stage was hidden come back sized for the stage, by their speakers
+  check(await balloons(), 'after the full sheet');
 
   // the balloons stay on their speaker's side, apart and inside the stage, and hold still between lines
-  const balloons = () => p.evaluate(() => {
-    const r = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-    const one = (side) => { const el = document.querySelector(`.balloon.${side}`); return el && !el.hidden && getComputedStyle(el).visibility === 'visible' ? r(el) : null; };
-    return { stage: r(document.querySelector('.scene-box')), doctor: one('doctor'), pt: one('pt') };
-  });
-  const check = (b, round) => {
-    if (!b.doctor || !b.pt) fail(`${round}: a balloon is missing: ${JSON.stringify(b)}`);
-    for (const k of ['doctor', 'pt']) {
-      const x = b[k];
-      if (x.l < b.stage.l - 1 || x.r > b.stage.r + 1 || x.t < b.stage.t - 1 || x.b > b.stage.b + 1) fail(`${round}: the ${k} balloon leaves the stage: ${JSON.stringify(b)}`);
-    }
-    if (b.doctor.l < b.pt.r && b.pt.l < b.doctor.r && b.doctor.t < b.pt.b && b.pt.t < b.doctor.b) fail(`${round}: the balloons overlap: ${JSON.stringify(b)}`);
-    return b.doctor.l < b.pt.l ? 'doctor-left' : 'doctor-right';
-  };
   const ask = async () => { await tabBtn('Anamnese').tap(); await p.locator('.pane .opts .opt').first().tap(); await p.waitForTimeout(300); };
   await ask();
   const b1 = await balloons();
