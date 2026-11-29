@@ -2,7 +2,7 @@
 // and what it says.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decide, milestoneFor, noticeRequest, noticeTitle, DEV_URL, LABEL } from './release-ready.mjs';
+import { decide, milestoneFor, noticeRequest, noticeTitle, changelogDraft, changelogGroup, DEV_URL, LABEL } from './release-ready.mjs';
 
 const ms = (over = {}) => ({ number: 1, title: 'v0.2.0', state: 'open', open_issues: 0, closed_issues: 3, html_url: 'https://github.com/o/r/milestone/1', ...over });
 const closed = [{ number: 1, state: 'closed' }, { number: 2, state: 'closed' }];
@@ -69,4 +69,43 @@ test('the notice stays out of the milestone and carries the release label', () =
   const r = noticeRequest(ms(), []);
   assert.deepEqual(Object.keys(r).sort(), ['body', 'labels', 'title']);
   assert.deepEqual(r.labels, [LABEL]);
+});
+
+// P0-10: the notice carries a draft changelog entry
+const draftIssues = [
+  { number: 9, title: 'P2-30: Fix "quotes", a \\ and a ``` fence', labels: [{ name: 'bug' }] },
+  { number: 3, title: 'P6-09: New asthma case', labels: [{ name: 'P6 content' }] },
+  { number: 5, title: 'P3-40:  A  new screen', labels: [] },
+  { number: 7, title: 'a PR', pull_request: {} },
+];
+
+test('the draft groups titles by label: bug → correcoes, P6 content → casos, the rest → novidades', () => {
+  assert.equal(changelogGroup(draftIssues[0]), 'correcoes');
+  assert.equal(changelogGroup(draftIssues[1]), 'casos');
+  assert.equal(changelogGroup(draftIssues[2]), 'novidades');
+  assert.equal(changelogGroup({ labels: ['bug'] }), 'correcoes', 'labels as plain names');
+});
+
+test('the draft is a changelog entry that parses as JavaScript, titles kept verbatim and PRs left out', () => {
+  const draft = changelogDraft('v0.2.1', draftIssues, '2026-12-01');
+  const entry = new Function(`return (${draft.trim().replace(/,$/, '')});`)();
+  assert.deepEqual(entry, {
+    version: 'v0.2.1',
+    date: '2026-12-01',
+    notes: {
+      novidades: ['P3-40: A new screen'],
+      correcoes: ['P2-30: Fix "quotes", a \\ and a ``` fence'],
+      casos: ['P6-09: New asthma case'],
+    },
+  });
+  assert.doesNotMatch(draft, /`/, 'no backtick can close the Markdown fence');
+});
+
+test('the notice shows the draft in a js block and the steps before tagging', () => {
+  const { body } = noticeRequest(ms({ title: 'v0.2.1' }), draftIssues, '2026-12-01');
+  assert.ok(body.includes(`\`\`\`js\n${changelogDraft('v0.2.1', draftIssues, '2026-12-01')}\n\`\`\`\n`));
+  assert.match(body, /src\/data\/changelog\.js/);
+  assert.match(body, /npm run changelog/);
+  assert.match(body, /"version": "0\.2\.1"/);
+  assert.ok(body.indexOf('Draft changelog entry') < body.indexOf('git tag -a'), 'the draft comes before the tag commands');
 });

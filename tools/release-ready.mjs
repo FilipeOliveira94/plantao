@@ -40,8 +40,40 @@ export function decide({ title, milestone, issues = [], tagExists, notices }) {
   return { open: true, reason: `every issue in ${title} is closed` };
 }
 
+/** The changelog group an issue's notes go in, from its labels: bug → correcoes, P6 content → casos. */
+export function changelogGroup(issue) {
+  const labels = (issue.labels ?? []).map((l) => (typeof l === 'string' ? l : l.name));
+  if (labels.includes('bug')) return 'correcoes';
+  if (labels.includes('P6 content')) return 'casos';
+  return 'novidades';
+}
+
+// a backtick becomes \u0060, so a title cannot close the Markdown code fence around the draft
+const jsString = (text) => JSON.stringify(String(text).replace(/\s+/g, ' ').trim()).replace(/`/g, '\\u0060');
+
+/** A draft entry for the top of src/data/changelog.js (P0-10): the milestone's issue titles, grouped by label,
+ *  to rewrite as pt-BR player notes before tagging. Titles go through JSON.stringify: they are untrusted text. */
+export function changelogDraft(version, issues, date) {
+  const own = issues.filter((i) => !i.pull_request).sort((a, b) => a.number - b.number);
+  const group = (key) => {
+    const notes = own.filter((i) => changelogGroup(i) === key).map((i) => `        ${jsString(i.title)},`);
+    return notes.length ? [`      ${key}: [`, ...notes, '      ],'] : [`      ${key}: [],`];
+  };
+  return [
+    '  {',
+    `    version: ${JSON.stringify(version)},`,
+    `    date: ${JSON.stringify(date)},`,
+    '    notes: {',
+    ...group('novidades'),
+    ...group('correcoes'),
+    ...group('casos'),
+    '    },',
+    '  },',
+  ].join('\n');
+}
+
 /** The notice issue. It carries the `release` label and no milestone, or the milestone would never empty. */
-export function noticeRequest(milestone, issues) {
+export function noticeRequest(milestone, issues, date = new Date().toISOString().slice(0, 10)) {
   const v = milestone.title;
   const list = issues
     .filter((i) => !i.pull_request)
@@ -53,7 +85,15 @@ export function noticeRequest(milestone, issues) {
     '**Issues**',
     ...list,
     '',
+    '**Draft changelog entry** (P0-10): paste it at the top of `CHANGELOG` in `src/data/changelog.js` and rewrite',
+    'each title as a short pt-BR note for players. Move notes between groups as needed; a group may stay empty.',
+    '',
+    '```js',
+    changelogDraft(v, issues, date),
+    '```',
+    '',
     '**Before tagging**',
+    `- In one PR: add the entry above, run \`npm run changelog\`, and set \`"version": "${v.slice(1)}"\` in \`package.json\`. Merge it.`,
     `- Play the dev build at ${DEV_URL}.`,
     '- Check that CI passed on the `main` commit you tag.',
     '',

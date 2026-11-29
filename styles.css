@@ -616,3 +616,12 @@ body.tutorial .hotspot.hs-hint { border-width: 3px; border-style: solid; box-sha
 .help-keys-title { margin-top: var(--sp-4); }
 .help-keys { padding-left: 18px; }
 kbd { font-family: var(--mono); font-size: var(--fs-xs); background: var(--surface-sunken); border: 1px solid var(--line-control); border-radius: var(--r-sm); padding: 0 5px; }
+
+/* release notes (P0-10): the one-time "novo" mark and the "Novidades" list */
+.version-wrap { white-space: nowrap; }
+.new-mark { display: inline-block; margin-left: var(--sp-1); padding: 0 var(--sp-1); border-radius: var(--r-md); background: var(--accent); color: var(--accent-ink); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .03em; vertical-align: middle; }
+.changelog-entry + .changelog-entry { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.changelog-entry h3 { margin: 0 0 var(--sp-1); }
+.changelog-entry h4 { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--fs-sm); }
+.changelog-entry ul { margin: 0; padding-left: 1.2em; }
+.changelog-entry li { margin: 2px 0; }

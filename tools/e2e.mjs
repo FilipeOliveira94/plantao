@@ -108,7 +108,9 @@ try {
     if (build.channel !== CHANNEL) throw new Error(`expected the ${CHANNEL} build at ${SITE}, found ${build.channel}`);
     const badge = page.locator('.build-badge');
     if (CHANNEL === 'dev') {
-      if ((await badge.textContent())?.trim() !== `dev · ${build.commit.slice(0, 7)}`) throw new Error('the dev build does not show its badge with the commit');
+      // P0-10: and the release it builds on, when the build found one
+      const want = `dev · ${build.commit.slice(0, 7)}${build.base ? `, depois da ${build.base}` : ''}`;
+      if ((await badge.textContent())?.trim() !== want) throw new Error(`the dev build badge says "${await badge.textContent()}", expected "${want}"`);
       if (await page.evaluate(() => window.__plantao.saveKey) === 'plantao.save.v1') throw new Error('the dev build would share the release save');
     } else {
       if (await badge.count()) throw new Error('the release build shows a dev badge');
@@ -145,6 +147,46 @@ try {
     await page.keyboard.press('Escape');
     if (await page.locator('.modal-back').count()) throw new Error('a modal stayed open');
     console.log('✔ private release: noindex, short notice in the menu, "Sobre o jogo" with the contact channel, no Manchester in the help');
+  }
+  // version and release notes (P0-10). The version expected is the staged build-info.js's `version` (the tag a
+  // release was built from), or, when it has none (a local run, dev), the newest entry of the staged changelog.
+  {
+    const { want, entries } = await page.evaluate(async () => {
+      const { BUILD } = await import('./src/build-info.js');
+      const { CHANGELOG } = await import('./src/data/changelog.js');
+      return { want: BUILD.version ?? CHANGELOG[0].version, entries: CHANGELOG.map((e) => e.version) };
+    });
+    const label = page.locator('.menu .version-label');
+    if ((await label.textContent())?.trim() !== want) throw new Error(`the home screen shows version "${await label.textContent()}", expected ${want}`);
+    await page.locator('.menu').getByRole('button', { name: 'Sobre o jogo' }).click();
+    if (!(await page.locator('.modal-back.about .about-version').textContent())?.includes(`Versão ${want}`)) throw new Error('"Sobre o jogo" does not show the version');
+    await page.keyboard.press('Escape');
+    const marks = page.locator('.menu .new-mark');
+    if (await marks.count()) throw new Error('a first visit marks "Novidades" as new');
+    // a player whose save predates the newest entry: the mark shows on the button and the label, once
+    await page.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ version: 5, xp: 10, tutorial: 'done', seenChangelog: v })), 'v0.0.1');
+    await page.reload();
+    await page.waitForSelector('.menu');
+    if (await marks.count() !== 2) throw new Error(`after an update, ${await marks.count()} "novo" marks instead of 2`);
+    await label.click();
+    const list = page.locator('.modal-back.changelog-modal');
+    await list.waitFor();
+    const shown = await list.locator('.changelog-entry').evaluateAll((els) => els.map((el) => el.dataset.version));
+    if (JSON.stringify(shown) !== JSON.stringify(entries)) throw new Error(`"Novidades" lists ${shown}, expected ${entries}`);
+    if (!(await list.textContent()).includes('Novidades') || !(await list.locator('li').count())) throw new Error('"Novidades" shows no notes');
+    if (await marks.count()) throw new Error('the "novo" mark stays after opening "Novidades"');
+    await page.keyboard.press('Escape');
+    if (!await page.evaluate(() => document.activeElement?.classList.contains('version-label'))) throw new Error('closing "Novidades" does not give the focus back to the version label');
+    await page.reload();
+    await page.waitForSelector('.menu');
+    if (await marks.count()) throw new Error('the "novo" mark came back after a reload');
+    await page.locator('.menu').getByRole('button', { name: /Novidades/ }).click();
+    await list.waitFor();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => localStorage.removeItem(window.__plantao.saveKey));
+    await page.reload();
+    await page.waitForSelector('.menu');
+    console.log(`✔ version ${want} on the home screen and in "Sobre o jogo"; "Novidades" lists ${entries.length} releases; the "novo" mark shows once after an update`);
   }
   // guided first shift (P2-04): a fresh save offers it inline; it follows the next step with a coach card, holds the
   // clock while the coach is up, pays the case's XP on the first run only, and can be skipped and replayed from the menu
