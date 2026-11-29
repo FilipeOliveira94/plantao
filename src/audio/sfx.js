@@ -52,5 +52,11 @@ export const sfx = {
   good() { [523, 659, 784, 1046].forEach((f, i) => tone(f, { at: i * 0.08, dur: 0.18, vol: 0.35 })); },
   bad() { tone(220, { dur: 0.25, type: 'sawtooth', vol: 0.2, slide: -60 }); tone(180, { at: 0.2, dur: 0.35, type: 'sawtooth', vol: 0.2, slide: -40 }); },
   badge() { [784, 988, 1175, 1568].forEach((f, i) => tone(f, { at: i * 0.1, dur: 0.25, type: 'triangle', vol: 0.35 })); },
+  // the reward reveal (P2-17): a rising note per star, a tick per score line, the "certeiro" stamp, the streak
+  star(n = 1) { const f = [784, 988, 1175][n - 1] ?? 1175; tone(f, { dur: 0.16, type: 'triangle', vol: 0.35 }); tone(f * 2, { at: 0.04, dur: 0.1, vol: 0.12 }); },
+  gain() { tone(1318, { dur: 0.07, vol: 0.18 }); },
+  loss() { tone(196, { dur: 0.14, type: 'triangle', vol: 0.22, slide: -30 }); },
+  stamp() { tone(90, { dur: 0.12, type: 'square', vol: 0.25, slide: -40 }); [523, 659, 784].forEach((f) => tone(f, { at: 0.08, dur: 0.4, type: 'triangle', vol: 0.22 })); },
+  streak() { [880, 1175].forEach((f, i) => tone(f, { at: i * 0.07, dur: 0.12, type: 'square', vol: 0.12 })); },
   levelUp() { [523, 659, 784, 659, 784, 1046].forEach((f, i) => tone(f, { at: i * 0.12, dur: 0.22, type: 'triangle', vol: 0.4 })); },
 };

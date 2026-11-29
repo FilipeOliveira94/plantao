@@ -497,6 +497,13 @@ export class Shift {
     return enc;
   }
 
+  /** Right cases (diagnosis and management) in a row at the end of the finished list: the streak (P2-17). */
+  streak() {
+    let n = 0;
+    for (let i = this.results.length - 1; i >= 0 && this.results[i].result.dxOk && this.results[i].result.cdOk; i--) n++;
+    return n;
+  }
+
   finish(enc, result) {
     this.closeSpan(enc);
     enc.status = 'done';

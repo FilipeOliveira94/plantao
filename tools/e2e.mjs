@@ -604,8 +604,12 @@ try {
           if (await a.getAttribute('target') !== '_blank' || !/noopener/.test(await a.getAttribute('rel') || '')) throw new Error('report link must open in a new tab with rel=noopener');
         }
         if (u === 0 && s === 0 && guard < 3 && SHOTS) await page.screenshot({ path: `${SHOTS}/03-feedback.png` });
+        // every answer here is right: the reveal's stamp shows (P2-17), and closing does not wait for the reveal
+        if (!await page.locator('.modal .stamp').count()) throw new Error('a right answer shows no "Diagnóstico certeiro!" stamp');
         await page.locator('.modal .btn.primary').click();
         await page.waitForTimeout(150);
+        const st = await page.evaluate(() => ({ n: window.__plantao.shift.streak(), chip: document.querySelector('.topbar .chip.streak')?.textContent ?? null }));
+        if ((st.n >= 2) !== (st.chip != null) || (st.chip != null && st.chip !== `🔥 ${st.n}`)) throw new Error(`streak chip: ${JSON.stringify(st)}`);
       }
       await page.waitForSelector('text=Fim de plantão', { timeout: 3000 });
       if (await page.locator('.modal li.unseen').count()) throw new Error(`focused play left patients unseen in unit ${u} · specialty ${s}`);
@@ -1694,6 +1698,86 @@ async function accessibility() {
     await ctx.close();
   }
   console.log('✔ reduced motion: OS setting (toggle shown on and locked), popup fades, patient in place at once, no pulse or slide; menu toggle saved');
+
+  // instant reward (P2-17): a right answer plays the reveal (skippable), a wrong one stays quiet; a level-up pops
+  // in the next menu once; reduced motion shows the end state at once
+  {
+    const pick = (right) => async (p) => {
+      await p.locator('[data-step=call]').click();
+      await p.getByRole('tab', { name: /Decisão/ }).click();
+      const d = await p.evaluate((ok) => {
+        const c = window.__plantao.shift.current.c;
+        const of = (q) => q.options.find((o) => (ok ? o.kind === 'correct' : o.kind !== 'correct' && o.kind !== 'acceptable')).id;
+        return { dx: of(c.diagnosis), cd: of(c.conduct) };
+      }, right);
+      await p.locator(`input[name=dx][value="${d.dx}"]`).check();
+      await p.locator(`input[name=cd][value="${d.cd}"]`).check();
+      await reassessIfNeeded(p);
+      await p.getByRole('button', { name: /Finalizar atendimento/ }).click();
+      await p.locator('[data-step=finish-confirm]').click();
+      await p.waitForSelector('.modal-back.feedback');
+    };
+    const start = async (p) => {
+      await p.locator('.unit').first().click();
+      await p.getByRole('button', { name: /Começar plantão/ }).click();
+      await p.waitForSelector('.game');
+    };
+    const feedback = (p) => p.evaluate(() => {
+      const box = document.querySelector('.modal-back.feedback .modal');
+      return { revealing: box.classList.contains('revealing'), rv: box.querySelectorAll('.rv').length, shown: box.querySelectorAll('.rv.shown').length,
+        stamp: !!box.querySelector('.stamp'), level: !!box.querySelector('.level-up'), xp: box.querySelector('[data-count]')?.textContent ?? null,
+        points: window.__plantao.shift.results.at(-1).result.points };
+    });
+
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`reward: ${e.message}`));
+    const fail = (msg) => { throw new Error(`reward: ${msg}`); };
+    await p.goto(`${SITE}?clock=manual`);
+    await p.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), SKIP_TUTORIAL);
+    await p.reload();
+    await start(p);
+    // one XP short of level 2, so the right answer levels up
+    await p.evaluate(() => { window.__plantao.state.xp = 999; });
+    await pick(true)(p);
+    const during = await feedback(p);
+    if (!during.revealing || !during.stamp || !during.level || during.rv < 5 || during.shown === during.rv) fail(`right answer, while revealing: ${JSON.stringify(during)}`);
+    await p.locator('.modal-back.feedback .modal h2').click(); // a click skips to the end
+    const after = await feedback(p);
+    if (after.revealing || after.shown !== after.rv || after.xp !== `+${after.points} XP`) fail(`right answer, skipped: ${JSON.stringify(after)}`);
+    await p.locator('[data-step=feedback-next]').click();
+    if (!await p.locator('.topbar .xp .xp-float').count()) fail('no floating +XP on the top bar');
+    if (await p.locator('.topbar .chip.streak').count()) fail('a streak of one shows on the top bar');
+    // leave the shift: the menu shows the new level once
+    await p.locator('[data-focus=leave]').click();
+    await p.getByRole('button', { name: 'Sair', exact: true }).click();
+    if (!await p.locator('.menu .level-pop .level-new').count()) fail('the menu does not show the new level');
+    await p.locator('.unit').first().click(); // re-renders the menu
+    if (await p.locator('.menu .level-new').count()) fail('the new-level mark shows twice');
+    // a wrong answer: no reveal, no stamp, nothing hidden
+    await p.getByRole('button', { name: /Começar plantão/ }).click();
+    await p.waitForSelector('.game');
+    await pick(false)(p);
+    const wrong = await feedback(p);
+    if (wrong.revealing || wrong.rv || wrong.stamp || wrong.xp !== null) fail(`wrong answer: ${JSON.stringify(wrong)}`);
+    await p.locator('[data-step=feedback-next]').click();
+    if (await p.locator('.topbar .xp .xp-float').count()) fail('a wrong answer floats +XP');
+    await ctx.close();
+
+    // reduced motion: a right answer shows its end state at once
+    const rctx = await browser.newContext({ viewport: { width: 1366, height: 820 }, reducedMotion: 'reduce' });
+    const rp = await rctx.newPage();
+    rp.on('pageerror', (e) => errors.push(`reward, reduced motion: ${e.message}`));
+    await rp.goto(`${SITE}?clock=manual`);
+    await rp.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), SKIP_TUTORIAL);
+    await rp.reload();
+    await start(rp);
+    await pick(true)(rp);
+    const still = await feedback(rp);
+    if (still.revealing || !still.stamp || still.shown !== still.rv || still.xp !== `+${still.points} XP`) throw new Error(`reward, reduced motion: ${JSON.stringify(still)}`);
+    await rctx.close();
+  }
+  console.log('✔ instant reward: a right answer reveals (skippable) with stamp, count-up, level-up and +XP, then a one-time menu mark; a wrong one stays quiet; reduced motion shows the end state at once');
 }
 
 // A shift in progress survives a reload (P3-14): the menu offers it, Retomar brings it back where it stopped, a
