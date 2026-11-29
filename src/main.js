@@ -2,11 +2,12 @@
 import { UNITS, SPECIALTIES, TRIAGE, EXAMS, EXAM_CATS, UNIT_TYPES, ACTION_COST } from './data/catalog.js';
 import { ABOUT, SHORT_NOTICE } from './data/about.js';
 import { Shift } from './game/shift.js';
+import { snapshotShift, restoreShift } from './game/shift-save.js';
 import { ShiftClock } from './game/clock.js';
 import { clockLabelAt } from './game/time.js';
 import { consultTarget } from './game/encounter.js';
 import { consultBar, patienceBar, examProgress, waitSnapshot, jumpImpact, queueSummary } from './game/timebars.js';
-import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, applyCase, applyShift, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
+import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyShift, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
 import { BUILD } from './build-info.js';
 import { IsoScene, WaitingRoom } from './render/iso.js';
 import { sfx } from './audio/sfx.js';
@@ -130,7 +131,9 @@ function renderMenuNow() {
         motionToggle(),
       ),
     ),
+    careerNoticeCard(),
     state.tutorial == null ? tutorialOffer() : null,
+    state.activeShift ? resumeCard(state.activeShift) : null,
     h('p', { class: 'section-title' }, 'Escolha a unidade'),
     h('div', { class: 'units' }, unitCards),
     specs,
@@ -152,6 +155,19 @@ function renderMenuNow() {
   ));
 }
 
+/** A shift saved in progress (P3-14): where it stopped, with Retomar and Descartar. The snapshot passed the load check. */
+function resumeCard(snap) {
+  const u = UNITS.find((x) => x.id === snap.unit);
+  return h('section', { class: 'resume-card', 'aria-labelledby': 'resume-title' },
+    h('div', {},
+      h('h2', { id: 'resume-title' }, '⏸ Plantão em andamento'),
+      h('p', {}, h('b', {}, u.name), ` · ${u.city}/${u.uf} · ${SPECIALTIES[snap.specialty].icon} ${SPECIALTIES[snap.specialty].label}`),
+      h('p', { class: 'small muted' }, `Relógio parado às ${clockLabelAt(snap.clock)} · ${snap.results.length}/${snap.encounters.length} atendidos · começar outro plantão descarta este.`)),
+    h('div', { class: 'menu-actions' },
+      h('button', { class: 'btn primary', 'data-focus': 'resume', onclick: resumeShift }, 'Retomar plantão ▶'),
+      h('button', { class: 'btn ghost', 'data-focus': 'discard', onclick: () => { sfx.click(); dropSavedShift(); renderMenu(); } }, 'Descartar')));
+}
+
 /** The approved disclaimer, privacy note and contact channel (P0-04), word for word from src/data/about.js. */
 function showAbout() {
   const link = (part) => h('a', { href: part.href, ...(part.href.startsWith('mailto:') ? {} : { target: '_blank', rel: 'noopener noreferrer' }) }, part.text);
@@ -171,6 +187,21 @@ function tutorialOffer() {
     h('div', { class: 'menu-actions' },
       h('button', { class: 'btn primary', onclick: startTutorial }, 'Começar tutorial'),
       h('button', { class: 'btn ghost', onclick: () => { sfx.click(); state.tutorial = 'skipped'; save(state); renderMenu(); } }, 'Pular')));
+}
+
+/** One-time notice for a save from before the 10-title ladder (P3-12): the XP stayed, the title was recomputed. */
+function careerNoticeCard() {
+  const ch = careerChange(state);
+  if (!ch) return null;
+  return h('div', { class: 'tutorial-offer career-notice', role: 'status' },
+    h('div', {},
+      h('b', {}, '🎓 A carreira ficou mais longa'),
+      h('p', { class: 'small' }, `Agora são ${ch.to.of} níveis, de ${levelTitle(1)} a ${levelTitle(ch.to.of)}. Seu XP continua o mesmo (${state.xp} XP). `
+        + `Na nova escala, você passou de ${ch.from.title} (nível ${ch.from.number} de ${ch.from.of}) para ${ch.to.title} (nível ${ch.to.number} de ${ch.to.of}).`),
+      ch.relocked.map((r) => h('p', { class: 'small muted' },
+        `${r.units.map((u) => u.name).join(' e ')} ${r.units.length > 1 ? 'voltam' : 'volta'} a abrir no nível ${r.level} · ${r.title} (faltam ${xpToLevel(state.xp, r.level)} XP).`))),
+    h('div', { class: 'menu-actions' },
+      h('button', { class: 'btn primary', onclick: () => { sfx.click(); state.careerNotice = null; save(state); renderMenu(); } }, 'Entendi')));
 }
 
 function musicSlider() {
@@ -233,7 +264,7 @@ function toggleMute() {
   state.settings.muted = !state.settings.muted;
   sfx.setMuted(state.settings.muted);
   music.setMuted(state.settings.muted);
-  save(state);
+  persist();
   if (shift) renderTop(); else renderMenu();
 }
 
@@ -314,6 +345,7 @@ function confirmImport(next) {
       h('li', {}, h('span', {}, 'Plantões'), h('span', {}, String(next.shifts))),
       h('li', {}, h('span', {}, 'Conquistas'), h('span', {}, `${next.badges.length}/${Object.keys(BADGES).length}`))),
     h('p', { class: 'small muted' }, 'O progresso atual deste navegador será apagado.'),
+    state.activeShift ? h('p', { class: 'small muted' }, 'O plantão em andamento salvo também será descartado.') : null,
     h('div', { class: 'menu-actions' },
       h('button', { class: 'btn warn', onclick: () => {
         state = next; sfx.setMuted(state.settings.muted); music.setMuted(state.settings.muted); music.setVolume(state.settings.musicVolume ?? 0.4); setReducedMotion(state.settings.reducedMotion); m.close(); renderMenu();
@@ -366,6 +398,7 @@ function showHelp() {
 // a seed for the next normal shift only, set by the E2E test on a local server (seedNextShift below)
 let nextShiftSeed = null;
 function startShift(unit, specialty) {
+  if (state.activeShift) { confirmDropSavedShift(() => startShift(unit, specialty)); return; }
   stopTutorial();
   sfx.unlock();
   clearArrivals();
@@ -378,6 +411,90 @@ function startShift(unit, specialty) {
   renderGame();
   toast(`Plantão iniciado: ${unit.name} (${unit.city}/${unit.uf}). ${unit.flavor}`, 6000);
 }
+
+// ----------------------------------------------------------------------
+// A shift in progress survives a reload or a closed tab (P3-14). The save holds a snapshot of it
+// (game/shift-save.js), written with every clock minute, every action and when the tab is hidden. A finished case's
+// XP and the end-of-shift bonus go out in the same write as the snapshot that marks them done, so nothing counts
+// twice. The guided first shift is never saved, and leaves a saved one alone.
+// ----------------------------------------------------------------------
+const liveShift = () => !!shift && clock?.shift === shift && !tutorial;
+
+/** Writes the save, with the shift in progress when one is on the board. Returns false when storage refused it. */
+function persist() {
+  if (liveShift()) {
+    // a snapshot that fails must never cost the progress written with it (a finished case, the closing bonus)
+    try { state.activeShift = shift._summaryShown ? null : snapshotShift(shift, shift.current ? { tab, decision } : null); } catch (e) {
+      state.activeShift = null;
+      console.warn('shift not saved', e);
+    }
+  }
+  return save(state);
+}
+
+/** Forgets the saved shift: Descartar, another shift started over it, or leaving the shift. */
+function dropSavedShift() {
+  state.activeShift = null;
+  save(state);
+}
+
+/** Starting a shift over a saved one asks first: it is discarded. Cases already finished keep their XP. */
+function confirmDropSavedShift(onConfirm) {
+  const snap = state.activeShift;
+  const u = UNITS.find((x) => x.id === snap.unit);
+  const back = () => { if (!app.querySelector('.menu')) { shift = null; renderMenu(); } }; // from a tutorial's summary
+  const keep = h('button', { class: 'btn', onclick: () => { m.close(); back(); } }, 'Cancelar');
+  const m = modal(h('div', {},
+    h('h2', {}, 'Descartar o plantão em andamento?'),
+    h('p', {}, `Você tem um plantão em andamento em ${u.name} (${u.city}/${u.uf}), parado às ${clockLabelAt(snap.clock)}. Começar outro plantão descarta esse.`),
+    h('p', { class: 'small muted' }, 'Os atendimentos já concluídos continuam salvos.'),
+    h('div', { class: 'menu-actions' },
+      h('button', { class: 'btn warn', onclick: () => { m.close(); dropSavedShift(); onConfirm(); } }, 'Descartar e começar'),
+      keep),
+  ), { className: 'confirm-drop' });
+  keep.focus({ preventScroll: true });
+}
+
+/** Retomar plantão: the saved shift back on the board, at the minute it stopped. */
+function resumeShift() {
+  // the stored save, not this tab's copy: another tab may have played on, finished or discarded the shift since
+  state = load();
+  if (!state.activeShift) { renderMenu(); toast('Este plantão já não está salvo: ele foi encerrado ou descartado em outra aba.'); return; }
+  const back = restoreShift(state.activeShift);
+  if (!back) { dropSavedShift(); renderMenu(); toast('Não foi possível retomar o plantão salvo.'); return; }
+  stopTutorial();
+  sfx.unlock();
+  sfx.click();
+  clearArrivals();
+  shift = back.shift;
+  // what the board had already announced before the reload is not announced again
+  for (const e of shift.encounters) {
+    e._arrivalNotified = e.arrivedAt <= shift.clock;
+    e._notified = e.pendingExams(shift.clock).length === 0;
+    for (const [, r] of e.readyExams(shift.clock)) r._notified = true;
+  }
+  shift._overNotified = shift.over;
+  clock = new ShiftClock(shift);
+  clock.subscribe(onClockTick);
+  music.play(shift.unit.music);
+  const view = back.view;
+  tab = view && CHART_TABS.some((t) => t.id === view.tab) ? view.tab : 'triage';
+  decision = view?.decision ?? { dx: null, cd: null, hx: null };
+  testQuery = ''; openTestCats.clear(); askedOpen = false;
+  if (state.settings.testsExpanded) EXAM_CATS.forEach((cat) => openTestCats.add(cat));
+  renderGame();
+  const enc = shift.current;
+  if (enc) {
+    queueOpen = false; syncLayout();
+    scene.enter(enc.c.patient.look, enc.c.patient.companion);
+  }
+  toast(`Plantão retomado às ${shift.clockLabel}: ${shift.unit.name} (${shift.unit.city}/${shift.unit.uf}).`, 6000);
+  if (shift.done && !shift.current) showShiftSummary();
+}
+
+// a hidden or closing tab keeps the shift where it is
+document.addEventListener('visibilitychange', () => { if (document.hidden && liveShift()) persist(); });
+addEventListener('pagehide', () => { if (liveShift()) persist(); });
 
 // ----------------------------------------------------------------------
 // Guided first shift (P2-04): a fixed easy case, a coach card that follows the next step, the strong
@@ -506,7 +623,8 @@ function renderGame() {
   if (!document.activeElement || document.activeElement === document.body) focusFallback();
 }
 
-function renderAll() { renderTop(); renderQueue(); renderChart(); }
+// every action ends here, so each one also saves the shift in progress (P3-14)
+function renderAll() { renderTop(); renderQueue(); renderChart(); persist(); }
 
 /** The scene in words (P2-11): who is in the room and how many wait. */
 function sceneLabel() {
@@ -589,6 +707,7 @@ if (!manualClock) {
 function onClockTick(fired) {
   if (!shift || clock?.shift !== shift) return;
   handleEvents(fired);
+  persist(); // the shift in progress, once per clock minute (P3-14)
   renderTop({ ifChanged: true });
   renderQueue({ ifChanged: true });
   refreshChart();
@@ -722,7 +841,8 @@ function confirmLeave() {
     h('h2', {}, 'Sair do plantão?'),
     h('p', {}, 'Os atendimentos já concluídos ficam salvos; o restante do plantão será perdido.'),
     h('div', { class: 'menu-actions' },
-      h('button', { class: 'btn warn', onclick: () => { m.close(); shift = null; renderMenu(); } }, 'Sair'),
+      // leaving the guided first shift keeps a saved normal one (P3-14)
+      h('button', { class: 'btn warn', onclick: () => { m.close(); const drop = liveShift(); shift = null; if (drop) dropSavedShift(); renderMenu(); } }, 'Sair'),
       h('button', { class: 'btn', onclick: () => m.close() }, 'Continuar')),
   ));
 }
@@ -1398,7 +1518,7 @@ function expandAllButton(list, fill) {
   const open = Boolean(state.settings.testsExpanded);
   return h('button', { class: 'btn ghost small expand-all', 'data-focus': 'expand-all',
     onclick: () => {
-      state.settings.testsExpanded = !open; save(state);
+      state.settings.testsExpanded = !open; persist();
       openTestCats.clear();
       if (!open) EXAM_CATS.forEach((cat) => openTestCats.add(cat));
       keepFocus(list, fill); // the button is redrawn: focus stays on it (P2-11)
@@ -1504,7 +1624,7 @@ function finishEncounter(enc) {
     if (tutorial.firstRun) state.xp += result.points;
     state.tutorial = 'done';
   } else earned = applyCase(state, enc.c, result);
-  save(state);
+  persist(); // the XP and the snapshot with this case done, in one write (P3-14)
   const leveled = levelOf(state.xp).number > prevLevel;
   (result.dxOk && result.cdOk ? sfx.good : sfx.bad)();
   if (earned.length) setTimeout(() => sfx.badge(), 700);
@@ -1633,7 +1753,7 @@ function showShiftSummary() {
   const { earned, blocked, bonus, seen, resolved, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus } = applyShift(state, shift);
   if (state.tutorial == null) state.tutorial = 'skipped'; // played a shift without it: stop offering it, as the v3 migration does
   const unseen = shift.unseen();
-  save(state);
+  persist(); // the closing bonus and the end of the saved shift, in one write (P3-14)
   const leveled = levelOf(state.xp).number > prev;
   if (earned.length) sfx.badge();
   const total = shift.results.reduce((s, r) => s + r.result.points, 0) + bonus;

@@ -488,8 +488,9 @@ body:has(.game) #toasts { top: calc(var(--top-h, 56px) + var(--sp-2)); }
 .popup-wrap.dock-bottom-left.hidden { display: none; }
 .coach-note { border-left: 6px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised)); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); margin: var(--sp-2) 0 var(--sp-3); }
 .coach-note p { margin: var(--sp-1) 0 0; }
-.tutorial-offer { display: flex; gap: var(--sp-3) 18px; flex-wrap: wrap; align-items: center; justify-content: space-between; background: var(--surface-raised); border: 2px solid var(--accent); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); margin: 14px 0 var(--sp-1); }
-.tutorial-offer p { margin: var(--sp-1) 0 0; }
+.tutorial-offer, .resume-card { display: flex; gap: var(--sp-3) 18px; flex-wrap: wrap; align-items: center; justify-content: space-between; background: var(--surface-raised); border: 2px solid var(--accent); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); margin: 14px 0 var(--sp-1); }
+.tutorial-offer p, .resume-card p { margin: var(--sp-1) 0 0; }
+.resume-card h2 { font-size: 1rem; margin: 0; }
 /* upright phones and tablets: the coach is a bottom card, and main.js shrinks the game by its height (--coach-space, P2-10) */
 @media (max-width: 900px) and (height > 500px) {
   .popup-wrap.dock-bottom-left { padding: var(--sp-2); }

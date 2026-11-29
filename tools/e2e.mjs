@@ -69,6 +69,14 @@ async function reassessIfNeeded(pg) {
   await pg.getByRole('tab', { name: /Decisão/ }).click();
   return true;
 }
+// A reload in the middle of a shift brings the menu back with that shift saved (P3-14). The runs that reload to get a
+// fresh shift discard it, as a player would, so their next "Começar plantão" asks nothing.
+async function reloadFresh(pg) {
+  await pg.evaluate(() => { location.reload(); });
+  await pg.waitForSelector('.unit');
+  const drop = pg.locator('.resume-card').getByRole('button', { name: 'Descartar' });
+  if (await drop.count()) await drop.click();
+}
 const errors = [];
 
 try {
@@ -369,28 +377,41 @@ try {
   };
   const state = (row) => row.cls.split(' ').find((c) => ['reached', 'current', 'locked'].includes(c));
   let c = await career(0);
-  if (c.count !== 8) throw new Error(`career screen shows ${c.count} levels, expected 8`);
+  if (c.count !== 10) throw new Error(`career screen shows ${c.count} levels, expected 10`);
+  if (!/Acadêmico\(a\)/.test(c.rows[0].text) || !/Professor\(a\)/.test(c.rows[9].text)) throw new Error('the ladder must run from Acadêmico(a) to Professor(a)');
   if (state(c.rows[0]) !== 'current' || !c.rows[0].bar) throw new Error('at 0 XP level 1 must be current with a progress bar');
-  if (state(c.rows[1]) !== 'locked' || !/faltam 300 XP/.test(c.rows[1].text)) throw new Error(`level 2 at 0 XP: ${c.rows[1].text}`);
+  if (state(c.rows[1]) !== 'locked' || !/faltam 1000 XP/.test(c.rows[1].text)) throw new Error(`level 2 at 0 XP: ${c.rows[1].text}`);
   if (!/Hospital Geral Pedra Lilás/.test(c.rows[1].text) || !/Hospital Infantil Bosque Sereno/.test(c.rows[1].text)) throw new Error('level 2 must list the two units it unlocks');
   if (!/Nenhum desbloqueio por enquanto/.test(c.rows[3].text)) throw new Error('level 4 must say it unlocks nothing yet');
+  if (await page.locator('.career-notice').count()) throw new Error('a fresh career must not get the career notice');
   const lockedCard = page.locator('.unit.locked').first();
   const lockedText = await lockedCard.innerText();
-  if (!/Nível 2 · Residente R1/.test(lockedText) || !/faltam 300 XP/.test(lockedText) || !(await lockedCard.getByRole('progressbar').count())) throw new Error(`locked card lacks requirement or progress: ${lockedText}`);
+  if (!/Nível 2 · Interno\(a\)/.test(lockedText) || !/faltam 1000 XP/.test(lockedText) || !(await lockedCard.getByRole('progressbar').count())) throw new Error(`locked card lacks requirement or progress: ${lockedText}`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/00-locked-cards.png` });
-  c = await career(900);
-  if (c.rows.slice(0, 2).some((r) => state(r) !== 'reached') || state(c.rows[2]) !== 'current' || !c.rows[2].bar) throw new Error('at 900 XP levels 1-2 must be reached and level 3 current');
-  if (!/faltam 600 XP/.test(c.rows[3].text)) throw new Error(`level 4 at 900 XP: ${c.rows[3].text}`);
-  c = await career(9000);
-  if (c.rows.slice(0, 7).some((r) => state(r) !== 'reached') || state(c.rows[7]) !== 'current' || !/Nível máximo/.test(c.rows[7].text)) throw new Error('at 9000 XP levels 1-7 must be reached and level 8 current at max');
+  c = await career(3000);
+  if (c.rows.slice(0, 2).some((r) => state(r) !== 'reached') || state(c.rows[2]) !== 'current' || !c.rows[2].bar) throw new Error('at 3000 XP levels 1-2 must be reached and level 3 current');
+  if (!/faltam 1500 XP/.test(c.rows[3].text)) throw new Error(`level 4 at 3000 XP: ${c.rows[3].text}`);
+  c = await career(32000);
+  if (c.rows.slice(0, 9).some((r) => state(r) !== 'reached') || state(c.rows[9]) !== 'current' || !/Nível máximo/.test(c.rows[9].text)) throw new Error('at 32000 XP levels 1-9 must be reached and level 10 current at max');
+  // a save from before the 10-title ladder (P3-12): the XP stays, the menu says once how the title changed
+  // and which unit closed again; "Entendi" clears it for good
+  await page.evaluate(() => { localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ version: 3, xp: 1234, tutorial: 'done' })); });
+  await page.reload();
+  const notice = (await page.locator('.career-notice').textContent().catch(() => '')) ?? '';
+  if (!/Residente R2 \(nível 3 de 8\) para Interno\(a\) \(nível 2 de 10\)/.test(notice) || !/1234 XP/.test(notice)
+    || !/volta a abrir no nível 3 · Residente R1 \(faltam 1266 XP\)/.test(notice)) throw new Error(`career notice: "${notice}"`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/00-career-notice.png` });
+  await page.locator('.career-notice').getByRole('button', { name: 'Entendi' }).click();
+  await page.reload();
+  if (await page.locator('.career-notice').count() || await page.evaluate(() => window.__plantao.state.careerNotice) !== null) throw new Error('the career notice came back after "Entendi"');
   // unlock every unit for the test
-  await page.evaluate(() => { localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ xp: 2000 })); });
+  await page.evaluate(() => { localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ xp: 3000 })); });
   await page.reload();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/01-menu.png` });
 
   // save: the menu says progress lives in this browser; the v1 seed above was migrated
   if (!/só neste navegador/.test(await page.locator('.save-notice').textContent())) throw new Error('menu misses the browser-only save notice');
-  if (await page.evaluate(() => window.__plantao.state.version) !== 3) throw new Error('v1 save was not migrated to version 3');
+  if (await page.evaluate(() => window.__plantao.state.version) !== 5) throw new Error('v1 save was not migrated to version 5');
   // export as a code, reset, import the code back
   await page.getByRole('button', { name: /Exportar progresso/ }).click();
   const code = await page.locator('.modal .save-code').inputValue();
@@ -409,9 +430,9 @@ try {
   await page.getByRole('button', { name: 'Ler código' }).click();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/01c-import.png` });
   await page.getByRole('button', { name: 'Substituir' }).click();
-  if (await page.evaluate(() => window.__plantao.state.xp) !== 2000) throw new Error('import did not restore XP');
+  if (await page.evaluate(() => window.__plantao.state.xp) !== 3000) throw new Error('import did not restore XP');
   await page.reload();
-  if (await page.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)).xp) !== 2000) throw new Error('imported progress was not saved');
+  if (await page.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)).xp) !== 3000) throw new Error('imported progress was not saved');
   // export as a file
   await page.getByRole('button', { name: /Exportar progresso/ }).click();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Baixar plantao-progresso-/ }).click()]);
@@ -424,7 +445,7 @@ try {
   await page.getByRole('button', { name: /Importar progresso/ }).click();
   await page.locator('.modal input[type=file]').setInputFiles(file);
   await page.getByRole('button', { name: 'Substituir' }).click();
-  if (await page.evaluate(() => window.__plantao.state.xp) !== 2000) throw new Error('file import did not restore XP');
+  if (await page.evaluate(() => window.__plantao.state.xp) !== 3000) throw new Error('file import did not restore XP');
   console.log('✔ save: notice, migration, export and import (file, code), bad code');
 
   const units = await page.$$eval('.unit', (els) => els.length);
@@ -879,8 +900,7 @@ try {
     await page.waitForSelector('.game');
     if (await page.evaluate(() => window.__plantao.shift.encounters.find((e) => e.arrivedAt === 0).c.triage.priority !== 'green')) break;
     if (tries >= 20) throw new Error('the green patient arrived first in 20 shifts');
-    await page.evaluate(() => { location.reload(); });
-    await page.waitForSelector('.unit');
+    await reloadFresh(page);
   }
   const green = await page.evaluate(async () => {
     const { impatienceAt, leaveAt } = await import('./src/game/shift.js');
@@ -888,7 +908,7 @@ try {
     const g = s.encounters.find((e) => e.c.triage.priority === 'green');
     if (!g) return null;
     g.arrivedAt = 0; // waiting from 07:00
-    s.waitRnd = () => 0; // every impatient patient complains, so the toast is deterministic
+    s.waitRnd = Object.assign(() => 0, { state: () => 0 }); // every impatient patient complains, so the toast is deterministic; state() for the autosave (P3-14)
     return { name: g.c.patient.name, impatientAt: impatienceAt('green'), leaveAt: leaveAt('green') };
   });
   if (!green) throw new Error('UBS internal medicine has no green patient');
@@ -958,19 +978,16 @@ try {
     await page.getByRole('tab', { name: /Decisão/ }).click();
     if (await page.locator('[data-step=decide]').count()) throw new Error('P2-14: decision button shown on Decisão');
     // a reload keeps "Expandir tudo"; "Recolher tudo" is kept the same way
-    await page.evaluate(() => { location.reload(); });
-    await page.waitForSelector('.unit');
+    await reloadFresh(page);
     await startAndOpenTests();
     if (!(await page.locator('.test-cat').count()) || await page.locator('.test-cat:not([open])').count()) throw new Error('P2-14: "Expandir tudo" did not survive a reload');
     await page.getByRole('button', { name: 'Recolher tudo' }).click();
     if (await page.locator('.test-cat[open]').count()) throw new Error('P2-14: "Recolher tudo" left a group open');
-    await page.evaluate(() => { location.reload(); });
-    await page.waitForSelector('.unit');
+    await reloadFresh(page);
     await startAndOpenTests();
     if (await page.locator('.test-cat[open]').count()) throw new Error('P2-14: "Recolher tudo" did not survive a reload');
     if (!(await page.getByRole('button', { name: 'Expandir tudo' }).count())) throw new Error('P2-14: "Expandir tudo" label missing after collapse');
-    await page.evaluate(() => { location.reload(); });
-    await page.waitForSelector('.unit');
+    await reloadFresh(page);
     console.log('✔ chart tabs (P2-14): ordering keeps the scroll, expand/collapse all survives a reload, no decision button on Decisão');
   }
 
@@ -1369,6 +1386,7 @@ try {
   await phoneAndTablet();
   await phoneFixes();
   await accessibility();
+  await resumeAfterReload();
   // PICU scene
   if (SHOTS) {
     await page.locator('.unit').last().click();
@@ -1846,6 +1864,131 @@ async function accessibility() {
     await ctx.close();
   }
   console.log('✔ reduced motion: OS setting (toggle shown on and locked), popup fades, patient in place at once, no pulse or slide; menu toggle saved');
+}
+
+// A shift in progress survives a reload (P3-14): the menu offers it, Retomar brings it back where it stopped, a
+// finished case's XP is not counted twice, starting another shift over it asks first, the end of the shift clears it,
+// the guided first shift leaves it alone, and a broken snapshot shows no card and keeps the progress.
+async function resumeAfterReload() {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`resume: ${e.message}`));
+  const fail = (msg) => { throw new Error(`resume: ${msg}`); };
+  const arrival = p.locator('.popup.arrival:not(.out)');
+  await p.addLocatorHandler(arrival, async () => { await arrival.getByRole('button', { name: 'Depois' }).click(); }, { noWaitAfter: true });
+  const event = p.locator('.popup.event:not(.out)');
+  await p.addLocatorHandler(event, async () => { await event.getByRole('button', { name: 'Entendi' }).click(); }, { noWaitAfter: true });
+  const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)));
+  const shiftState = () => p.evaluate(() => {
+    const s = window.__plantao.shift;
+    return { clock: s.clock, satisfaction: s.satisfaction, current: s.current?.c.id ?? null, results: s.results.length,
+      encounters: s.encounters.map((e) => [e.c.id, e.status, e.arrivedAt, [...e.asked], [...e.requested.keys()], e.minutesSpent, e.dxOptions.map((o) => o.id)]) };
+  });
+  await p.goto(`${SITE}?clock=manual`);
+  // a v3 save from before P3-14: it migrates and keeps its progress
+  await p.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), JSON.stringify({ version: 3, tutorial: 'skipped', xp: 120 }));
+  await p.reload();
+  if (await p.locator('.resume-card').count()) fail('a save with no shift in progress shows the resume card');
+
+  // play part of a shift: call, ask, order a test, step the clock; a reload brings back the same shift
+  await p.locator('.unit:not(.locked)').nth(1).click();
+  await p.evaluate(() => window.__plantao.seedNextShift(314));
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  await p.waitForSelector('.game');
+  if ((await stored()).version !== 5) fail('the save was not migrated to v5');
+  await p.locator('.qcard button:not([disabled])').first().click();
+  await p.getByRole('tab', { name: /Anamnese/ }).click();
+  await p.locator('.pane .opt').first().click();
+  await p.locator('.pane .opt').first().click();
+  await p.evaluate(() => window.__plantao.clock.step(25_000));
+  const before = await shiftState();
+  if (!(await stored()).activeShift) fail('no shift in progress in the save');
+  await p.reload();
+  const card = p.locator('.resume-card');
+  await card.waitFor();
+  const cardText = await card.textContent();
+  if (!cardText.includes(`Relógio parado às ${clockLabelAt(before.clock)}`) || !cardText.includes(`0/${before.encounters.length} atendidos`)) fail(`card: ${cardText}`);
+  await card.getByRole('button', { name: /Retomar plantão/ }).click();
+  await p.waitForSelector('.game');
+  const after = await shiftState();
+  if (JSON.stringify(after) !== JSON.stringify(before)) fail(`resumed shift differs:\n${JSON.stringify(before)}\n${JSON.stringify(after)}`);
+  if (await p.getByRole('tab', { name: /Anamnese/ }).getAttribute('aria-selected') !== 'true') fail('the chart did not come back on its tab');
+  if (!/Plantão retomado às/.test(await p.locator('.toast').first().textContent())) fail('no "Plantão retomado" toast');
+
+  // finish the case, reload before closing the feedback: the XP is counted once
+  const right = await p.evaluate(() => { const c = window.__plantao.shift.current.c; return { dx: c.diagnosis.options.find((o) => o.kind === 'correct').id, cd: c.conduct.options.find((o) => o.kind === 'correct').id }; });
+  await p.getByRole('tab', { name: /Decisão/ }).click();
+  await p.locator(`input[name=dx][value="${right.dx}"]`).check();
+  await p.locator(`input[name=cd][value="${right.cd}"]`).check();
+  await reassessIfNeeded(p);
+  await p.getByRole('button', { name: /Finalizar atendimento/ }).click();
+  await p.locator('[data-step=finish-confirm]').click();
+  await p.waitForSelector('.modal-back.feedback');
+  const xp = await p.evaluate(() => window.__plantao.state.xp);
+  if ((await stored()).xp !== xp || (await stored()).activeShift.results.length !== 1) fail('the XP and the finished case were not saved together');
+  await p.reload();
+  await p.locator('.resume-card').getByRole('button', { name: /Retomar plantão/ }).click();
+  await p.waitForSelector('.game');
+  if (await p.evaluate(() => window.__plantao.state.xp) !== xp) fail('the XP changed on resume');
+  if (await p.evaluate(() => window.__plantao.shift.results.length) !== 1) fail('the finished case did not come back');
+
+  // starting another shift over the saved one asks first; Cancelar keeps it
+  await p.reload();
+  await p.locator('.unit:not(.locked)').first().click();
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  const drop = p.locator('.modal-back.confirm-drop');
+  await drop.waitFor();
+  if (!/descarta esse/.test(await drop.textContent())) fail('the popup does not say the saved shift is discarded');
+  await drop.getByRole('button', { name: 'Cancelar' }).click();
+  if (!await p.locator('.menu .resume-card').count()) fail('Cancelar dropped the saved shift');
+  // the guided first shift leaves the saved one alone
+  await p.locator('.menu').getByRole('button', { name: /Tutorial/ }).click();
+  await p.waitForSelector('.game');
+  await p.reload();
+  if (!await p.locator('.resume-card').count()) fail('the tutorial dropped the saved shift');
+  // nor does leaving it with the top bar's back button
+  await p.locator('.menu').getByRole('button', { name: /Tutorial/ }).click();
+  await p.waitForSelector('.game');
+  await p.getByRole('button', { name: 'Sair do plantão' }).click();
+  await p.getByRole('button', { name: 'Sair', exact: true }).click();
+  await p.waitForSelector('.menu');
+  if (!await p.locator('.resume-card').count() || !(await stored()).activeShift) fail('leaving the tutorial dropped the saved shift');
+  // another tab finished the shift: this tab's card no longer resumes it
+  const key = await p.evaluate(() => window.__plantao.saveKey);
+  const kept = await p.evaluate((k) => localStorage.getItem(k), key);
+  await p.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.activeShift = null; localStorage.setItem(k, JSON.stringify(s)); }, key);
+  await p.locator('.resume-card').getByRole('button', { name: /Retomar plantão/ }).click();
+  if (await p.locator('.game').count() || await p.locator('.resume-card').count()) fail('a shift ended in another tab was resumed');
+  await p.evaluate(([k, v]) => localStorage.setItem(k, v), [key, kept]);
+  await p.reload();
+  // Descartar e começar: a new shift, and the old one is gone
+  await p.locator('.unit:not(.locked)').first().click();
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  await drop.getByRole('button', { name: /Descartar e começar/ }).click();
+  await p.waitForSelector('.game');
+  if (await p.evaluate(() => window.__plantao.shift.results.length) !== 0) fail('the new shift is the old one');
+
+  // the end of the shift clears the snapshot; Descartar on the card does too
+  // a minute before the end with no one in the room: the next clock minute closes the shift and opens its summary
+  await p.evaluate(() => { const s = window.__plantao.shift; s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+  await p.waitForSelector('text=Fim de plantão', { timeout: 3000 });
+  if ((await stored()).activeShift !== null) fail('the end of the shift left a saved shift');
+  await p.reload();
+  if (await p.locator('.resume-card').count()) fail('a finished shift is offered again');
+  await p.locator('.unit:not(.locked)').first().click();
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  await p.waitForSelector('.game');
+  await p.reload();
+  await p.locator('.resume-card').getByRole('button', { name: 'Descartar' }).click();
+  if (await p.locator('.resume-card').count() || (await stored()).activeShift !== null) fail('Descartar kept the saved shift');
+
+  // a broken snapshot: no card, the progress stays
+  await p.evaluate((key) => { const s = JSON.parse(localStorage.getItem(key)); s.activeShift = { format: 1, unit: 'nowhere' }; localStorage.setItem(key, JSON.stringify(s)); }, await p.evaluate(() => window.__plantao.saveKey));
+  await p.reload();
+  if (await p.locator('.resume-card').count()) fail('a broken snapshot shows the resume card');
+  if (await p.evaluate(() => window.__plantao.state.xp) !== xp) fail('a broken snapshot lost the progress');
+  await ctx.close();
+  console.log('✔ resume after a reload: same shift back, XP counted once, popup before discarding, cleared at the end, broken snapshot dropped');
 }
 
 if (errors.length) { console.error('Console errors:\n' + errors.join('\n')); process.exit(1); }

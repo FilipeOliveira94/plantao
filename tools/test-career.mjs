@@ -1,0 +1,57 @@
+// Unit tests for the career ladder (P3-12): titles, XP curve, unit unlocks and the one-time notice.
+// Usage: node --test tools/test-career.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LEVELS, levelOf, levelTitle, careerTrack, careerChange, fromStored } from '../src/game/progress.js';
+import { UNITS } from '../src/data/catalog.js';
+
+test('ten titles from Acadêmico(a) to Professor(a), in order', () => {
+  assert.deepEqual(LEVELS.map((l) => l.title), [
+    'Acadêmico(a)', 'Interno(a)', 'Residente R1', 'Residente R2', 'Residente R3',
+    'Residente R4', 'Residente R5', 'Assistente', 'Preceptor(a)', 'Professor(a)',
+  ]);
+  assert.equal(levelTitle(1), 'Acadêmico(a)');
+  assert.equal(levelTitle(10), 'Professor(a)');
+});
+
+test('the XP gaps widen at every level', () => {
+  assert.equal(LEVELS[0].xp, 0);
+  const gaps = LEVELS.slice(1).map((l, i) => l.xp - LEVELS[i].xp);
+  gaps.slice(1).forEach((g, i) => assert.ok(g > gaps[i], `gap ${i + 2} (${g}) must exceed gap ${i + 1} (${gaps[i]})`));
+});
+
+test('the level is recomputed from the XP, at and around each threshold', () => {
+  LEVELS.forEach((l, i) => {
+    assert.equal(levelOf(l.xp).number, i + 1);
+    if (i) assert.equal(levelOf(l.xp - 1).number, i);
+  });
+  const top = levelOf(1_000_000);
+  assert.equal(top.number, 10);
+  assert.equal(top.progress, 1);
+  assert.equal(top.nextXp, null);
+});
+
+test('every unit opens at a level of the ladder, and the career track lists it there', () => {
+  for (const u of UNITS) assert.ok(u.unlockLevel >= 1 && u.unlockLevel <= LEVELS.length, u.id);
+  const track = careerTrack(0);
+  assert.equal(track.length, 10);
+  assert.ok(track[9].isMax);
+  for (const u of UNITS) assert.ok(track[u.unlockLevel - 1].unlocks.includes(u), u.id);
+});
+
+test('the career notice names the old and new titles and the units that closed again', () => {
+  // 1234 XP: Residente R2 (3 of 8) before, Interno(a) (2 of 10) now; the level-3 unit closes until Residente R1
+  const ch = careerChange(fromStored(JSON.stringify({ version: 3, xp: 1234 })));
+  assert.deepEqual(ch.from, { number: 3, title: 'Residente R2', of: 8 });
+  assert.deepEqual(ch.to, { number: 2, title: 'Interno(a)', of: 10 });
+  assert.deepEqual(ch.relocked.map((r) => [r.level, r.title]), [[3, 'Residente R1']]);
+  assert.deepEqual(ch.relocked[0].units, UNITS.filter((u) => u.unlockLevel === 3));
+  // 9000 XP: Chefe de Plantão before, Residente R3 now; every unit stays open
+  const top = careerChange(fromStored(JSON.stringify({ version: 3, xp: 9000 })));
+  assert.equal(top.from.title, 'Chefe de Plantão');
+  assert.equal(top.to.title, 'Residente R3');
+  assert.deepEqual(top.relocked, []);
+  // no notice on a fresh career or once dismissed
+  assert.equal(careerChange(fromStored(null)), null);
+  assert.equal(careerChange({ xp: 1234, careerNotice: null }), null);
+});
