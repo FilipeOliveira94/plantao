@@ -5,6 +5,7 @@ import { LEVELS } from '../src/game/progress.js';
 import { actionTarget, focusedMinutes, THINKING_ALLOWANCE } from '../src/game/encounter.js';
 import { distractorMix } from './distractor-mix.mjs';
 import { deteriorationIssues } from './deterioration-rules.mjs';
+import { contentIssues } from './content-rules.mjs';
 
 const errors = [];
 const warn = [];
@@ -62,6 +63,8 @@ for (const c of CASES) {
     if (focused > actionTarget(c)) err(id, `key items take ${focused} min, over the ${actionTarget(c)}-min consultation target for actions`);
     if (c.timeCritical && focused + THINKING_ALLOWANCE > c.timeCritical.minutes) err(id, `key items take ${focused} min plus ${THINKING_ALLOWANCE} of thinking, over the ${c.timeCritical.minutes}-min time-critical window`);
   }
+  // generic (DCB) drug names only, no ® or ™ (P0-06, docs/MEDICAL-CONTENT.md rule 9, tools/content-rules.mjs)
+  for (const m of contentIssues(c)) err(id, m);
   if (c.type === 'follow_up' && !c.previousNote) warn.push(`[${id}] follow-up without previousNote`);
 
   const qids = new Set();
@@ -115,6 +118,8 @@ for (const c of CASES) {
     balanced.total++;
   }
 }
+
+for (const m of [...contentIssues(EXAMS, 'EXAMS'), ...contentIssues(UNITS, 'UNITS')]) err('catalog', m);
 
 // every unit unlocks at a level the career screen shows
 for (const u of UNITS) {
