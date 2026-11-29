@@ -75,6 +75,35 @@ Each note was checked against the open issues. Where an issue already covered it
 | Tag the correct option with a kind too, for one standard | P1-10 tags `correct` and `acceptable` alongside the fields, checked for agreement. P0-05 drops the fields: the kind is the only record. |
 | A lay mode for non-physicians who like games and problem solving | New: P7-07, an idea, blocked until its legal scope is cleared (`docs/LEGAL-REVIEW.md`). |
 
+## User feedback, 2026-11-29
+
+Feedback from a playtest of the published v0.1, on desktop and phone. Notes were combined into issues by the screen or rule they touch; each was checked against the code.
+
+| Feedback | Where it goes |
+| --- | --- |
+| Dev and prod deploys, so production does not change until the next release | New: P0-08. `pages.yml` deploys every push to `main` today. P5-02 keeps per-PR previews on Cloudflare. |
+| No way to skip time while tests run and nobody can be called | New: P1-14. `waitButtonShown` hides the fast-forward in some of these states. |
+| A patient waiting after their tests are done never gets impatient or leaves | New: P1-14. `checkWaiting` only looks at patients never seen. |
+| Quick tests take a long time; the screen says the result comes during the consultation, but it runs well over | New: P1-14. Point-of-care tests keep the patient in the room for their full duration. |
+| Scores too positive: 2/5 wrong diagnoses and 4/5 wrong management still gave +609 XP | New: P1-15. A case with both wrong still earns key-item points, and the closing bonus starts at 50. |
+| Satisfaction stays at 100/100 despite errors; say that it is about waiting | New: P1-15. |
+| Shift-wide badges such as "no harmful management" unlock with patients left unseen | New: P1-15. |
+| "(Choosing Wisely)" in the pt-BR tutorial | New: P2-13. Also in the how-to-play text and a badge name. |
+| The tutorial says "Diagnóstico e conduta" but the tab is "Decisão", and it skips the Exames tab | New: P2-13. |
+| "Pular tutorial" looks like a next-step button | New: P2-13. |
+| The "Diagnóstico e conduta" button should disappear on the Decisão tab | New: P2-14. |
+| The screen scrolls back up when choosing tests | New: P2-14. The tab re-render sets `scrollTop = 0`. |
+| Expand all and collapse all in the Exames tab, kept across sessions | New: P2-14. |
+| The consultation clock should be bigger and central | New: P2-15. |
+| The left side of the screen sits slightly high | New: P2-15. |
+| Fast-forward should show the time that passed | New: P2-15. |
+| Pause does not stop the music | New: P2-15. |
+| A mother shows as a man | New: P2-16. Character looks have no field that sets the figure. |
+| Instant rewards on right answers | New: P2-17, with suggestions for Filipe to pick from. |
+| Phone: a unit tap should bring up the start button; the question asked is hidden with the tab expanded; no way to see an action's cost before tapping; the decision button could be hidden; the doctor's balloon moves around; achievements and how-to-play have no way back | New: P2-18. |
+| More color, more life, less flat 2D, a new design system; on phones the UI is cluttered and not intuitive | New: P2-19, phone first. P2-09 was the first pass. |
+| Past shifts history | New: P3-20. P3-13's stats read from it. |
+
 ## P0: Foundations
 
 | ID | Issue | Scope | Expected/Seen Risk | Expected/Seen Size | Depends on |
@@ -86,6 +115,7 @@ Each note was checked against the open issues. Where an issue already covered it
 | [P0-05](https://github.com/FilipeOliveira94/plantao/issues/126) | Option kind as the only record of the answer | Drop the `correct` and `acceptable` fields from the option lists and have scoring, the hypothesis step, the feedback screens, E2E and the unit tests read each option's `kind` (P1-10). The answers do not change; a script checks every case before and after. An engine PR, apart from content PRs. | Hi/Med | Md/Md | P1-10 |
 | [P0-06](https://github.com/FilipeOliveira94/plantao/issues/122) | Content rules from the legal review | `docs/MEDICAL-CONTENT.md` gets the rules from `docs/LEGAL-REVIEW.md`: fictional people with no identifying detail, minors included; generic (DCB) drug names, no brands; references cited, never copied (no tables, figures or flowcharts); no Manchester flowcharts; no official logos. A sweep of the current cases; an optional validator check for brand names. | Hi/Hi | Sm/Sm | P0-03, P1-10 |
 | [P0-07](https://github.com/FilipeOliveira94/plantao/issues/123) | Age rating for the web build | Find which self-classification route (Portaria MJSP 502/2021 art. 45) applies to a free web game outside app stores, and what Portaria 1.048/2025 changes; if a rating is due, show it. Needs a lawyer or the Ministry's answer. Merges before any public release or advertising; not needed for the private release (P0-04). | Hi/- | Sm/- | P0-03 |
+| [P0-08](https://github.com/FilipeOliveira94/plantao/issues/139) | Separate dev and production deploys | Production on GitHub Pages serves the latest release only, built from a version tag that only Filipe pushes; a merge to `main` updates a dev build at its own URL (sub-path or second target, settled in the plan) with a "dev" badge and the commit, and saves that do not collide. README documents cutting a release and rolling back. P5-02 replaces it on Cloudflare. | Hi/- | Md/- | none |
 
 ## P1: A fair core loop with consequences
 
@@ -104,6 +134,8 @@ Each note was checked against the open issues. Where an issue already covered it
 | [P1-11](https://github.com/FilipeOliveira94/plantao/issues/94) | Real-time shift clock | The shift clock also ticks in real time during play, so thinking costs time as well as actions. Real time counts against the consultation budget and the patience of waiting patients. Pauses in the menu, on feedback and on a pause button; "Aguardar próximo" fast-forwards. A simulated moderate player sees every patient within 15 real minutes; a slow one runs out of shift. The E2E test controls the clock. The P2-03 feedback breakdown gains a "thinking" share: consultation time not spent on actions. | Med/Med | Md/Md | P1-06 |
 | [P1-12](https://github.com/FilipeOliveira94/plantao/issues/95) | Time-critical windows in clock time | Retune each case's `timeCritical` window as clock time that includes thinking, reachable with moderate effort. Real clinical times stay in the case and feedback text as teaching content; update `docs/MEDICAL-CONTENT.md`. Cases stay "pending" in `REVIEW-STATUS.md`. | Hi/Hi | Sm/Sm | P1-11 |
 | [P1-13](https://github.com/FilipeOliveira94/plantao/issues/96) | Waiting penalty in scaled minutes | The case score's waiting penalty compares the first-contact wait, in internal minutes and net of P1-09's `excusedWait`, with P1-06's `impatienceAt` instead of the shown Manchester target. A moderate player who sees patients in priority order is not penalized; a patient left well past target is. Unit tests cover each priority at, just past and well past the scaled target. | Med/Med | Sm/Sm | P1-06 |
+| [P1-14](https://github.com/FilipeOliveira94/plantao/issues/140) | Waiting and test-time rule gaps | A fast-forward is always offered when the room is free and nothing can be done; patients whose results are ready lose patience and can leave, with their own threshold; quick (point-of-care) tests no longer eat most of a consultation target (the plan picks the rule with Filipe). | Med/- | Md/- | P1-06, P1-11 |
+| [P1-15](https://github.com/FilipeOliveira94/plantao/issues/141) | Scores and achievements that reflect mistakes | A case with wrong diagnosis and management earns little (the plan brings a table of example cases and their XP for approval); the closing bonus follows the shift's results; satisfaction is renamed and explained as being about waiting; shift-wide badges unlock only with no unseen patients. Saves keep their XP. | Med/- | Md/- | none |
 
 ## P2: A clear shift screen
 
@@ -121,6 +153,13 @@ Each note was checked against the open issues. Where an issue already covered it
 | [P2-10](https://github.com/FilipeOliveira94/plantao/issues/27) | Phone and tablet layout | The shift screen works at phone width: stage on top, chart as a sheet, large touch targets. | Lo/Lo | Md/Md | P2-07 |
 | [P2-11](https://github.com/FilipeOliveira94/plantao/issues/28) | Accessibility | Full keyboard navigation, contrast check, reduced-motion mode, screen-reader labels on the chart. | Lo/Lo | Md/Md | P2-09 |
 | [P2-12](https://github.com/FilipeOliveira94/plantao/issues/73) | New patients arrive as a popup | An arrival shows a popup with triage color, name, age and complaint, with "Atender agora" and "Depois". The plan decides whether a red arrival interrupts the current consultation. | Lo/Lo | Sm/Sm | P1-04 |
+| [P2-13](https://github.com/FilipeOliveira94/plantao/issues/142) | Tutorial text and skip button fixes | No "Choosing Wisely" in pt-BR text (tutorial, how-to-play, badge name); the decision prompt names the "Decisão" tab; a new step points to the Exames tab; "Pular tutorial" reads as a secondary action. | Lo/- | Sm/- | P2-04 |
+| [P2-14](https://github.com/FilipeOliveira94/plantao/issues/143) | Chart tab fixes | The "Diagnóstico e conduta" button hides on the Decisão tab; ordering a test keeps the scroll position; "Expandir tudo / Recolher tudo" in the Exames tab, kept in the save's settings. | Lo/- | Sm/- | P2-05 |
+| [P2-15](https://github.com/FilipeOliveira94/plantao/issues/144) | Clock front and center, pause stops music | A bigger, central consultation clock; the left column vertically aligned; "Aguardar próximo" shows how far the clock went; pause also pauses the music. | Lo/- | Sm/- | P2-02, P1-11 |
+| [P2-16](https://github.com/FilipeOliveira94/plantao/issues/145) | Companions drawn as who they are | A figure field in character looks, drawn in the room, waiting room and queue; set for every patient and companion; checked by `validate-cases`. Looks only, not medical content. | Lo/- | Sm/- | none |
+| [P2-17](https://github.com/FilipeOliveira94/plantao/issues/146) | Instant reward on a right answer | A reveal on finishing a right case (stars, count-up, sounds), a streak in the shift, level-up and badge moments. The plan picks from the issue's suggestions with Filipe. Nothing rewards before the finish. | Lo/- | Md/- | none |
+| [P2-18](https://github.com/FilipeOliveira94/plantao/issues/147) | Phone playtest fixes | A unit tap brings up the start button; the latest question stays in view; action costs visible on touch; the decision button hidden or compact; speech balloons anchored; back buttons on achievements and how-to-play. E2E at a phone viewport. | Lo/- | Md/- | P2-10 |
+| [P2-19](https://github.com/FilipeOliveira94/plantao/issues/148) | Design system v2, phone first | A written design system (more color, depth instead of flat 2D, type, components, motion), approved before code, applied from the phone layout up to cut clutter: tokens and components, then each screen. The plan says whether to split. | Lo/- | Lg/- | P2-09, P2-10, P2-11, P2-18 |
 
 ## P3: Progress and reasons to come back
 
@@ -138,13 +177,14 @@ Each note was checked against the open issues. Where an issue already covered it
 | [P3-10](https://github.com/FilipeOliveira94/plantao/issues/63) | Spaced review of missed cases | Cases finished below 3 stars come back for review after 1, 3 and 7 days, in a "Para revisar hoje" list on the menu, with a new option order. Each case gets a mastery state (new, learning, mastered) that the logbook shows. Uses existing cases only. | Lo/- | Md/- | P3-05 |
 | [P3-11](https://github.com/FilipeOliveira94/plantao/issues/64) | Progress after the top level | Level 8 is reached at 9,000 XP and nothing follows; after P3-12 the top title is Professor(a). After the top level, XP keeps counting toward something visible: per-specialty mastery or repeatable ranks, shown on the career screen. | Lo/- | Sm/- | P3-02, P3-03, P3-12 |
 | [P3-12](https://github.com/FilipeOliveira94/plantao/issues/74) | Career ladder from Acadêmico to Professor | Ten titles with wider XP gaps: Acadêmico(a), Interno(a), Residente R1 to R5, Assistente, Preceptor(a), Professor(a). Saves keep their XP and the level is recomputed. Unlocks and post-top progress move to the new ladder. | Lo/- | Sm/- | P3-02 |
-| [P3-13](https://github.com/FilipeOliveira94/plantao/issues/82) | Career stats (after the MVP) | Not needed in the MVP (v0.x). The career screen gains stats from the local save: average shift length (real time and game clock), shifts started and finished, success rate (correct diagnosis, correct management, share of 3-star cases), unnecessary tests per case, cases seen out of the total per specialty, days played and total time played, broken down per specialty and unit. The save keeps a short per-shift history for this. | Lo/- | Md/- | P3-02, P3-01 |
+| [P3-13](https://github.com/FilipeOliveira94/plantao/issues/82) | Career stats (after the MVP) | Not needed in the MVP (v0.x). The career screen gains stats from the local save: average shift length (real time and game clock), shifts started and finished, success rate (correct diagnosis, correct management, share of 3-star cases), unnecessary tests per case, cases seen out of the total per specialty, days played and total time played, broken down per specialty and unit. The stats read the per-shift history of P3-20. | Lo/- | Md/- | P3-02, P3-20 |
 | [P3-14](https://github.com/FilipeOliveira94/plantao/issues/83) | Resume a shift in progress | Autosave a shift in progress (shift, encounters, clock, pending tests, seed state) and offer to resume it after a reload. Split from P3-01 because the `Shift` shape is still changing in P1-04 to P1-06. | Med/- | Md/- | P3-01, P1-06 |
 | [P3-15](https://github.com/FilipeOliveira94/plantao/issues/107) | Endless mode with a streak ranking | "Modo infinito": one patient at a time, no unit or queue, random cases without repeats, until the first wrong final diagnosis. Untimed and timed variants (timed uses the P1-05 budget and the P1-11 clock). A local top-streaks ranking per variant in the save. The plan settles unit resources without a unit and what happens when the pool runs out. Existing cases for now; generated cases (P7-05) later. | Med/- | Md/- | P1-05, P1-11 |
 | [P3-16](https://github.com/FilipeOliveira94/plantao/issues/108) | Quick mode | "Modo rápido": each case as a short vignette with five shuffled diagnosis options and immediate feedback. A `vignette` per case that uses only findings already in the case, checked by `validate-cases`; vignettes in one PR per specialty, cases stay "pending". Existing cases for now; generated cases (P7-05) later, each with a vignette. | Hi/- | Md/- | P1-03 |
 | [P3-17](https://github.com/FilipeOliveira94/plantao/issues/109) | Optional case rating | A subtle, optional 1 to 5 star row on the feedback screen; never blocks the flow, can be changed or cleared, stored in the local save. Sending ratings is P5-03's job. | Lo/- | Sm/- | none |
 | [P3-18](https://github.com/FilipeOliveira94/plantao/issues/110) | Requested features page | "Sugestões" from the menu: requested and planned features with their status, from a data file in the repo, and a button that opens a prefilled GitHub issue. A form without a GitHub account is P5-06. | Lo/- | Sm/- | none |
 | [P3-19](https://github.com/FilipeOliveira94/plantao/issues/120) | Comments on every option | Every diagnosis and management option, the correct one included, gets a short pt-BR comment on why it is right or wrong for this case, pointing to what the case shows or to its references. The feedback screen lists every option with its comment and marks the correct one and the one chosen. `validate-cases` checks every option has one. One PR per specialty; cases stay "pending". The plan decides with Filipe whether P3-06 closes as covered. | Hi/- | Md/- | P1-10 |
+| [P3-20](https://github.com/FilipeOliveira94/plantao/issues/149) | Shift history | "Histórico de plantões": one row per finished shift (date, unit, seen and unseen, stars, XP, satisfaction), opening to its cases. The save keeps the last N shifts, with a migration. | Med/- | Md/- | P3-01 |
 
 ## P4: A sense of place
 
@@ -195,12 +235,13 @@ Each note was checked against the open issues. Where an issue already covered it
 
 ## Suggested order
 
-1. Quick wins that fix what the playtest noticed first: P1-01, P1-02, P2-05, P2-06, P3-02, P0-01, P0-02, P4-06.
-2. Go online before the P3 work: P0-03, P4-06, then P0-04 as a private release. Before a public release or advertising: P0-07 and the lawyer items in `docs/LEGAL-REVIEW.md`. P0-06 can follow at any time, since P1-10 has merged.
-3. Make time matter: P1-04, P1-05, P1-06, P1-11, P1-12, P1-13, then P2-02, P2-03 and P2-12 to show it.
-4. Make the screen lead the player: P2-01, P2-07, P2-04, then P2-08.
-5. Keep the player: P3-12, P3-01, P3-04, P3-14, P3-09, P3-03, P3-05, P3-10, P3-11. P3-13 comes after the MVP. New modes and community: P3-17, P3-18, P3-15, P3-16.
-6. Content fairness, in parallel as review capacity allows: P1-03, P1-10, P3-06, P3-19, P6-01, P6-08.
-7. Place and polish: P4, P2-09 to P2-11.
-8. Online: P5, starting with the ADR (P5-01).
-9. Clinical course: P7-01, then P7-02, P7-03 and P7-04. P3-07 before P7-04. P7-05 and P7-06 are long-term and not scheduled. P7-07 waits for legal clearance.
+1. From the 2026-11-29 playtest, easiest and most valuable first: P0-08 (so production stops changing on every merge), then P2-13, P2-15, P2-14, P2-16, then P1-15 and P1-14, then P2-18, P2-17 and P3-20. P2-19 comes last, after P2-18.
+2. Quick wins that fix what the playtest noticed first: P1-01, P1-02, P2-05, P2-06, P3-02, P0-01, P0-02, P4-06.
+3. Go online before the P3 work: P0-03, P4-06, then P0-04 as a private release. Before a public release or advertising: P0-07 and the lawyer items in `docs/LEGAL-REVIEW.md`. P0-06 can follow at any time, since P1-10 has merged.
+4. Make time matter: P1-04, P1-05, P1-06, P1-11, P1-12, P1-13, then P2-02, P2-03 and P2-12 to show it.
+5. Make the screen lead the player: P2-01, P2-07, P2-04, then P2-08.
+6. Keep the player: P3-12, P3-01, P3-04, P3-14, P3-09, P3-03, P3-05, P3-10, P3-11. P3-13 comes after the MVP. New modes and community: P3-17, P3-18, P3-15, P3-16.
+7. Content fairness, in parallel as review capacity allows: P1-03, P1-10, P3-06, P3-19, P6-01, P6-08.
+8. Place and polish: P4, P2-09 to P2-11.
+9. Online: P5, starting with the ADR (P5-01).
+10. Clinical course: P7-01, then P7-02, P7-03 and P7-04. P3-07 before P7-04. P7-05 and P7-06 are long-term and not scheduled. P7-07 waits for legal clearance.
