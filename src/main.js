@@ -451,6 +451,8 @@ function showTutorialSummary() {
 function renderGame() {
   ui = {};
   ui.top = h('div', { class: 'topbar' });
+  topSize.disconnect(); // the last shift's bar is gone
+  topSize.observe(ui.top);
   // the drawing is described in words (P2-11); the hotspots over it and the chart's buttons are the controls
   ui.canvas = h('canvas', { role: 'img', 'aria-label': 'Sala de atendimento' });
   ui.talk = createTalk();
@@ -506,34 +508,43 @@ function sceneLabel() {
 }
 const clockText = () => `Relógio do plantão: ${shift.clockLabel}, termina às ${shift.endLabel}`;
 
+// a timer is not read out on every tick; its name carries the time when the player reaches it
+const shiftClock = () => h('span', { class: `clock${shift.over ? ' over' : ''}`, role: 'timer', 'aria-label': clockText(), title: `Relógio do plantão (termina às ${shift.endLabel})` }, shift.clockLabel, h('span', { class: 'clock-end' }, ` · fim ${shift.endLabel}`));
+
 function renderTop(opts) { keepFocus(ui.top, () => renderTopNow(opts)); }
 
 function renderTopNow({ ifChanged = false } = {}) {
   const lvl = levelOf(state.xp);
   // a clock tick swaps only the clock face, so the volume slider and the buttons keep focus and drags
   const face = ui.top.querySelector('.clock');
-  if (ifChanged && face && ui.topSig === JSON.stringify([shift.results.length, shift.over, shift.done, state.xp, state.settings.muted])) {
+  const sig = JSON.stringify([shift.results.length, shift.over, shift.done, state.xp, state.settings.muted, shift.current?.c.id ?? null]);
+  if (ifChanged && face && ui.topSig === sig) {
     face.firstChild.textContent = shift.clockLabel;
     face.setAttribute('aria-label', clockText());
+    if (shift.current) refreshConsult();
     return;
   }
-  ui.topSig = JSON.stringify([shift.results.length, shift.over, shift.done, state.xp, state.settings.muted]);
+  ui.topSig = sig;
+  // three cells (P2-15): the unit on the left, the clocks in the middle of the screen, status and controls on the right.
+  // With a patient in the room the consultation timer takes the middle and the shift clock moves, smaller, to the right.
   mount(ui.top,
-    h('button', { class: 'btn ghost', 'data-focus': 'leave', onclick: confirmLeave, title: 'Sair do plantão', 'aria-label': 'Sair do plantão' }, '←'),
-    h('span', { class: 'unitname' }, shift.unit.name),
-    h('span', { class: 'chip city' }, `${shift.unit.city}/${shift.unit.uf}`),
-    h('span', { class: 'chip', title: SPECIALTIES[shift.specialty].label }, SPECIALTIES[shift.specialty].icon, h('span', { class: 'spec-label' }, ' ', SPECIALTIES[shift.specialty].label)),
-    h('span', { class: 'spacer' }),
-    h('span', { class: 'small muted' }, `${shift.results.length}/${shift.encounters.length} atendidos`),
-    h('span', { class: 'small xp' }, `Nv ${lvl.number} · ${state.xp} XP`),
-    // event effects (P1-09) stay on screen while they last
-    ...shift.activeEffects().map((f) => h('span', { class: 'chip effect', title: f.detail }, f.label)),
-    // a timer is not read out on every tick; its name carries the time when the player reaches it
-    h('span', { class: `clock${shift.over ? ' over' : ''}`, role: 'timer', 'aria-label': clockText(), title: `Relógio do plantão (termina às ${shift.endLabel})` }, shift.clockLabel, h('span', { class: 'clock-end' }, ` · fim ${shift.endLabel}`)),
-    jumpChip(),
-    h('button', { class: 'btn ghost pause-btn', 'data-focus': 'pause', onclick: showPause, disabled: shift.done, title: 'Pausar o relógio do plantão', 'aria-label': 'Pausar' }, '⏸', h('span', { class: 'lbl' }, ' Pausar')),
-    h('button', { class: 'btn ghost', 'data-focus': 'mute', onclick: toggleMute, 'aria-label': state.settings.muted ? 'Ligar o som' : 'Desligar o som' }, state.settings.muted ? '🔇' : '🔊'),
-    musicSlider(),
+    h('div', { class: 'top-left' },
+      h('button', { class: 'btn ghost', 'data-focus': 'leave', onclick: confirmLeave, title: 'Sair do plantão', 'aria-label': 'Sair do plantão' }, '←'),
+      h('span', { class: 'unitname' }, shift.unit.name),
+      h('span', { class: 'chip city' }, `${shift.unit.city}/${shift.unit.uf}`),
+      h('span', { class: 'chip', title: SPECIALTIES[shift.specialty].label }, SPECIALTIES[shift.specialty].icon, h('span', { class: 'spec-label' }, ' ', SPECIALTIES[shift.specialty].label))),
+    h('div', { class: `clock-wrap${shift.current ? ' in-room' : ''}` }, shift.current ? consultChip(shift.current) : shiftClock(), jumpChip()),
+    h('div', { class: 'top-right' },
+      h('div', { class: 'top-info' },
+        h('span', { class: 'small muted' }, `${shift.results.length}/${shift.encounters.length} atendidos`),
+        h('span', { class: 'small xp' }, `Nv ${lvl.number} · ${state.xp} XP`),
+        // event effects (P1-09) stay on screen while they last
+        ...shift.activeEffects().map((f) => h('span', { class: 'chip effect', title: f.detail }, f.label))),
+      h('div', { class: 'top-ctl' },
+        shift.current ? shiftClock() : null,
+        h('button', { class: 'btn ghost pause-btn', 'data-focus': 'pause', onclick: showPause, disabled: shift.done, title: 'Pausar o relógio do plantão', 'aria-label': 'Pausar' }, '⏸', h('span', { class: 'lbl' }, ' Pausar')),
+        h('button', { class: 'btn ghost', 'data-focus': 'mute', onclick: toggleMute, 'aria-label': state.settings.muted ? 'Ligar o som' : 'Desligar o som' }, state.settings.muted ? '🔇' : '🔊'),
+        musicSlider())),
   );
   ui.canvas?.setAttribute('aria-label', sceneLabel());
 }
@@ -640,7 +651,8 @@ function examMeter(recs, label = 'Exames em andamento') {
 }
 
 // Clock jump after an action (P2-02): the clock times before and after, and who in the queue it moved to a worse
-// stage. Shown for a few seconds next to the clock; real-time ticks never show one.
+// stage. Shown for a few seconds under the clock; real-time ticks never show one. The seconds count only while no
+// card or dialog covers the screen, so a fast-forward that brings a new patient's card in still shows its jump (P2-15).
 const JUMP_MS = 4500;
 const JUMP_TEXT = { late: 'passou do alvo', impatient: 'ficou impaciente', left: 'foi embora' };
 
@@ -652,9 +664,21 @@ function timed(fn) {
   if (shift.clock > from) {
     const jump = { from, to: shift.clock, hit: jumpImpact(shift, snap), at: performance.now() };
     ui.jump = jump;
-    setTimeout(() => { if (ui.jump === jump) { ui.jump = null; ui.top?.querySelector('.clock-jump')?.remove(); ui.queue?.querySelectorAll('.qcard.hit').forEach((el) => el.classList.remove('hit')); } }, JUMP_MS);
+    setTimeout(() => expireJump(jump), JUMP_MS);
   }
   return out;
+}
+
+const noticeUp = () => modalOpen() || !!arrivalPopup || !!eventPopup;
+
+function expireJump(jump) {
+  if (ui.jump !== jump) return;
+  if (noticeUp()) { jump.at = performance.now(); setTimeout(() => expireJump(jump), 500); return; }
+  const left = JUMP_MS - (performance.now() - jump.at);
+  if (left > 0) { setTimeout(() => expireJump(jump), left); return; }
+  ui.jump = null;
+  ui.top?.querySelector('.clock-jump')?.remove();
+  ui.queue?.querySelectorAll('.qcard.hit').forEach((el) => el.classList.remove('hit'));
 }
 
 const jumpFresh = () => ui.jump && performance.now() - ui.jump.at < JUMP_MS;
@@ -670,6 +694,7 @@ function jumpChip() {
 function showPause() {
   if (!clock) return;
   clock.hold('pause');
+  music.pause(); // the music and the unit's ambient sounds stop with the clock (P2-15)
   // Escape closes it (ui/dom.js modal)
   const m = modal(h('div', {},
     h('h2', {}, '⏸ Plantão pausado'),
@@ -677,7 +702,7 @@ function showPause() {
     h('button', { class: 'btn primary', 'data-step': 'continue', onclick: () => m.close() }, 'Continuar ▶'),
   ), {
     className: 'paused',
-    onClose: () => { clock?.release('pause'); },
+    onClose: () => { clock?.release('pause'); music.resume(); },
   });
   m.box.querySelector('button').focus({ preventScroll: true });
 }
@@ -1030,10 +1055,13 @@ function say(enc, text, who = 'pt') {
 // ----------------------------------------------------------------------
 // Consultation chips in the chart head; a clock tick swaps them in place so the chart keeps its state.
 // "Tempo de consulta" (P2-02): the bar drains as the consultation uses its target; hovering an action shows the
-// share it would cut (ui.hoverCost, in consultation minutes), and picking it takes that share.
+// share it would cut (ui.hoverCost, in consultation minutes), and picking it takes that share. It sits in the middle
+// of the top bar (P2-15): calm, then amber from CONSULT_WARN of the target, then red past it.
+const CONSULT_WARN = 75;
 function consultChip(enc) {
   const b = consultBar(enc, ui.hoverCost ?? 0);
-  return h('div', { class: `consult-chip${b.over ? ' over' : ''}`, title: 'Tempo de consulta usado, contando o tempo pensando com o paciente na sala. Acima de 100% do alvo perde pontos.' },
+  const stage = b.over ? 'over' : b.pct >= CONSULT_WARN ? 'warn' : 'calm';
+  return h('div', { class: `consult-chip ${stage}`, title: 'Tempo de consulta usado, contando o tempo pensando com o paciente na sala. Acima de 100% do alvo perde pontos.' },
     h('div', { class: 'consult-label' }, h('span', {}, 'Tempo de consulta'), h('b', {}, `${b.pct}% do alvo`)),
     h('div', { class: 'tbar consult', role: 'meter', 'aria-label': 'Tempo de consulta restante', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(b.left * 100),
       // the target as a clock time (P2-11): where it ends if the consultation goes on without a pause
@@ -1042,12 +1070,21 @@ function consultChip(enc) {
       h('i', { class: 'cut', style: { left: pctW(b.left - b.cut), width: pctW(b.cut) } })));
 }
 
+/** Redraws the timer inside the same element, so its red pulse keeps running across ticks. */
+function refreshConsult() {
+  const el = ui.top.querySelector('.consult-chip');
+  if (!el) return;
+  const fresh = consultChip(shift.current);
+  if (el.className !== fresh.className) el.className = fresh.className;
+  el.replaceChildren(...fresh.childNodes);
+}
+
 /** Hover and focus handlers that preview an action's cut of the consultation bar. */
 function previewCost(cost) {
   const set = (v) => () => {
     if ((ui.hoverCost ?? 0) === v || !shift?.current) return;
     ui.hoverCost = v;
-    ui.chart.querySelector('.consult-chip')?.replaceWith(consultChip(shift.current));
+    refreshConsult();
   };
   return { onmouseenter: set(cost), onfocus: set(cost), onmouseleave: set(0), onblur: set(0) };
 }
@@ -1065,7 +1102,6 @@ function refreshChart() {
   const enc = shift.current;
   if (chartSig() !== ui.chartSig) { renderChart(); return; }
   if (!enc) return;
-  ui.chart.querySelector('.consult-chip')?.replaceWith(consultChip(enc));
   const tc = criticalChip(enc);
   if (tc) ui.chart.querySelector('.critical-chip')?.replaceWith(tc);
 }
@@ -1148,7 +1184,6 @@ function renderChartNow() {
         h('div', { class: 'small muted' }, c.patient.companion ? `Acompanhante: ${c.patient.companion.name}` : 'Desacompanhado(a)', c.type === 'follow_up' ? ' · Consulta de retorno' : ''),
       ),
       tc,
-      consultChip(enc),
     ),
     h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Ficha do paciente', onkeydown: onTabKey }, CHART_TABS.map((t) => {
       const state = t.id === 'tests' && newResults && tab !== 'tests' ? 'new' : seen.opened.has(t.id) ? 'done' : 'unopened';
@@ -1669,6 +1704,11 @@ function placeCoach() {
 }
 addEventListener('resize', placeCoach);
 const coachSize = new ResizeObserver(() => placeCoach());
+// toasts open just under the top bar, whose height changes as its cells wrap, so they never cover the clock (P2-15)
+const topSize = new ResizeObserver((entries) => {
+  const e = entries.findLast((x) => x.target.isConnected);
+  if (e) document.documentElement.style.setProperty('--top-h', `${Math.round(e.target.getBoundingClientRect().bottom)}px`);
+});
 
 /** Phone and tablet layout (P2-10): the sheet's state, the queue's visibility and their buttons' names. */
 function syncLayout() {

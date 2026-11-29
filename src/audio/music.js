@@ -77,6 +77,7 @@ let tone = null;         // lowpass: muffles the music when it rains
 let rain = null;         // rain noise source
 let timer = null;
 let current = null;      // { track, weather }
+let paused = false;      // held by the pause screen (P2-15)
 let nextTime = 0, step = 0;
 let volume = 0.4;
 let muted = false;
@@ -192,6 +193,15 @@ function startRain() {
   return s;
 }
 
+/** The lowpass every note goes through, into the music bus: rain muffles the music. */
+function newTone() {
+  const f = ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = current.weather === 'rain' ? 1600 : 12000;
+  f.connect(bus);
+  return f;
+}
+
 export const music = {
   /** Plays a unit's music ({ track, weather }), replacing whatever is playing. */
   play(spec) {
@@ -204,16 +214,14 @@ export const music = {
     bus.gain.value = 0;
     bus.gain.setTargetAtTime(level(), ctx.currentTime, 0.5);
     bus.connect(ctx.destination);
-    tone = ctx.createBiquadFilter();
-    tone.type = 'lowpass';
-    tone.frequency.value = current.weather === 'rain' ? 1600 : 12000; // rain muffles the music
-    tone.connect(bus);
+    tone = newTone();
     if (current.weather === 'rain') rain = startRain();
     nextTime = ctx.currentTime + 0.1; step = 0;
     tick();
     timer = setInterval(tick, 250);
   },
   stop() {
+    paused = false;
     clearInterval(timer); timer = null;
     const oldBus = bus, oldRain = rain;
     if (oldBus) {
@@ -224,9 +232,38 @@ export const music = {
   },
   setVolume(v) {
     volume = Math.max(0, Math.min(1, v));
-    if (bus) bus.gain.setTargetAtTime(level(), bus.context.currentTime, 0.1);
+    if (bus && !paused) bus.gain.setTargetAtTime(level(), bus.context.currentTime, 0.1);
+  },
+  /** Holds the music where it is (P2-15): no new notes, and the notes already scheduled and the rain go silent. */
+  pause() {
+    if (!current || paused) return;
+    paused = true;
+    clearInterval(timer); timer = null;
+    bus.gain.cancelScheduledValues(ctx.currentTime);
+    bus.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    // the notes already scheduled go to a filter that leaves the bus once faded out, so they never sound on resume,
+    // and the melody steps back to the first of them
+    const old = tone;
+    tone = newTone();
+    setTimeout(() => old.disconnect(), 300);
+    const track = TRACKS[current.track];
+    const sixteenth = 60 / track.bpm / 4;
+    const ahead = Math.max(0, Math.ceil((nextTime - ctx.currentTime) / sixteenth - 1e-6));
+    const len = 16 * track.melody.length;
+    step = (((step - ahead) % len) + len) % len;
+  },
+  /** Picks the music up again after pause(). */
+  resume() {
+    if (!current || !paused) return;
+    paused = false;
+    // pick the melody up at the first note the pause cut off, just ahead of now
+    bus.gain.cancelScheduledValues(ctx.currentTime);
+    bus.gain.setTargetAtTime(level(), ctx.currentTime, 0.3);
+    nextTime = ctx.currentTime + 0.1;
+    tick();
+    timer = setInterval(tick, 250);
   },
   setMuted(v) { muted = v; this.setVolume(volume); },
-  /** What is playing: { track, weather } or null. */
-  get playing() { return current && { ...current }; },
+  /** What is playing: { track, weather }, or null when stopped or paused. */
+  get playing() { return paused ? null : current && { ...current }; },
 };
