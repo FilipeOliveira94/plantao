@@ -688,8 +688,11 @@ try {
     await page.getByRole('button', { name: /Pausar/ }).click();
     await page.waitForSelector('.modal-back.paused');
     if ((await step(30000)).clock !== 0) throw new Error('the clock ran on the pause screen');
+    // the music pauses with the clock and comes back on continue (P2-15)
+    if (await page.evaluate(() => window.__plantao.music)) throw new Error('the music plays on the pause screen');
     await page.keyboard.press('Escape');
     if (await page.locator('.modal-back.paused').count()) throw new Error('Escape did not close the pause screen');
+    if (!(await page.evaluate(() => window.__plantao.music))) throw new Error('the music did not resume after the pause screen');
     if ((await step(10000)).clock !== 1) throw new Error('the clock did not resume after the pause screen');
     // a blocking popup holds the clock until it closes
     await page.evaluate(async () => { const { popup } = await import('./src/ui/popup.js'); window.__p = popup(document.createTextNode('teste'), { blocking: true, actions: [{ label: 'Ok' }] }); });
@@ -766,6 +769,40 @@ try {
     if (!(await width(exam) > e0)) throw new Error('the test bar did not fill as the clock ran');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/06b-tempo-na-tela.png` });
     console.log('✔ time on screen: patience and consultation bars drain, hover previews the cut, the action takes it and shows the clock jump');
+    await page.getByRole('button', { name: 'Sair do plantão' }).click();
+    await page.getByRole('button', { name: 'Sair', exact: true }).click();
+  }
+  // fast-forward (P2-15): "Aguardar próximo" shows how far the clock went, under the clock, and the label outlasts the
+  // card of the patient it brought in
+  {
+    await page.locator('.unit').first().click();
+    await page.locator('.spec').first().click();
+    await page.getByRole('button', { name: /Começar plantão/ }).click();
+    await page.waitForSelector('.game');
+    // nobody here yet and no random event: everyone arrives a few minutes in, the first one red so their card stays
+    // up until answered
+    await page.evaluate(() => {
+      const s = window.__plantao.shift;
+      s.pendingEvents.length = 0;
+      s.encounters.forEach((e, i) => { e.arrivedAt = 3 + i; e._arrivalNotified = false; });
+      const e = s.encounters[0];
+      e.c = { ...e.c, triage: { ...e.c.triage, priority: 'red' } }; // a copy: the shared case data is untouched
+    });
+    await page.evaluate(() => window.__plantao.clock.step(10000)); // a tick redraws the queue
+    await page.removeLocatorHandler(arrivalCard); // this check answers the card itself
+    await page.locator('[data-step=wait-next]').click();
+    const jump = (await page.locator('.clock-wrap .clock-jump').textContent()).trim();
+    const to = await page.evaluate(() => window.__plantao.shift.clockLabel);
+    if (!new RegExp(`^\\d\\d:\\d\\d → ${to}$`).test(jump) || jump.startsWith(to)) throw new Error(`no clock jump after the fast-forward: "${jump}" (clock ${to})`);
+    await page.waitForSelector('.popup.arrival');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/06c-aguardar-proximo.png` });
+    await page.waitForTimeout(5000); // longer than the label lasts on an uncovered screen
+    if (!(await page.locator('.clock-jump').count())) throw new Error('the fast-forward label expired under the arrival card');
+    await dismissArrival();
+    await page.addLocatorHandler(arrivalCard, dismissArrival, { noWaitAfter: true });
+    if (!(await page.locator('.clock-jump').count())) throw new Error('the fast-forward label went with the arrival card');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/06d-salto-do-relogio.png` });
+    console.log('✔ fast-forward: the clock jump shows under the clock and outlasts the arrival card; pause stops the music');
     await page.getByRole('button', { name: 'Sair do plantão' }).click();
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
   }

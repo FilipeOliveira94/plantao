@@ -77,6 +77,7 @@ let tone = null;         // lowpass: muffles the music when it rains
 let rain = null;         // rain noise source
 let timer = null;
 let current = null;      // { track, weather }
+let paused = false;      // held by the pause screen (P2-15)
 let nextTime = 0, step = 0;
 let volume = 0.4;
 let muted = false;
@@ -214,6 +215,7 @@ export const music = {
     timer = setInterval(tick, 250);
   },
   stop() {
+    paused = false;
     clearInterval(timer); timer = null;
     const oldBus = bus, oldRain = rain;
     if (oldBus) {
@@ -224,9 +226,28 @@ export const music = {
   },
   setVolume(v) {
     volume = Math.max(0, Math.min(1, v));
-    if (bus) bus.gain.setTargetAtTime(level(), bus.context.currentTime, 0.1);
+    if (bus && !paused) bus.gain.setTargetAtTime(level(), bus.context.currentTime, 0.1);
+  },
+  /** Holds the music where it is (P2-15): no new notes, and the notes already scheduled and the rain go silent. */
+  pause() {
+    if (!current || paused) return;
+    paused = true;
+    clearInterval(timer); timer = null;
+    bus.gain.cancelScheduledValues(ctx.currentTime);
+    bus.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+  },
+  /** Picks the music up again after pause(). */
+  resume() {
+    if (!current || !paused) return;
+    paused = false;
+    // the notes scheduled before the pause played silently; restart just ahead of now
+    bus.gain.cancelScheduledValues(ctx.currentTime);
+    bus.gain.setTargetAtTime(level(), ctx.currentTime, 0.3);
+    nextTime = ctx.currentTime + 0.1;
+    tick();
+    timer = setInterval(tick, 250);
   },
   setMuted(v) { muted = v; this.setVolume(volume); },
-  /** What is playing: { track, weather } or null. */
-  get playing() { return current && { ...current }; },
+  /** What is playing: { track, weather }, or null when stopped or paused. */
+  get playing() { return paused ? null : current && { ...current }; },
 };

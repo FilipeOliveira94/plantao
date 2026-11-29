@@ -202,13 +202,17 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
   --unit-ground: color-mix(in srgb, var(--unit-floor) 55%, var(--surface-sunken));
   --unit-ink: color-mix(in srgb, var(--unit-accent) 80%, var(--ink));
 }
-.topbar { display: flex; align-items: center; gap: 14px; padding: var(--sp-3) var(--sp-4); border-bottom: 2px solid var(--ink); background: var(--surface-raised); flex-wrap: wrap; box-shadow: inset 0 -4px 0 var(--unit-accent); }
+.topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; padding: var(--sp-3) var(--sp-4); border-bottom: 2px solid var(--ink); background: var(--surface-raised); box-shadow: inset 0 -4px 0 var(--unit-accent); position: relative; z-index: 2; }
+/* the clock sits in the middle of the screen (P2-15); the side cells wrap instead of pushing it */
+.top-left, .top-right, .top-info, .top-ctl { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; min-width: 0; }
+.top-right { justify-content: flex-end; }
+.top-ctl { gap: var(--sp-2); }
 .topbar .unitname { font-weight: var(--fw-heavy); color: var(--unit-ink); }
-.clock { font-family: var(--mono); font-size: var(--fs-lg); font-weight: var(--fw-bold); background: var(--ink); color: var(--clock-ink); padding: 2px var(--sp-3); border-radius: var(--r-sm); }
-.clock .clock-end { font-size: var(--fs-xs); color: var(--clock-sub); font-weight: var(--fw-semi); }
+.clock-wrap { position: relative; display: flex; justify-content: center; }
+.clock { font-family: var(--mono); font-size: var(--fs-xl); line-height: 1.2; font-weight: var(--fw-bold); background: var(--ink); color: var(--clock-ink); padding: var(--sp-1) var(--sp-4); border-radius: var(--r-md); white-space: nowrap; }
+.clock .clock-end { font-size: var(--fs-sm); color: var(--clock-sub); font-weight: var(--fw-semi); }
 .clock.over { color: var(--clock-over); }
 .chip.over { background: var(--danger-soft); }
-.topbar .spacer { flex: 1; }
 .main { display: grid; grid-template-columns: minmax(340px, 1.05fr) minmax(380px, 1fr); min-height: 0; }
 .stage { position: relative; border-right: 2px solid var(--ink); min-height: 0; display: grid; grid-template-rows: 1fr auto auto; }
 /* phones and tablets only (P2-10): the sheet handle and the phone's waiting button; on wide screens the sheet is just the chart */
@@ -374,11 +378,16 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
   .chart .empty-icon { display: none; }
   .chart h2 { font-size: var(--fs-lg); }
   .topbar .chip.city, .topbar .spec-label, .topbar .music-vol, .topbar .clock .clock-end, .topbar .xp, .topbar .pause-btn .lbl { display: none; }
-  /* row one: back, unit name, pause and mute; row two (when it does not fit): specialty, count, effects and clock */
-  .topbar > * { order: 1; }
-  .topbar > .btn, .topbar > .unitname { order: 0; }
-  .topbar .unitname { flex: 1 1 40%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .topbar .spacer { display: none; }
+  /* row one: back, unit name, specialty, pause and mute; row two: the count and effects, and the clock in the middle */
+  .topbar { grid-template-areas: "left left ctl" "info clock ."; row-gap: var(--sp-1); }
+  .top-left { grid-area: left; flex-wrap: nowrap; gap: var(--sp-2); }
+  .top-right { display: contents; }
+  .top-info { grid-area: info; gap: var(--sp-1) var(--sp-2); }
+  .top-ctl { grid-area: ctl; justify-self: end; flex-wrap: nowrap; gap: var(--sp-1); }
+  .clock-wrap { grid-area: clock; }
+  .clock { font-size: var(--fs-lg); padding: 2px var(--sp-3); }
+  body:has(.game) #toasts { top: 100px; } /* below the two-row top bar, so they never cover the clock */
+  .topbar .unitname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .waiting { display: none; }
   .wait-btn { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: var(--touch); padding: var(--sp-1) var(--sp-3); border: none; border-top: 2px solid var(--ink); background: var(--unit-ground); color: var(--ink); font-size: var(--fs-sm); font-weight: var(--fw-semi); text-align: left; }
   .wait-btn .wait-flag { font-weight: var(--fw-heavy); border-radius: var(--r-pill); padding: 0 var(--sp-2); background: var(--surface-raised); border: 1px solid var(--line-control); }
@@ -480,7 +489,8 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .consult-chip .tbar .fill { background: var(--accent); }
 .consult-chip .tbar .cut { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, var(--t-cut-a) 0 3px, var(--t-cut-b) 3px 6px); transition: left .2s, width .2s; }
 .consult-chip.over .consult-label b { color: var(--danger); }
-.clock-jump { font-family: var(--mono); font-size: var(--fs-xs); font-weight: var(--fw-bold); background: var(--clock-jump); color: var(--ink); padding: 2px var(--sp-2); border-radius: var(--r-sm); animation: jump-in .3s ease-out; }
+.clock-wrap .clock-jump { position: absolute; top: calc(100% + var(--sp-2)); left: 50%; translate: -50% 0; width: max-content; max-width: min(520px, calc(100vw - 32px)); text-align: center; box-shadow: var(--lift-1); border: 1px solid var(--ink); }
+.clock-jump { font-family: var(--mono); font-size: var(--fs-sm); font-weight: var(--fw-bold); background: var(--clock-jump); color: var(--ink); padding: 2px var(--sp-2); border-radius: var(--r-sm); animation: jump-in .3s ease-out; }
 .clock-jump .jump-hit { font-family: var(--font); color: var(--danger-ink); }
 .qcard.hit { box-shadow: 0 0 0 2px var(--t-cut-b); }
 @keyframes jump-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }

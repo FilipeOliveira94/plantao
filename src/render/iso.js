@@ -146,7 +146,9 @@ export class IsoScene extends IsoPainter {
     const scale = Math.min(this.w / 640, this.h / 400);
     this.scale = Math.max(0.4, Math.min(1.6, scale));
     this.ox = this.w / 2 + 10 * this.scale;
-    this.oy = this.h * 0.2;
+    // the room spans from the top of its back walls (-116 * scale above the origin) to its front floor corner
+    // (+240 * scale below): center that span vertically in the box (P2-15)
+    this.oy = this.h / 2 - 62 * this.scale;
   }
 
   setUnit(unit) { this.unit = unit; }

@@ -504,22 +504,27 @@ function renderTopNow({ ifChanged = false } = {}) {
     return;
   }
   ui.topSig = JSON.stringify([shift.results.length, shift.over, shift.done, state.xp, state.settings.muted]);
+  // three cells (P2-15): the unit on the left, the clock in the middle of the screen, status and controls on the right
   mount(ui.top,
-    h('button', { class: 'btn ghost', 'data-focus': 'leave', onclick: confirmLeave, title: 'Sair do plantão', 'aria-label': 'Sair do plantão' }, '←'),
-    h('span', { class: 'unitname' }, shift.unit.name),
-    h('span', { class: 'chip city' }, `${shift.unit.city}/${shift.unit.uf}`),
-    h('span', { class: 'chip', title: SPECIALTIES[shift.specialty].label }, SPECIALTIES[shift.specialty].icon, h('span', { class: 'spec-label' }, ' ', SPECIALTIES[shift.specialty].label)),
-    h('span', { class: 'spacer' }),
-    h('span', { class: 'small muted' }, `${shift.results.length}/${shift.encounters.length} atendidos`),
-    h('span', { class: 'small xp' }, `Nv ${lvl.number} · ${state.xp} XP`),
-    // event effects (P1-09) stay on screen while they last
-    ...shift.activeEffects().map((f) => h('span', { class: 'chip effect', title: f.detail }, f.label)),
-    // a timer is not read out on every tick; its name carries the time when the player reaches it
-    h('span', { class: `clock${shift.over ? ' over' : ''}`, role: 'timer', 'aria-label': clockText(), title: `Relógio do plantão (termina às ${shift.endLabel})` }, shift.clockLabel, h('span', { class: 'clock-end' }, ` · fim ${shift.endLabel}`)),
-    jumpChip(),
-    h('button', { class: 'btn ghost pause-btn', 'data-focus': 'pause', onclick: showPause, disabled: shift.done, title: 'Pausar o relógio do plantão', 'aria-label': 'Pausar' }, '⏸', h('span', { class: 'lbl' }, ' Pausar')),
-    h('button', { class: 'btn ghost', 'data-focus': 'mute', onclick: toggleMute, 'aria-label': state.settings.muted ? 'Ligar o som' : 'Desligar o som' }, state.settings.muted ? '🔇' : '🔊'),
-    musicSlider(),
+    h('div', { class: 'top-left' },
+      h('button', { class: 'btn ghost', 'data-focus': 'leave', onclick: confirmLeave, title: 'Sair do plantão', 'aria-label': 'Sair do plantão' }, '←'),
+      h('span', { class: 'unitname' }, shift.unit.name),
+      h('span', { class: 'chip city' }, `${shift.unit.city}/${shift.unit.uf}`),
+      h('span', { class: 'chip', title: SPECIALTIES[shift.specialty].label }, SPECIALTIES[shift.specialty].icon, h('span', { class: 'spec-label' }, ' ', SPECIALTIES[shift.specialty].label))),
+    h('div', { class: 'clock-wrap' },
+      // a timer is not read out on every tick; its name carries the time when the player reaches it
+      h('span', { class: `clock${shift.over ? ' over' : ''}`, role: 'timer', 'aria-label': clockText(), title: `Relógio do plantão (termina às ${shift.endLabel})` }, shift.clockLabel, h('span', { class: 'clock-end' }, ` · fim ${shift.endLabel}`)),
+      jumpChip()),
+    h('div', { class: 'top-right' },
+      h('div', { class: 'top-info' },
+        h('span', { class: 'small muted' }, `${shift.results.length}/${shift.encounters.length} atendidos`),
+        h('span', { class: 'small xp' }, `Nv ${lvl.number} · ${state.xp} XP`),
+        // event effects (P1-09) stay on screen while they last
+        ...shift.activeEffects().map((f) => h('span', { class: 'chip effect', title: f.detail }, f.label))),
+      h('div', { class: 'top-ctl' },
+        h('button', { class: 'btn ghost pause-btn', 'data-focus': 'pause', onclick: showPause, disabled: shift.done, title: 'Pausar o relógio do plantão', 'aria-label': 'Pausar' }, '⏸', h('span', { class: 'lbl' }, ' Pausar')),
+        h('button', { class: 'btn ghost', 'data-focus': 'mute', onclick: toggleMute, 'aria-label': state.settings.muted ? 'Ligar o som' : 'Desligar o som' }, state.settings.muted ? '🔇' : '🔊'),
+        musicSlider())),
   );
   ui.canvas?.setAttribute('aria-label', sceneLabel());
 }
@@ -626,7 +631,8 @@ function examMeter(recs, label = 'Exames em andamento') {
 }
 
 // Clock jump after an action (P2-02): the clock times before and after, and who in the queue it moved to a worse
-// stage. Shown for a few seconds next to the clock; real-time ticks never show one.
+// stage. Shown for a few seconds under the clock; real-time ticks never show one. The seconds count only while no
+// card or dialog covers the screen, so a fast-forward that brings a new patient's card in still shows its jump (P2-15).
 const JUMP_MS = 4500;
 const JUMP_TEXT = { late: 'passou do alvo', impatient: 'ficou impaciente', left: 'foi embora' };
 
@@ -638,9 +644,21 @@ function timed(fn) {
   if (shift.clock > from) {
     const jump = { from, to: shift.clock, hit: jumpImpact(shift, snap), at: performance.now() };
     ui.jump = jump;
-    setTimeout(() => { if (ui.jump === jump) { ui.jump = null; ui.top?.querySelector('.clock-jump')?.remove(); ui.queue?.querySelectorAll('.qcard.hit').forEach((el) => el.classList.remove('hit')); } }, JUMP_MS);
+    setTimeout(() => expireJump(jump), JUMP_MS);
   }
   return out;
+}
+
+const noticeUp = () => modalOpen() || !!arrivalPopup || !!eventPopup;
+
+function expireJump(jump) {
+  if (ui.jump !== jump) return;
+  if (noticeUp()) { jump.at = performance.now(); setTimeout(() => expireJump(jump), 500); return; }
+  const left = JUMP_MS - (performance.now() - jump.at);
+  if (left > 0) { setTimeout(() => expireJump(jump), left); return; }
+  ui.jump = null;
+  ui.top?.querySelector('.clock-jump')?.remove();
+  ui.queue?.querySelectorAll('.qcard.hit').forEach((el) => el.classList.remove('hit'));
 }
 
 const jumpFresh = () => ui.jump && performance.now() - ui.jump.at < JUMP_MS;
@@ -656,6 +674,7 @@ function jumpChip() {
 function showPause() {
   if (!clock) return;
   clock.hold('pause');
+  music.pause(); // the music and the unit's ambient sounds stop with the clock (P2-15)
   // Escape closes it (ui/dom.js modal)
   const m = modal(h('div', {},
     h('h2', {}, '⏸ Plantão pausado'),
@@ -663,7 +682,7 @@ function showPause() {
     h('button', { class: 'btn primary', 'data-step': 'continue', onclick: () => m.close() }, 'Continuar ▶'),
   ), {
     className: 'paused',
-    onClose: () => { clock?.release('pause'); },
+    onClose: () => { clock?.release('pause'); music.resume(); },
   });
   m.box.querySelector('button').focus({ preventScroll: true });
 }
