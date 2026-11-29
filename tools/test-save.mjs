@@ -115,6 +115,7 @@ const rejects = {
   'muted as string': exported({ settings: { muted: 'no' } }),
   'music volume out of range': exported({ settings: { muted: false, musicVolume: 2 } }),
   'reduced motion as string': exported({ settings: { muted: false, reducedMotion: 'yes' } }),
+  'tests expanded as string': exported({ settings: { muted: false, testsExpanded: 'yes' } }),
   'long name': exported({ doctorName: 'x'.repeat(41) }),
   'name as object': exported({ doctorName: { a: 1 } }),
 };
@@ -157,4 +158,11 @@ test('the release keeps the historical save key; dev, on the same origin, uses i
   assert.equal(saveKey('release'), 'plantao.save.v1');
   assert.notEqual(saveKey('dev'), saveKey('release'));
   assert.match(saveKey('dev'), /^plantao\./);
+});
+
+test('the "Expandir tudo" setting (P2-14) round-trips, and an older save without it reads as collapsed', () => {
+  const on = fromStored(JSON.stringify({ ...V1, version: 3, settings: { muted: false, testsExpanded: true } }));
+  assert.equal(on.settings.testsExpanded, true);
+  assert.equal(parseImport(exportSave(on)).state.settings.testsExpanded, true);
+  assert.equal(fromStored(JSON.stringify({ ...V1, version: 3 })).settings.testsExpanded ?? false, false);
 });
