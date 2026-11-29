@@ -357,7 +357,7 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .top-info .xp { position: relative; }
 .xp-float { position: absolute; left: 50%; top: 0; transform: translateX(-50%); white-space: nowrap; pointer-events: none; font-weight: var(--fw-heavy); color: var(--accent); animation: xp-float 1.2s ease-out forwards; }
 @keyframes xp-float { from { opacity: 0; transform: translate(-50%, 6px); } 20% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -26px); } }
-.level-new { display: inline-block; margin-left: var(--sp-2); padding: 1px var(--sp-2); border-radius: var(--r-pill); background: var(--gold-soft); color: var(--ink); font-size: var(--fs-xs); }
+.level-new { display: inline-block; white-space: nowrap; margin-left: var(--sp-2); padding: 1px var(--sp-2); border-radius: var(--r-pill); background: var(--gold-soft); color: var(--ink); font-size: var(--fs-xs); }
 .level-pop { animation: level-pop .9s ease-out; border-radius: 8px; }
 @keyframes level-pop { 0% { box-shadow: 0 0 0 0 var(--gold-glow); } 40% { box-shadow: 0 0 0 8px var(--gold-halo); transform: scale(1.03); } 100% { box-shadow: 0 0 0 0 transparent; } }
 
