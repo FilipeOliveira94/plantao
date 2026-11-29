@@ -11,7 +11,7 @@ import { consultBar, patienceBar, waitStage, examProgress, waitSnapshot, jumpImp
 const fakeCase = (id, priority) => ({
   id, triage: { priority }, patient: { name: id, look: {} },
   questions: [{ id: 'q1', q: 'q1', a: 'a1', key: true }], physical: [], exams: {},
-  diagnosis: { options: [{ id: 'd' }], correct: 'd' }, conduct: { options: [{ id: 'c' }], correct: 'c' },
+  diagnosis: { options: [{ id: 'd', kind: 'correct' }] }, conduct: { options: [{ id: 'c', kind: 'correct' }] },
 });
 const enc = (priority, arrivedAt = 0) => { const e = new Encounter(fakeCase(`p-${priority}`, priority), 'hospital'); e.arrivedAt = arrivedAt; return e; };
 function shiftWith(patients) {

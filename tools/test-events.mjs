@@ -9,6 +9,7 @@ import {
 import { UNITS, ACTION_COST, EXAMS } from '../src/data/catalog.js';
 import { applyShift } from '../src/game/progress.js';
 import { REAL_SECONDS_PER_MINUTE } from '../src/game/time.js';
+import { correctId } from '../src/game/answers.js';
 
 // orders a test for the patient in the room, recording a working hypothesis first (P1-08 gates lab and imaging)
 const order = (s, id) => { s.recordHypothesis(s.current.c.diagnosis.options[0].id); return s.requestExam(id); };
@@ -198,7 +199,7 @@ function playWaitingRoom(id) {
   s.advance(1);
   s.call(p0);
   for (let i = 0; i < 21; i++) s.spend(ACTION_COST.question);
-  const score = (e) => e.score({ diagnosisId: e.c.diagnosis.correct, conductId: e.c.conduct.correct, now: s.clock, excusedWait: s.excusedWait(e) });
+  const score = (e) => e.score({ diagnosisId: correctId(e.c.diagnosis), conductId: correctId(e.c.conduct), now: s.clock, excusedWait: s.excusedWait(e) });
   s.finish(p0, score(p0));
   s.call(p1);
   const r1 = score(p1);

@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CASES } from '../src/data/cases/index.js';
 import { SPECIALTIES } from '../src/data/catalog.js';
+import { correctOption } from '../src/game/answers.js';
 
 const OUT = fileURLToPath(new URL('../docs/REFERENCES.md', import.meta.url));
 const SPECIALTY_EN = { 'internal-medicine': 'Internal medicine', pediatrics: 'Pediatrics', picu: 'Pediatric ICU' };
@@ -25,9 +26,9 @@ for (const spec of Object.keys(SPECIALTIES)) {
   if (!cases.length) continue;
   lines.push('', `## ${SPECIALTY_EN[spec] || spec}`, '', '| Case id | Diagnosis | References |', '| --- | --- | --- |');
   for (const c of cases) {
-    const dx = c.diagnosis.options.find((o) => o.id === c.diagnosis.correct)?.label || '';
+    const dx = correctOption(c.diagnosis)?.label || '';
     // a deterioration path (P1-07) adds the worsened diagnosis and its references
-    const worse = c.deterioration?.diagnosis?.options?.find((o) => o.id === c.deterioration.diagnosis.correct)?.label;
+    const worse = (c.deterioration?.diagnosis?.options && correctOption(c.deterioration.diagnosis)?.label);
     const refs = [...new Set([...c.references, ...(c.deterioration?.references || [])])];
     lines.push(`| \`${c.id}\` | ${cell(dx)}${worse ? `<br>Se piorar na espera: ${cell(worse)}` : ''} | ${refs.map(cell).join('<br>')} |`);
   }

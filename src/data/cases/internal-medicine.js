@@ -48,7 +48,6 @@ export default [
       bun_creatinine: { result: 'Ureia 42 mg/dL · Creatinina 1,0 mg/dL', relevance: 'neutral' },
     },
     diagnosis: {
-      correct: 'dengue_c',
       options: [
         { id: 'dengue_b', label: 'Dengue sem sinais de alarme (Grupo B)', kind: 'plausible' },
         { id: 'dengue_c', label: 'Dengue com sinais de alarme (Grupo C)', kind: 'correct' },
@@ -59,7 +58,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'obs_ev',
       options: [
         { id: 'obs_ev', label: 'Leito de observação/internação, hidratação venosa imediata (10 mL/kg de cristaloide na 1ª hora), reavaliação clínica e de hematócrito; suspender AINE.', kind: 'correct' },
         { id: 'alta_vo', label: 'Alta com hidratação oral de 60 mL/kg/dia, dipirona 1 g de 6/6 h se dor ou febre, hemograma de controle e retorno em 48 h ou antes se piorar.', kind: 'plausible', harmful: true },
@@ -95,7 +93,6 @@ export default [
       },
       reassess: 'geral',
       diagnosis: {
-        correct: 'dengue_d',
         options: [
           { id: 'dengue_d', label: 'Dengue grave com choque (Grupo D)', kind: 'correct' },
           { id: 'dengue_c', label: 'Dengue com sinais de alarme (Grupo C)', kind: 'plausible' },
@@ -106,7 +103,6 @@ export default [
         ],
       },
       conduct: {
-        correct: 'expansao',
         options: [
           { id: 'expansao', label: 'Soro fisiológico 0,9% 20 mL/kg em até 20 min, de imediato, inclusive durante a transferência, repetindo até 3 vezes; reavaliar a cada 15–30 min, hematócrito em 2 h e leito de UTI.', kind: 'correct' },
           // TODO(medical review): flagged harmful because Group C rates under-treat shock and delay the Group D expansion; confirm.
@@ -168,7 +164,6 @@ export default [
       capillary_glucose: { result: '186 mg/dL', relevance: 'neutral' },
     },
     diagnosis: {
-      correct: 'iamcsst',
       options: [
         { id: 'iamcsst', label: 'IAM com supradesnivelamento de ST (parede anterior)', kind: 'correct' },
         { id: 'iamssst', label: 'IAM sem supradesnivelamento de ST (infradesnível de ST no ECG)', kind: 'plausible' },
@@ -178,7 +173,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'reperfusao',
       options: [
         { id: 'reperfusao', label: 'AAS 300 mg mastigado, monitorização, acionar regulação/SAMU para reperfusão (angioplastia primária; fibrinólise se angioplastia não disponível em tempo hábil).', kind: 'correct' },
         { id: 'aguarda_trop', label: 'AAS 300 mg e monitorização na sala de emergência, sem acionar a regulação; colher troponina, repetir em 3 h e só então decidir sobre reperfusão e transferência.', kind: 'plausible', harmful: true },
@@ -239,7 +233,6 @@ export default [
       rapid_covid: { result: 'Não reagente.', relevance: 'neutral' },
     },
     diagnosis: {
-      correct: 'pac',
       options: [
         { id: 'pac', label: 'Pneumonia adquirida na comunidade (baixo risco, CURB-65 = 0)', kind: 'correct' },
         { id: 'bronquite', label: 'Bronquite aguda (viral, sem consolidação pulmonar)', kind: 'plausible' },
@@ -249,7 +242,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'ambulatorial',
       options: [
         { id: 'ambulatorial', label: 'Tratamento ambulatorial com amoxicilina (ou macrolídeo), sintomáticos, orientação de sinais de alarme e reavaliação em 48–72 h.', kind: 'correct' },
         { id: 'internacao_ev', label: 'Internação em enfermaria com ceftriaxona 1 g EV de 12/12 h associada a macrolídeo, hemoculturas e reavaliação diária até a troca para via oral.', kind: 'plausible' },
@@ -306,7 +298,6 @@ export default [
       abdominal_us: { result: 'Rins e vias urinárias sem alterações.', relevance: 'unnecessary' },
     },
     diagnosis: {
-      correct: 'cistite',
       options: [
         { id: 'cistite', label: 'Cistite aguda não complicada', kind: 'correct' },
         { id: 'pielo', label: 'Pielonefrite aguda', kind: 'plausible' },
@@ -316,7 +307,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'curto',
       options: [
         { id: 'curto', label: 'Fosfomicina 3 g dose única ou nitrofurantoína por 5 dias; orientar retorno se febre ou dor lombar.', kind: 'correct' },
         { id: 'cipro14', label: 'Ciprofloxacino 500 mg de 12/12 h por 14 dias, com urocultura de controle ao fim do tratamento e retorno se surgir febre.', kind: 'plausible' },
@@ -380,7 +370,6 @@ export default [
       capillary_glucose: { result: '212 mg/dL', relevance: 'neutral' },
     },
     diagnosis: {
-      correct: 'dm2_adesao',
       options: [
         { id: 'dm2_adesao', label: 'DM2 com controle inadequado por baixa adesão (intolerância gastrointestinal à metformina)', kind: 'correct' },
         { id: 'dm2_controlado', label: 'DM2 controlado (diarreia sem relação com a medicação e metas glicêmicas atingidas)', kind: 'clearly-wrong' },
@@ -390,7 +379,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'retitular',
       options: [
         { id: 'retitular', label: 'Reintroduzir metformina com as refeições, em dose baixa e titulação lenta (ou formulação XR); associar 2º antidiabético; iniciar estatina; reforçar MEV e retorno em 3 meses.', kind: 'correct' },
         { id: 'insulina', label: 'Suspender a metformina e os demais orais e iniciar insulina basal-bolus (NPH e regular, 0,5 UI/kg/dia), com glicemias capilares antes das refeições e retorno em 1 mês.', kind: 'plausible' },
@@ -455,8 +443,6 @@ export default [
       head_ct: { result: 'Sem alterações.', relevance: 'unnecessary', note: 'Cefaleia tensional sem déficit focal nem sinais de alarme: imagem não muda a conduta.' },
     },
     diagnosis: {
-      correct: 'pseudocrise',
-      acceptable: ['urgencia'],
       options: [
         { id: 'pseudocrise', label: 'Pseudocrise hipertensiva (PA elevada por dor e estresse, sem lesão aguda de órgão-alvo, em hipertensa sem tratamento regular)', kind: 'correct' },
         { id: 'urgencia', label: 'Urgência hipertensiva (PA muito elevada sem lesão aguda de órgão-alvo, com redução gradual da PA em 24–48 h)', kind: 'acceptable' },
@@ -466,7 +452,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'calma_analgesia',
       options: [
         { id: 'calma_analgesia', label: 'Repouso em ambiente calmo, analgésico para a cefaleia e nova medida da PA; retomar o anti-hipertensivo oral de uso habitual, orientar adesão e garantir reavaliação precoce na UBS.', kind: 'correct' },
         { id: 'nifedipina_sl', label: 'Nifedipina de liberação rápida 10 mg (cápsula) sublingual para baixar a PA agora, nova medida da PA em 30 minutos e alta com a receita do anti-hipertensivo.', kind: 'plausible', harmful: true },
@@ -533,7 +518,6 @@ export default [
       abdominal_us: { result: 'Sem alterações significativas.', relevance: 'unnecessary' },
     },
     diagnosis: {
-      correct: 'avci_janela',
       options: [
         { id: 'avci_janela', label: 'AVC isquêmico agudo dentro da janela de trombólise (menos de 4,5 h)', kind: 'correct' },
         { id: 'avch', label: 'AVC hemorrágico (hematoma intraparenquimatoso hipertensivo)', kind: 'plausible' },
@@ -543,7 +527,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'protocolo_avc',
       options: [
         { id: 'protocolo_avc', label: 'Acionar o protocolo de AVC: avaliação do neurologista, TC de crânio sem contraste imediata e, sem hemorragia e com menos de 4,5 h do início, trombólise EV com alteplase (PA abaixo de 185/110 mmHg); jejum e monitorização contínua por 24 h.', kind: 'correct' },
         { id: 'baixar_pa', label: 'Normalizar a PA (abaixo de 140/90 mmHg) com anti-hipertensivo EV antes de qualquer outra medida; só então TC de crânio sem contraste e avaliação do neurologista para decidir a trombólise com alteplase.', kind: 'plausible', harmful: true },
@@ -615,8 +598,6 @@ export default [
       head_ct: { result: 'Sem alterações.', relevance: 'unnecessary' },
     },
     diagnosis: {
-      correct: 'lepto_grave',
-      acceptable: ['lepto_precoce'],
       options: [
         { id: 'lepto_grave', label: 'Leptospirose com sinais de alerta (comprometimento renal e pulmonar)', kind: 'correct' },
         { id: 'lepto_precoce', label: 'Leptospirose em fase precoce (septicêmica), sem sinais de alerta', kind: 'acceptable' },
@@ -626,7 +607,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'internar_atb_ev',
       options: [
         { id: 'internar_atb_ev', label: 'Internar com solicitação de UTI; antibiótico EV já (penicilina G cristalina 1,5 milhão UI de 6/6 h ou ceftriaxona 1–2 g/dia, por pelo menos 7 dias); oxigênio; hidratação cautelosa com controle de diurese, ureia e creatinina e diálise precoce se a oligúria persistir; colher sorologia e notificar.', kind: 'correct' },
         { id: 'alta_vo', label: 'Alta com doxiciclina 100 mg VO de 12/12 h por 5 a 7 dias (ou amoxicilina), sintomáticos sem AAS, hidratação oral e retorno em 48 h com ureia, creatinina e hemograma; colher sorologia e notificar.', kind: 'clearly-wrong', harmful: true },

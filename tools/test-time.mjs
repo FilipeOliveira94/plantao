@@ -16,8 +16,8 @@ const fakeCase = (id, priority) => ({
   questions: [{ id: 'q1', q: 'q1', a: 'a1', key: true }, { id: 'q2', q: 'q2', a: 'a2' }],
   physical: [{ id: 'p1', label: 'p1', finding: 'f1', key: true }],
   exams: {},
-  diagnosis: { options: [{ id: 'd' }], correct: 'd' },
-  conduct: { options: [{ id: 'c' }], correct: 'c' },
+  diagnosis: { options: [{ id: 'd', kind: 'correct' }] },
+  conduct: { options: [{ id: 'c', kind: 'correct' }] },
 });
 
 // a hospital shift with hand-placed patients: [priority, arrivedAt]

@@ -155,7 +155,7 @@ try {
     await expectStep('finish', 'tutorial finish');
     await coachSays(/hipótese diagnóstica/, 'finish');
     const xp0 = await page.evaluate(() => window.__plantao.state.xp);
-    const d = await page.evaluate(() => { const c = window.__plantao.shift.current.c; return { dx: c.diagnosis.correct, cd: c.conduct.correct }; });
+    const d = await page.evaluate(() => { const c = window.__plantao.shift.current.c; return { dx: c.diagnosis.options.find((o) => o.kind === 'correct').id, cd: c.conduct.options.find((o) => o.kind === 'correct').id }; });
     await page.locator(`input[name=dx][value="${d.dx}"]`).check();
     await page.locator(`input[name=cd][value="${d.cd}"]`).check();
     await page.locator('[data-step=finish]').click();
@@ -478,7 +478,7 @@ try {
         // pick the correct options by id, never by position: the options are shuffled
         const correct = await page.evaluate(() => {
           const e = window.__plantao.shift.current;
-          return { dx: e.c.diagnosis.correct, cd: e.c.conduct.correct, fileOrder: e.dxOptions.every((o, i) => o.id === e.c.diagnosis.options[i].id) && e.cdOptions.every((o, i) => o.id === e.c.conduct.options[i].id) };
+          return { dx: e.c.diagnosis.options.find((o) => o.kind === 'correct').id, cd: e.c.conduct.options.find((o) => o.kind === 'correct').id, fileOrder: e.dxOptions.every((o, i) => o.id === e.c.diagnosis.options[i].id) && e.cdOptions.every((o, i) => o.id === e.c.conduct.options[i].id) };
         });
         const renderedOrder = () => page.evaluate(() => ['dx', 'cd'].map((n) => [...document.querySelectorAll(`input[name=${n}]`)].map((el) => el.value).join()).join('|'));
         const rendered = await renderedOrder();
@@ -523,7 +523,7 @@ try {
           const url = new URL(await a.getAttribute('href'));
           if (url.origin + url.pathname !== 'https://github.com/FilipeOliveira94/plantao/issues/new') throw new Error(`report link points elsewhere: ${url}`);
           const title = url.searchParams.get('title'), body = url.searchParams.get('body');
-          const ids = await page.evaluate(() => { const { enc: e } = window.__plantao.shift.results.at(-1); return [e.c.diagnosis.correct, e.c.conduct.correct]; });
+          const ids = await page.evaluate(() => { const { enc: e } = window.__plantao.shift.results.at(-1); return [e.c.diagnosis.options.find((o) => o.kind === 'correct').id, e.c.conduct.options.find((o) => o.kind === 'correct').id]; });
           if (!title.includes(enc) || !body.includes(`\`${enc}\``) || ids.some((id) => !body.includes(`\`${id}\``))) throw new Error(`report link misses the case or answer: ${title}\n${body}`);
           if (await a.getAttribute('target') !== '_blank' || !/noopener/.test(await a.getAttribute('rel') || '')) throw new Error('report link must open in a new tab with rel=noopener');
         }
@@ -563,7 +563,7 @@ try {
     const { CASES } = await import('./src/data/cases/index.js');
     const bad = [];
     for (const c of CASES) {
-      const pick = { diagnosisId: c.diagnosis.correct, conductId: c.conduct.correct, now: 0 };
+      const pick = { diagnosisId: c.diagnosis.options.find((o) => o.kind === 'correct').id, conductId: c.conduct.options.find((o) => o.kind === 'correct').id, now: 0 };
       const focused = new Encounter(c, c.settings[0]);
       const keyQ = new Set(); const add = (q) => { if (q && !keyQ.has(q.id)) { keyQ.add(q.id); add(c.questions.find((x) => x.id === q.requires)); } };
       c.questions.filter((q) => q.key).forEach(add);
@@ -616,7 +616,7 @@ try {
   await page.locator('.pane .opt').first().click(); // any action re-renders and announces the end
   await page.getByText(/fim do turno/).first().waitFor();
   if (await page.locator('.qcard button:not([disabled])').count()) throw new Error('a patient can still be called after the end of the shift');
-  const endCase = await page.evaluate(() => { const s = window.__plantao.shift; return { dx: s.current.c.diagnosis.correct, cd: s.current.c.conduct.correct, unseen: s.encounters.length - 1 }; });
+  const endCase = await page.evaluate(() => { const s = window.__plantao.shift; return { dx: s.current.c.diagnosis.options.find((o) => o.kind === 'correct').id, cd: s.current.c.conduct.options.find((o) => o.kind === 'correct').id, unseen: s.encounters.length - 1 }; });
   await page.getByRole('tab', { name: /Decisão/ }).click();
   await page.locator(`input[name=dx][value="${endCase.dx}"]`).check();
   await page.locator(`input[name=cd][value="${endCase.cd}"]`).check();
@@ -675,7 +675,7 @@ try {
     await page.keyboard.press('Escape');
     if ((await step(10000)).clock !== 1) throw new Error('the clock did not resume after the blocking popup');
     // feedback holds it; the breakdown shows the thinking share
-    const ids = await page.evaluate(() => { const e = window.__plantao.shift.current; return [e.c.diagnosis.correct, e.c.conduct.correct, e.time.thinking]; });
+    const ids = await page.evaluate(() => { const e = window.__plantao.shift.current; return [e.c.diagnosis.options.find((o) => o.kind === 'correct').id, e.c.conduct.options.find((o) => o.kind === 'correct').id, e.time.thinking]; });
     if (ids[2] !== 4) throw new Error(`thinking minutes: ${ids[2]}, expected 4`); // 2 + 1 after the pause + 1 after the popup
     await page.getByRole('tab', { name: /Decisão/ }).click();
     await page.locator(`input[name=dx][value="${ids[0]}"]`).check();
@@ -782,7 +782,7 @@ try {
   await askUntil(green.leaveAt);
   await page.locator('.toast', { hasText: 'foi embora sem atendimento' }).first().waitFor();
   if (await page.locator('.qcard', { hasText: green.name }).count()) throw new Error('a patient who left is still in the queue');
-  const waitCase = await page.evaluate(() => { const s = window.__plantao.shift; s.advance(s.endsAt - s.clock); return { dx: s.current.c.diagnosis.correct, cd: s.current.c.conduct.correct, satisfaction: s.satisfaction }; });
+  const waitCase = await page.evaluate(() => { const s = window.__plantao.shift; s.advance(s.endsAt - s.clock); return { dx: s.current.c.diagnosis.options.find((o) => o.kind === 'correct').id, cd: s.current.c.conduct.options.find((o) => o.kind === 'correct').id, satisfaction: s.satisfaction }; });
   if (waitCase.satisfaction >= 100) throw new Error('satisfaction did not drop');
   await page.getByRole('tab', { name: /Decisão/ }).click();
   await page.locator(`input[name=dx][value="${waitCase.dx}"]`).check();
@@ -1019,7 +1019,7 @@ try {
     const s = window.__plantao.shift;
     s.changeSatisfaction(-15, 'impatient', s.encounters[1], { excused: 'system_down' });
     s.advance(s.endsAt - s.clock);
-    return { dx: s.current.c.diagnosis.correct, cd: s.current.c.conduct.correct };
+    return { dx: s.current.c.diagnosis.options.find((o) => o.kind === 'correct').id, cd: s.current.c.conduct.options.find((o) => o.kind === 'correct').id };
   });
   await page.getByRole('tab', { name: /Decisão/ }).click();
   await page.locator(`input[name=dx][value="${evEnd.dx}"]`).check();
@@ -1082,7 +1082,7 @@ try {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/12f-hypothesis.png` });
     await page.locator('[data-step=hypothesis]').click();
     if (await page.evaluate(() => window.__plantao.shift.current.hypothesis)) throw new Error('a hypothesis was recorded with no option picked');
-    const pick = await page.evaluate(() => { const e = window.__plantao.shift.current; return { dx: e.c.diagnosis.correct, spent: e.minutesSpent }; });
+    const pick = await page.evaluate(() => { const e = window.__plantao.shift.current; return { dx: e.c.diagnosis.options.find((o) => o.kind === 'correct').id, spent: e.minutesSpent }; });
     await page.locator(`input[name=hx][value="${pick.dx}"]`).check();
     await page.locator('[data-step=hypothesis]').click();
     const hx = await page.evaluate(() => { const e = window.__plantao.shift.current; return { hx: e.hypothesis, spent: e.minutesSpent - e.time.thinking, actions: e.time.questions + e.time.physical + e.time.orders }; });
@@ -1125,7 +1125,7 @@ try {
   let hxSeen = false;
   const finishRight = async () => {
     await reassessIfNeeded(page);
-    const d = await page.evaluate(() => { const c = window.__plantao.shift.current.c; return { dx: c.diagnosis.correct, cd: c.conduct.correct }; });
+    const d = await page.evaluate(() => { const c = window.__plantao.shift.current.c; return { dx: c.diagnosis.options.find((o) => o.kind === 'correct').id, cd: c.conduct.options.find((o) => o.kind === 'correct').id }; });
     await page.locator(`input[name=dx][value="${d.dx}"]`).check();
     await page.locator(`input[name=cd][value="${d.cd}"]`).check();
     await page.locator('[data-step=finish]').click();
