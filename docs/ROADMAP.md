@@ -107,6 +107,29 @@ Feedback from a playtest of the published v0.1, on desktop and phone. Notes were
 | Phone: a unit tap should bring up the start button; the question asked is hidden with the tab expanded; no way to see an action's cost before tapping; the decision button could be hidden; the doctor's balloon moves around; achievements and how-to-play have no way back | New: P2-18. |
 | More color, more life, less flat 2D, a new design system; on phones the UI is cluttered and not intuitive | New: P2-19, phone first. P2-09 was the first pass. |
 | Past shifts history | New: P3-20. P3-13's stats read from it. |
+| A quick test should take consultation time without always pushing past the target; a long test should send the patient out instead of running the consultation clock | P1-14's third item, with Filipe's rule (comment on the issue). |
+| A trailer with CPR | New: P4-07, an in-game intro. |
+| The answer to a question shows on the left, while players look at the right | New: P2-21. |
+| Cases by unit, with little or no overlap | P6-01, through new cases only. Today UBS and UPA share 10 of UBS's 11 cases. |
+| The scroll to the start button after a unit pick should happen on desktop too | New: P2-22, after P2-18. |
+
+## Releases
+
+Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94/plantao/milestones) named `vX.Y.Z` (P0-09). The milestone decides what a release holds; this table mirrors it, and when the two disagree the milestone wins. When the last issue of a milestone closes, `.github/workflows/release-ready.yml` opens a "Release vX.Y.Z ready" issue and Filipe tags the release (README, "Release schedule"). There are no due dates: a release is ready when its issues are done.
+
+| Release | Theme | Issues |
+| --- | --- | --- |
+| [v0.2.0](https://github.com/FilipeOliveira94/plantao/milestone/1) | 2026-11-29 playtest fixes | P0-08, P1-14, P1-15, P2-13, P2-14, P2-15, P2-16, P3-12, P3-14 |
+| [v0.2.1](https://github.com/FilipeOliveira94/plantao/milestone/2) | Phone, rewards, lives and small fixes | P2-17, P2-18, [P2-20](https://github.com/FilipeOliveira94/plantao/issues/164), P2-21, P2-22, P3-20, P4-07 |
+| [v0.3.0](https://github.com/FilipeOliveira94/plantao/milestone/3) | Keep the player | P3-03, P3-04, P3-05, P3-09, P3-10, P3-17, P3-18 |
+| [v0.4.0](https://github.com/FilipeOliveira94/plantao/milestone/4) | New look and place | P2-19, P4-02, P4-03, P4-04 |
+| [v0.5.0](https://github.com/FilipeOliveira94/plantao/milestone/5) | Endless cases | P3-11, P3-15, P7-05 |
+
+- Content that moves at review pace (P3-06, P3-19, P6-01, P6-08, and [P1-16](https://github.com/FilipeOliveira94/plantao/issues/165)) has no milestone: it ships in the first release tagged after it merges and never holds one back.
+- v0.5.0 waits on P7-05, which needs P6-01 and P7-01.
+- The public release is a change of scope, not a version: it waits for P0-07 and the lawyer items in `docs/LEGAL-REVIEW.md`. v1.0.0 needs every case reviewed by a physician (`docs/REVIEW-STATUS.md`).
+- Not scheduled: P3-07, P3-13, P3-16, P5, P6-02 to P6-07, P7-01 to P7-04, P7-06 and P7-07.
+- A new issue joins a milestone only when Filipe picks one.
 
 ## P0: Foundations
 
@@ -120,6 +143,7 @@ Feedback from a playtest of the published v0.1, on desktop and phone. Notes were
 | [P0-06](https://github.com/FilipeOliveira94/plantao/issues/122) | Content rules from the legal review | `docs/MEDICAL-CONTENT.md` gets the rules from `docs/LEGAL-REVIEW.md`: fictional people with no identifying detail, minors included; generic (DCB) drug names, no brands; references cited, never copied (no tables, figures or flowcharts); no Manchester flowcharts; no official logos. A sweep of the current cases; an optional validator check for brand names. | Hi/Hi | Sm/Sm | P0-03, P1-10 |
 | [P0-07](https://github.com/FilipeOliveira94/plantao/issues/123) | Age rating for the web build | Find which self-classification route (Portaria MJSP 502/2021 art. 45) applies to a free web game outside app stores, and what Portaria 1.048/2025 changes; if a rating is due, show it. Needs a lawyer or the Ministry's answer. Each issuer's official site (MJSP, ANPD, INPI, BVS/MS…) counts as a primary source. Merges before any public release or advertising; not needed for the private release (P0-04). | Hi/- | Sm/- | P0-03 |
 | [P0-08](https://github.com/FilipeOliveira94/plantao/issues/139) | Separate dev and production deploys | Production on GitHub Pages serves the latest release only, built from a version tag that only Filipe pushes; a merge to `main` updates a dev build at its own URL (sub-path or second target, settled in the plan) with a "dev" badge and the commit, and saves that do not collide. README documents cutting a release and rolling back. P5-02 replaces it on Cloudflare. | Hi/Hi | Md/Md | none |
+| [P0-09](https://github.com/FilipeOliveira94/plantao/issues/168) | Release schedules | Each planned release is a `vX.Y.Z` milestone, mirrored in "Releases" above. When a milestone's last issue closes, a workflow opens a "Release vX.Y.Z ready" issue with its issues and the tag commands; Filipe still pushes the tag. No due dates. | Med/- | Md/- | P0-08 |
 
 ## P1: A fair core loop with consequences
 
@@ -138,7 +162,7 @@ Feedback from a playtest of the published v0.1, on desktop and phone. Notes were
 | [P1-11](https://github.com/FilipeOliveira94/plantao/issues/94) | Real-time shift clock | The shift clock also ticks in real time during play, so thinking costs time as well as actions. Real time counts against the consultation budget and the patience of waiting patients. Pauses in the menu, on feedback and on a pause button; "Aguardar próximo" fast-forwards. A simulated moderate player sees every patient within 15 real minutes; a slow one runs out of shift. The E2E test controls the clock. The P2-03 feedback breakdown gains a "thinking" share: consultation time not spent on actions. | Med/Med | Md/Md | P1-06 |
 | [P1-12](https://github.com/FilipeOliveira94/plantao/issues/95) | Time-critical windows in clock time | Retune each case's `timeCritical` window as clock time that includes thinking, reachable with moderate effort. Real clinical times stay in the case and feedback text as teaching content; update `docs/MEDICAL-CONTENT.md`. Cases stay "pending" in `REVIEW-STATUS.md`. | Hi/Hi | Sm/Sm | P1-11 |
 | [P1-13](https://github.com/FilipeOliveira94/plantao/issues/96) | Waiting penalty in scaled minutes | The case score's waiting penalty compares the first-contact wait, in internal minutes and net of P1-09's `excusedWait`, with P1-06's `impatienceAt` instead of the shown Manchester target. A moderate player who sees patients in priority order is not penalized; a patient left well past target is. Unit tests cover each priority at, just past and well past the scaled target. | Med/Med | Sm/Sm | P1-06 |
-| [P1-14](https://github.com/FilipeOliveira94/plantao/issues/140) | Waiting and test-time rule gaps | A fast-forward is always offered when the room is free and nothing can be done; patients whose results are ready lose patience and can leave, with their own threshold; quick (point-of-care) tests no longer eat most of a consultation target (the plan picks the rule with Filipe). | Med/- | Md/- | P1-06, P1-11 |
+| [P1-14](https://github.com/FilipeOliveira94/plantao/issues/140) | Waiting and test-time rule gaps | A fast-forward is always offered when the room is free and nothing can be done; patients whose results are ready lose patience and can leave, with their own threshold; quick (point-of-care) tests no longer eat most of a consultation target. Filipe's rule (2026-11-29): a quick test counts on the consultation, with game times short enough that one test doesn't push a typical consultation past its target; a long test suggests sending the patient out, and a wait in the room for it counts as if they had gone (shift time passes, consultation time doesn't). | Med/- | Md/- | P1-06, P1-11 |
 | [P1-15](https://github.com/FilipeOliveira94/plantao/issues/141) | Scores and achievements that reflect mistakes | A case with wrong diagnosis and management earns little (the plan brings a table of example cases and their XP for approval); the closing bonus follows the shift's results; satisfaction is renamed and explained as being about waiting; shift-wide badges unlock only with no unseen patients. Saves keep their XP. | Med/- | Md/- | none |
 
 ## P2: A clear shift screen
@@ -164,6 +188,8 @@ Feedback from a playtest of the published v0.1, on desktop and phone. Notes were
 | [P2-17](https://github.com/FilipeOliveira94/plantao/issues/146) | Instant reward on a right answer | A reveal on finishing a right case (stars, count-up, sounds), a streak in the shift, level-up and badge moments. The plan picks from the issue's suggestions with Filipe. Nothing rewards before the finish. | Lo/- | Md/- | none |
 | [P2-18](https://github.com/FilipeOliveira94/plantao/issues/147) | Phone playtest fixes | A unit tap brings up the start button; the latest question stays in view; action costs visible on touch; the decision button hidden or compact; speech balloons anchored; back buttons on achievements and how-to-play. E2E at a phone viewport. | Lo/- | Md/- | P2-10 |
 | [P2-19](https://github.com/FilipeOliveira94/plantao/issues/148) | Design system v2, phone first | A written design system (more color, depth instead of flat 2D, type, components, motion), approved before code, applied from the phone layout up to cut clutter: tokens and components, then each screen. The plan says whether to split. | Lo/- | Lg/- | P2-09, P2-10, P2-11, P2-18 |
+| [P2-21](https://github.com/FilipeOliveira94/plantao/issues/169) | The latest answer where the player is looking | The latest question and its answer show in the chart next to the question list, on every layout, not only in the stage balloons on the left. Reuses P2-18's element on phones. | Lo/- | Sm/- | none |
+| [P2-22](https://github.com/FilipeOliveira94/plantao/issues/170) | Scroll to the start button on desktop too | After a unit pick, the start button scrolls into view on every layout when it is below the fold, as P2-18 does on phones. | Lo/- | Sm/- | P2-18 |
 
 ## P3: Progress and reasons to come back
 
@@ -200,6 +226,7 @@ Feedback from a playtest of the published v0.1, on desktop and phone. Notes were
 | [P4-04](https://github.com/FilipeOliveira94/plantao/issues/40) | Small-town units | Add units outside state capitals (a rural health post, a small-town hospital) with the resources they would really have. | Med/- | Sm/- | P4-03 |
 | [P4-05](https://github.com/FilipeOliveira94/plantao/issues/41) | Background music per unit | An original chiptune track per unit, synthesized with WebAudio, with rainy versions (the music plus rain) and a volume control. Replaced the first scope (rain, fans, PICU monitors, waiting-room noise) at Filipe's request. | Lo/Lo | Sm/Sm | none |
 | [P4-06](https://github.com/FilipeOliveira94/plantao/issues/75) | Fictional unit names | Units keep their real city and state but get invented names; today three use real neighborhoods and may match real services, and "Hospital Universitário" in Porto Alegre may read as a real one. The rule goes in the docs so new units follow it. Runs before P0-04 (`docs/LEGAL-REVIEW.md`). | Lo/Lo | Sm/Sm | none |
+| [P4-07](https://github.com/FilipeOliveira94/plantao/issues/171) | In-game intro trailer, ending on CPR | A few seconds of a shift in the game's own Canvas scene (arrival, waiting room, consultation) ending on a team doing CPR, drawn as current guidelines describe it, with the guideline cited. Plays on the first visit, replays from a button, skippable, a still frame under reduced motion. | Med/- | Md/- | none |
 
 ## P5: Online features (need the backend decision)
 
@@ -216,7 +243,7 @@ Feedback from a playtest of the published v0.1, on desktop and phone. Notes were
 
 | ID | Issue | Scope | Expected/Seen Risk | Expected/Seen Size | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| [P6-01](https://github.com/FilipeOliveira94/plantao/issues/48) | Twenty cases per specialty | 12 more for internal medicine, 12 for pediatrics, 13 for PICU, in PRs of up to 4 cases. Internal medicine includes cases whose right disposition is transfer. | Hi/- | Md/- | P1-02 |
+| [P6-01](https://github.com/FilipeOliveira94/plantao/issues/48) | Twenty cases per specialty | 12 more for internal medicine, 12 for pediatrics, 13 for PICU, in PRs of up to 4 cases. Internal medicine includes cases whose right disposition is transfer. New cases are written for specific units, so each unit's pool overlaps little or not at all with the others; existing cases keep their settings (Filipe, 2026-11-29). | Hi/- | Md/- | P1-02 |
 | [P6-02](https://github.com/FilipeOliveira94/plantao/issues/49) | Diagnosis by search | The player types and picks from a diagnosis list instead of choosing among five options, which removes recognition cues. Needs a curated diagnosis list. | Hi/- | Md/- | P1-03 |
 | [P6-03](https://github.com/FilipeOliveira94/plantao/issues/50) | Structured prescribing | Drug, dose and route form with weight-based checks for pediatric cases. | Hi/- | Lg/- | none |
 | [P6-04](https://github.com/FilipeOliveira94/plantao/issues/51) | Follow-ups across shifts | The same patient returns in a later shift; "patients under follow-up" persist in the save. | Hi/- | Lg/- | P3-01 |

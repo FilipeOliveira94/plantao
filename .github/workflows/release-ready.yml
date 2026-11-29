@@ -1,0 +1,41 @@
+# Release schedules (P0-09): when the last issue of a vX.Y.Z milestone closes, open a "Release vX.Y.Z ready"
+# issue for Filipe. It never tags or deploys: only Filipe pushes release tags (README, "Cut a release").
+name: Release ready
+
+on:
+  issues:
+    # demilestoned: taking an open issue out of a milestone can leave it with none open
+    types: [closed, demilestoned]
+  workflow_dispatch:
+    inputs:
+      milestone:
+        description: Milestone to check (vX.Y.Z)
+        required: true
+
+permissions:
+  contents: read
+  issues: write
+
+# One run per milestone at a time, so two issues closing together cannot post two notices. A waiting run that
+# GitHub drops is replaced by a newer one for the same milestone, which checks it again.
+concurrency:
+  group: release-ready-${{ github.event.milestone.title || github.event.issue.milestone.title || inputs.milestone }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || github.event.milestone || github.event.issue.milestone
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check the milestone
+        run: node tools/release-ready.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MILESTONE: ${{ inputs.milestone }}
