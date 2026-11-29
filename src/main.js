@@ -1197,8 +1197,8 @@ function footerFor(enc) {
     pend && !shift.over ? h('button', { class: 'btn', 'data-step': 'send-wait', onclick: () => sendToWait(enc) }, `🪑 Aguardar na recepção (volta às ${clockAt(Math.min(Math.max(...pending.map(([, r]) => r.readyAt)), shift.endsAt))})`) : null,
     h('span', { class: 'spacer', style: { flex: 1 } }),
     // the Decisão tab is where it leads, so it hides there (P2-14); phones show a shorter label
-    tab === 'decision' ? null : h('button', { class: 'btn', 'data-step': 'decide', 'aria-label': 'Diagnóstico e conduta', onclick: () => { tab = 'decision'; renderChart(); } },
-      h('span', { class: 'lbl-long' }, 'Diagnóstico e conduta →'), h('span', { class: 'lbl-short', 'aria-hidden': 'true' }, 'Decisão →')),
+    tab === 'decision' ? null : h('button', { class: 'btn', 'data-step': 'decide', onclick: () => { tab = 'decision'; renderChart(); } },
+      h('span', { class: 'lbl-long' }, 'Diagnóstico e conduta →'), h('span', { class: 'lbl-short' }, 'Decisão →')),
   );
 }
 
@@ -1254,7 +1254,7 @@ function paneFor(enc) {
       );
     });
     const list = h('div', { class: 'test-cats' });
-    const fill = () => mount(list, testQuery.trim() ? null : expandAllButton(fill), testGroups(enc));
+    const fill = () => mount(list, testQuery.trim() ? null : expandAllButton(list, fill), testGroups(enc));
     fill();
     return [
       hypothesisPanel(enc),
@@ -1325,14 +1325,14 @@ function returnNote(enc) {
 }
 
 // "Expandir tudo / Recolher tudo" (P2-14): opens or closes every group, and the choice is the default for the next patient
-function expandAllButton(fill) {
+function expandAllButton(list, fill) {
   const open = Boolean(state.settings.testsExpanded);
   return h('button', { class: 'btn ghost small expand-all', 'data-focus': 'expand-all',
     onclick: () => {
       state.settings.testsExpanded = !open; save(state);
       openTestCats.clear();
       if (!open) EXAM_CATS.forEach((cat) => openTestCats.add(cat));
-      fill();
+      keepFocus(list, fill); // the button is redrawn: focus stays on it (P2-11)
     } }, open ? '▴ Recolher tudo' : '▾ Expandir tudo');
 }
 

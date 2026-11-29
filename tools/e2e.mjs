@@ -841,6 +841,7 @@ try {
     }
     await page.getByRole('button', { name: 'Expandir tudo' }).click();
     if (await page.locator('.test-cat:not([open])').count()) throw new Error('P2-14: "Expandir tudo" left a group closed');
+    if (await page.evaluate(() => document.activeElement?.dataset.focus) !== 'expand-all') throw new Error('P2-14: "Expandir tudo" lost the focus');
     if (await page.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)).settings.testsExpanded) !== true) throw new Error('P2-14: "Expandir tudo" not saved');
     // order the first test of the last group, scrolled into view low in the list
     const last = page.locator('.test-cat').last();
