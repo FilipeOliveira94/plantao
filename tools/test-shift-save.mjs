@@ -124,13 +124,33 @@ test('play after a restore goes exactly as it would have without the reload', ()
 test('every field of Shift and Encounter is saved or rebuilt on restore', () => {
   // a new field fails here until shift-save.js handles it (and SNAPSHOT_FORMAT is bumped)
   const SHIFT = ['unit', 'unitType', 'specialty', 'rnd', 'clock', 'realMs', 'labExtra', 'effects', 'messages', 'results', 'satisfaction',
-    'satisfactionLog', 'lostSpans', 'waitRnd', 'deterioration', 'optionRnd', 'encounters', 'eventRnd', 'pendingEvents', 'current'];
+    'satisfactionLog', 'lostSpans', 'waitRnd', 'deterioration', 'optionRnd', 'encounters', 'eventRnd', 'pendingEvents', 'current',
+    'splinsOn', 'maxSplins', 'splins', 'splinLog', 'walkedOut'];
   const ENC = ['base', 'c', 'deterioratedAt', 'unitType', 'asked', 'examined', 'requested', 'minutesSpent', 'time', 'roomSpans', 'roomWaits',
     'arrivedAt', 'firstSeenAt', 'status', 'impatient', 'leftAt', 'log', 'hypothesis', 'dxOptions', 'cdOptions', '_resume', '_tabs'];
   const s = playedShift();
   assert.deepEqual(Object.keys(s).sort(), [...SHIFT].sort());
   for (const e of s.encounters) for (const k of Object.keys(e)) assert.ok(ENC.includes(k), `Encounter.${k}`);
-  assert.equal(SNAPSHOT_FORMAT, 1);
+  assert.equal(SNAPSHOT_FORMAT, 2);
+});
+
+test('Splins and a walk-out survive a reload (P2-20)', () => {
+  const s = playedShift();
+  s.changeSplins(-1, 'case', s.results[0].enc);
+  const back = reload(s);
+  assert.deepEqual([back.shift.splins, back.shift.maxSplins, back.shift.splinsOn, back.shift.walkedOut], [s.splins, s.maxSplins, true, null]);
+  assert.equal(back.shift.splinLog[0].enc, back.shift.results[0].enc);
+  s.changeSplins(-5, 'left', s.encounters[1]);
+  assert.ok(s.walkedOut && !s.current);
+  const out = reload(s);
+  assert.deepEqual(out.shift.walkedOut, s.walkedOut);
+  assert.ok(out.shift.done);
+  assert.deepEqual(dump(out.shift), dump(s));
+  // a format 1 snapshot (before Splins) is dropped
+  const old = json(snapshotShift(playedShift()));
+  old.format = 1;
+  delete old.splins; delete old.splinLog;
+  assert.equal(restoreShift(old), null);
 });
 
 test('a worsened patient comes back worsened, with the same option order', () => {
@@ -204,6 +224,11 @@ test('a snapshot that cannot be trusted is dropped', () => {
     'long text': (x) => { x.messages.push('x'.repeat(10_000)); },
     'unknown log entry': (x) => { x.encounters[cur].log.push({ kind: 'z', id: 'x' }); },
     'choice not an option': (x) => { x.view = { tab: 'decision', decision: { dx: 'nope', cd: null, hx: null } }; },
+    'Splins past the maximum': (x) => { x.splins.left = x.splins.max + 1; },
+    'no Splins but no walk-out': (x) => { x.splins.left = 0; },
+    'a walk-out with Splins left': (x) => { x.splins.walkedOut = { at: 10 }; },
+    'Splins missing': (x) => { delete x.splins; },
+    'unknown Splin reason': (x) => { x.splinLog.push({ delta: -1, reason: 'luck', at: 1, enc: 0 }); },
     'odd tab name': (x) => { x.view = { tab: '<script>', decision: { dx: null, cd: null, hx: null } }; },
   };
   for (const [name, edit] of Object.entries(bad)) {

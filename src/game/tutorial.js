@@ -15,6 +15,7 @@ const PROMPTS = {
   'tab:triage': [
     'Comece pela triagem: queixa, sinais vitais e cor de risco.',
     'Repare no relógio no alto e na barra da consulta: cada pergunta, exame e pedido gasta tempo do plantão.',
+    'Ao lado, as gemas são os seus Splins, as "vidas" do plantão. Um caso errado (diagnóstico ou conduta) ou um paciente que vai embora sem atendimento custa um; um caso certo devolve um. Se chegarem a zero, o coordenador assume o plantão e você sai. No tutorial nenhum Splin é perdido nem ganho.',
     'Quando terminar de ler, abra a aba Anamnese.',
   ],
   'tab:history': [
@@ -66,14 +67,17 @@ const PROMPTS = {
   later: ['Chegou um paciente novo. Responda ao aviso.'],
 };
 
+const SPLIN_NOTE = 'Num plantão normal, a nota também mostra os Splins: −1 por caso errado, +1 por caso certo, sem mudança num acerto parcial (diagnóstico aceitável com a conduta certa). No tutorial eles não mudam.';
 const FEEDBACK_FIRST = [
   'Esta é a sua nota: estrelas, pontos e o que o caso ensina. Leia com calma.',
   'Os pontos viram XP. Com XP você sobe de nível, e os primeiros níveis desbloqueiam novas unidades (hospital, UTI pediátrica).',
+  SPLIN_NOTE,
   'Quando terminar, siga em frente.',
 ];
 const FEEDBACK_REPLAY = [
   'Esta é a sua nota: estrelas, pontos e o que o caso ensina. Leia com calma.',
   'Você já concluiu o tutorial antes, então desta vez ele não dá XP.',
+  SPLIN_NOTE,
   'Quando terminar, siga em frente.',
 ];
 

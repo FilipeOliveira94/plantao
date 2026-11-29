@@ -47,6 +47,23 @@
   --gold-soft: #fff7e0;
   --gold-glow: rgba(227, 179, 65, .6);
   --gold-halo: rgba(227, 179, 65, .35);
+  /* Splin gem (P2-20, src/ui/splin.js): a round pastel brilliant, lit from the top left */
+  --splin-table: #cfe9ff;
+  --splin-light: #e9f4ff;
+  --splin-mid: #c9b8f2;
+  --splin-dark: #ab97e3;
+  --splin-shine: #ffffff;
+  --splin-edge: #6f63a8;
+  --splin-empty: #8a929c;     /* a spent gem's outline: 3:1 or more on the top bar */
+  /* the coordinator, Claudio (P2-20, src/ui/coordinator.js) */
+  --claudio-skin: #e2b48f;
+  --claudio-hair: #4a3a30;
+  --claudio-shirt: #f3f5f8;
+  --claudio-collar: #dfe4ea;
+  --claudio-tie: #2f4f7a;
+  --claudio-line: #3b3633;
+  --claudio-board: #9a6b3f;
+  --claudio-paper: #fdfcf7;
   --doc-soft: #fffbe9;
 
   /* clock face (dark) */
@@ -376,6 +393,61 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .level-new { display: inline-block; white-space: nowrap; margin-left: var(--sp-2); padding: 1px var(--sp-2); border-radius: var(--r-pill); background: var(--gold-soft); color: var(--ink); font-size: var(--fs-xs); }
 .level-pop { animation: level-pop .9s ease-out; border-radius: 8px; }
 @keyframes level-pop { 0% { box-shadow: 0 0 0 0 var(--gold-glow); } 40% { box-shadow: 0 0 0 8px var(--gold-halo); transform: scale(1.03); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* Splins (P2-20): the shift's lives on the top bar, a gem per Splin; spent ones are a grey outline */
+.chip.splins { display: inline-flex; align-items: center; gap: 2px; padding-inline: var(--sp-2); }
+.splin { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; }
+.splin svg { display: block; width: 100%; height: 100%; }
+.splin .g-table { fill: var(--splin-table); }
+.splin .g-light { fill: var(--splin-light); }
+.splin .g-mid { fill: var(--splin-mid); }
+.splin .g-dark, .splin .g-girdle { fill: var(--splin-dark); }
+.splin .g-shine { fill: var(--splin-shine); }
+.splin .g-edge { fill: none; stroke: var(--splin-edge); stroke-width: 1; stroke-linejoin: round; }
+.splin.empty :is(polygon, path, .g-girdle) { fill: transparent; }
+.splin.empty .g-edge { stroke: var(--splin-empty); stroke-dasharray: 2 1.5; }
+.chip.splins.low { box-shadow: inset 0 0 0 1px var(--danger); }
+.splin.fx-loss { animation: splin-loss .6s ease-out; }
+.splin.fx-gain { animation: rv-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes splin-loss { 0% { transform: scale(1.3) rotate(0); } 40% { transform: scale(1.1) rotate(-12deg); } 100% { transform: none; } }
+/* a harmful management: the whole meter shakes and flashes red */
+.chip.splins.fx-harmful { animation: splin-shake .5s ease-in-out 2, splin-flash 1s ease-out; }
+@keyframes splin-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes splin-flash { 0%, 40% { background: var(--danger-soft); box-shadow: 0 0 0 3px var(--danger); } }
+.splin-note { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); margin: var(--sp-2) 0; }
+.splin-note.loss b { color: var(--danger-ink); }
+.splin-note.harmful { padding: var(--sp-1) var(--sp-2); border-radius: var(--r-md); background: var(--danger-soft); }
+.splin-note.harmful b { color: var(--ink); }
+.splin-out { font-weight: var(--fw-bold); }
+.walkout-note { padding: var(--sp-2) var(--sp-3); border-left: 4px solid var(--danger); border-radius: var(--r-md); background: var(--warning-soft); }
+
+/* the coordinator's walk-out card (P2-20) */
+.popup.coordinator { border-left-color: var(--danger); max-width: 560px; }
+.coordinator-body { display: flex; gap: var(--sp-3); align-items: flex-start; }
+.coordinator-art { flex: 0 0 96px; }
+.coordinator-art svg { display: block; width: 96px; height: auto; }
+.coordinator-tag { background: var(--danger-soft); }
+.coordinator-name { margin: var(--sp-2) 0 var(--sp-1); }
+.coordinator-text { font-style: italic; }
+.coordinator-art .c-skin { fill: var(--claudio-skin); }
+.coordinator-art .c-neck { fill: var(--claudio-skin); }
+.coordinator-art .c-hair { fill: var(--claudio-hair); }
+.coordinator-art .c-shirt { fill: var(--claudio-shirt); stroke: var(--claudio-line); stroke-width: 1; }
+.coordinator-art .c-collar { fill: var(--claudio-collar); }
+.coordinator-art .c-tie { fill: var(--claudio-tie); }
+.coordinator-art .c-badge { fill: var(--accent); }
+.coordinator-art .c-glass { fill: var(--claudio-paper); fill-opacity: .4; stroke: var(--claudio-line); stroke-width: 1.4; }
+.coordinator-art .c-line, .coordinator-art .c-brow { fill: none; stroke: var(--claudio-line); stroke-width: 1.6; stroke-linecap: round; }
+.coordinator-art .c-board { fill: var(--claudio-board); }
+.coordinator-art .c-paper { fill: var(--claudio-paper); }
+.coordinator-art .c-mark { fill: var(--danger); }
+.coordinator-art .c-alert { transform-box: fill-box; transform-origin: center; animation: c-alert 0.8s ease-in-out infinite alternate; }
+.coordinator-art .c-alert-r { animation-delay: .4s; }
+@keyframes c-alert { from { transform: scale(.85); opacity: .6; } to { transform: scale(1.1); opacity: 1; } }
+@media (max-width: 520px) {
+  .coordinator-body { flex-direction: column; align-items: center; }
+  .coordinator-art { flex-basis: auto; }
+}
 
 /* dev build of main (P0-08): a small fixed tag, out of the way of the game */
 .build-badge { position: fixed; right: 8px; bottom: 8px; z-index: 55; padding: 2px var(--sp-2); border-radius: var(--r-md); background: var(--ink); color: var(--ink-inverse); font-size: var(--fs-xs); font-family: ui-monospace, monospace; opacity: .85; pointer-events: none; }

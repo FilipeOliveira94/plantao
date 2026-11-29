@@ -335,8 +335,12 @@ export const RESULTS_BONUS = 50;
 /** A case resolved for the closing bonus: the right management with a correct or acceptable diagnosis. */
 export const resolvedCase = (r) => !!r.cdOk && !!(r.dxOk || r.dxAcceptable);
 
+/** The badges that judge the whole shift (P1-15): withheld by unseen patients and by a walk-out (P2-20). */
+export const SHIFT_WIDE_BADGES = ['perfect_shift', 'primum_non_nocere'];
+
 /** Applies the end-of-shift result. Returns newly earned badges, the badges an unseen patient withheld
- *  (`blocked`, only those the player does not own yet) and the parts of the closing bonus. */
+ *  (`blocked`, only those the player does not own yet) and the parts of the closing bonus. After a walk-out (P2-20)
+ *  the bonus is 0 and the shift-wide badges (SHIFT_WIDE_BADGES) are neither given nor listed as blocked. */
 export function applyShift(state, shift) {
   const earned = [];
   const blocked = [];
@@ -347,12 +351,15 @@ export function applyShift(state, shift) {
   const rs = shift.results.map((r) => r.result);
   // unseen() also lists the patients who gave up and left
   const unseen = shift.unseen().length;
+  // the coordinator took over (P2-20): no closing bonus and no shift-wide badges; finished cases keep their XP
+  const walkedOut = !!shift.walkedOut;
   // badges that judge the whole shift need every patient seen (P1-15)
   const shiftWide = {
     perfect_shift: rs.length > 0 && rs.every((r) => r.stars === 3),
     primum_non_nocere: rs.length > 0 && rs.every((r) => !r.harmful),
   };
-  for (const [id, met] of Object.entries(shiftWide)) {
+  for (const id of walkedOut ? [] : SHIFT_WIDE_BADGES) {
+    const met = shiftWide[id];
     if (!met) continue;
     if (!unseen) give(id);
     else if (!state.badges.includes(id)) blocked.push({ id, unseen });
@@ -370,7 +377,7 @@ export function applyShift(state, shift) {
   // losses a random event caused (P1-09) are shown but do not count in the bonus
   const gradedSatisfaction = shift.gradedSatisfaction ?? satisfaction;
   const satisfactionBonus = satisfactionXp(gradedSatisfaction);
-  const bonus = Math.max(0, resultsBonus + 10 * rs.filter((r) => r.stars === 3).length - unseenPenalty + satisfactionBonus);
+  const bonus = walkedOut ? 0 : Math.max(0, resultsBonus + 10 * rs.filter((r) => r.stars === 3).length - unseenPenalty + satisfactionBonus);
   state.xp += bonus;
-  return { earned, blocked, bonus, seen, resolved, resultsBonus, unseen, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus };
+  return { earned, blocked, bonus, walkedOut, seen, resolved, resultsBonus, unseen, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus };
 }

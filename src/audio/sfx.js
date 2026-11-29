@@ -55,6 +55,12 @@ export const sfx = {
   // the reward reveal (P2-17): a rising note per star, a tick per score line, the "certeiro" stamp, the streak
   star(n = 1) { const f = [784, 988, 1175][n - 1] ?? 1175; tone(f, { dur: 0.16, type: 'triangle', vol: 0.35 }); tone(f * 2, { at: 0.04, dur: 0.1, vol: 0.12 }); },
   gain() { tone(1318, { dur: 0.07, vol: 0.18 }); },
+  // Splins (P2-20): a gem back on a right case; a gem breaking (harder for a harmful management)
+  splin() { [1568, 2093].forEach((f, i) => tone(f, { at: i * 0.06, dur: 0.14, type: 'triangle', vol: 0.25 })); },
+  crack(hard = false) {
+    tone(hard ? 1400 : 1700, { dur: 0.05, type: 'square', vol: 0.12, slide: -900 });
+    tone(hard ? 160 : 260, { at: 0.05, dur: hard ? 0.4 : 0.2, type: 'sawtooth', vol: hard ? 0.24 : 0.14, slide: -80 });
+  },
   loss() { tone(196, { dur: 0.14, type: 'triangle', vol: 0.22, slide: -30 }); },
   stamp() { tone(90, { dur: 0.12, type: 'square', vol: 0.25, slide: -40 }); [523, 659, 784].forEach((f) => tone(f, { at: 0.08, dur: 0.4, type: 'triangle', vol: 0.22 })); },
   streak() { [880, 1175].forEach((f, i) => tone(f, { at: i * 0.07, dur: 0.12, type: 'square', vol: 0.12 })); },
