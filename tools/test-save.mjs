@@ -166,3 +166,11 @@ test('the "Expandir tudo" setting (P2-14) round-trips, and an older save without
   assert.equal(parseImport(exportSave(on)).state.settings.testsExpanded, true);
   assert.equal(fromStored(JSON.stringify({ ...V1, version: 3 })).settings.testsExpanded ?? false, false);
 });
+
+test('a v3 save keeps its XP, badges and stars on load (P1-15 changes scoring, not saved progress)', () => {
+  const v3 = { ...V1, version: 3, tutorial: 'done', badges: ['first_shift', 'primum_non_nocere', 'perfect_shift'] };
+  const s = fromStored(JSON.stringify(v3));
+  assert.equal(s.xp, V1.xp);
+  assert.deepEqual(s.badges, v3.badges);
+  assert.deepEqual(s.cases, V1.cases);
+});

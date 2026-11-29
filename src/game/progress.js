@@ -42,8 +42,8 @@ export const BADGES = {
   time_is_muscle: { icon: '❤️‍🔥', name: 'Tempo é músculo', desc: 'IAM com supra conduzido dentro da janela crítica.' },
   golden_hour: { icon: '⏱️', name: 'Hora de ouro', desc: 'Choque séptico pediátrico tratado dentro da janela.' },
   sentinel: { icon: '🚨', name: 'Sentinela', desc: 'Encontrou todos os itens-chave de um caso.' },
-  perfect_shift: { icon: '⭐', name: 'Plantão perfeito', desc: 'Três estrelas em todos os pacientes de um plantão.' },
-  primum_non_nocere: { icon: '🛡️', name: 'Primum non nocere', desc: 'Plantão inteiro sem conduta danosa.' },
+  perfect_shift: { icon: '⭐', name: 'Plantão perfeito', desc: 'Três estrelas em todos os pacientes de um plantão, sem ninguém sem atendimento.' },
+  primum_non_nocere: { icon: '🛡️', name: 'Primum non nocere', desc: 'Plantão inteiro sem conduta danosa, sem ninguém sem atendimento.' },
   longitudinal: { icon: '🔁', name: 'Cuidado longitudinal', desc: 'Concluiu um atendimento de retorno.' },
   around_brazil: { icon: '🗺️', name: 'Rodou o Brasil', desc: 'Deu plantão em 3 estados diferentes.' },
   marathoner: { icon: '🏃', name: 'Maratonista', desc: 'Concluiu 10 plantões.' },
@@ -256,30 +256,49 @@ export function applyCase(state, caseData, result) {
   return earned;
 }
 
-/** Applies the end-of-shift result. Returns newly earned badges. */
 // XP taken from the closing bonus for each patient not seen by the end of the shift.
 export const UNSEEN_PENALTY = 30;
+// The closing bonus's share for results (P1-15): this many XP times the share of seen patients resolved.
+export const RESULTS_BONUS = 50;
+/** A case resolved for the closing bonus: the right management with a correct or acceptable diagnosis. */
+export const resolvedCase = (r) => !!r.cdOk && !!(r.dxOk || r.dxAcceptable);
 
+/** Applies the end-of-shift result. Returns newly earned badges, the badges an unseen patient withheld
+ *  (`blocked`, only those the player does not own yet) and the parts of the closing bonus. */
 export function applyShift(state, shift) {
   const earned = [];
+  const blocked = [];
   const give = (id) => { if (!state.badges.includes(id)) { state.badges.push(id); earned.push(id); } };
   state.shifts += 1;
   if (!state.states.includes(shift.unit.uf)) state.states.push(shift.unit.uf);
   give('first_shift');
   const rs = shift.results.map((r) => r.result);
+  // unseen() also lists the patients who gave up and left
   const unseen = shift.unseen().length;
-  if (rs.length && !unseen && rs.every((r) => r.stars === 3)) give('perfect_shift');
-  if (rs.length && rs.every((r) => !r.harmful)) give('primum_non_nocere');
+  // badges that judge the whole shift need every patient seen (P1-15)
+  const shiftWide = {
+    perfect_shift: rs.length > 0 && rs.every((r) => r.stars === 3),
+    primum_non_nocere: rs.length > 0 && rs.every((r) => !r.harmful),
+  };
+  for (const [id, met] of Object.entries(shiftWide)) {
+    if (!met) continue;
+    if (!unseen) give(id);
+    else if (!state.badges.includes(id)) blocked.push({ id, unseen });
+  }
   if (state.states.length >= 3) give('around_brazil');
   if (state.shifts >= 10) give('marathoner');
-  // patients left unseen at the end cost XP from the closing bonus, never below zero;
-  // shift satisfaction (P1-06) adds or takes a little from the same bonus, never from a case's score
+  // the closing bonus follows the results: RESULTS_BONUS × the share of seen patients resolved, plus 10 per
+  // 3-star case. Patients left unseen cost UNSEEN_PENALTY each, never below zero; shift satisfaction (P1-06)
+  // adds or takes a little from the same bonus, never from a case's score
+  const seen = rs.length;
+  const resolved = rs.filter(resolvedCase).length;
+  const resultsBonus = seen ? Math.round((RESULTS_BONUS * resolved) / seen) : 0;
   const unseenPenalty = UNSEEN_PENALTY * unseen;
   const satisfaction = shift.satisfaction ?? 100;
   // losses a random event caused (P1-09) are shown but do not count in the bonus
   const gradedSatisfaction = shift.gradedSatisfaction ?? satisfaction;
   const satisfactionBonus = satisfactionXp(gradedSatisfaction);
-  const bonus = Math.max(0, 50 + 10 * rs.filter((r) => r.stars === 3).length - unseenPenalty + satisfactionBonus);
+  const bonus = Math.max(0, resultsBonus + 10 * rs.filter((r) => r.stars === 3).length - unseenPenalty + satisfactionBonus);
   state.xp += bonus;
-  return { earned, bonus, unseen, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus };
+  return { earned, blocked, bonus, seen, resolved, resultsBonus, unseen, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus };
 }
