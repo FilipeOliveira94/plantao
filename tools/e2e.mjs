@@ -129,6 +129,7 @@ try {
     await page.keyboard.press('Escape');
     await page.locator('.menu').getByRole('button', { name: /Como jogar/ }).click();
     const help = await page.locator('.modal-back').textContent();
+    if (/choosing wisely/i.test(help)) throw new Error('"Como jogar" must not say "Choosing Wisely" (P2-13)');
     if (!help.includes('classificação de risco') || help.includes('Manchester')) throw new Error('"Como jogar" must say "classificação de risco" without Manchester');
     await page.keyboard.press('Escape');
     if (await page.locator('.modal-back').count()) throw new Error('a modal stayed open');
@@ -168,8 +169,19 @@ try {
     const before = await page.evaluate(() => window.__plantao.shift.clock);
     await page.getByRole('tab', { name: /Exame físico/ }).click();
     await page.locator('.pane .opt').first().click();
+    // the guided shift opens the Exames tab before the decision (P2-13)
+    await expectStep('tab:tests', 'tutorial tests');
+    await coachSays(/aba Exames/, 'tests');
+    await page.getByRole('tab', { name: /Exames/ }).click();
+    // on the tab, lab and imaging ask for a working hypothesis (bedside tests do not); otherwise the decision is next
+    await expectStep(null, 'tutorial on the Exames tab');
+    const onTests = await page.evaluate(() => document.querySelector('.next-step')?.dataset.step);
+    if (!['hypothesis', 'decide'].includes(onTests)) throw new Error(`tutorial on the Exames tab: next step ${onTests}`);
+    await coachSays(/beira de leito/, 'on the Exames tab');
+    await page.getByRole('tab', { name: /Exame físico/ }).click();
     await expectStep('decide', 'tutorial decide');
     await coachSays(/tempo real/, 'decide');
+    await coachSays(/aba "Decisão"/, 'decide names the tab');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/20b-tutorial-decide.png` });
     // actions still cost clock time
     if (await page.evaluate(() => window.__plantao.shift.clock) <= before) throw new Error('tutorial actions did not move the clock');
@@ -229,7 +241,21 @@ try {
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
     await page.getByRole('button', { name: '🧭 Tutorial' }).click();
     await coach.waitFor();
-    await coach.getByRole('button', { name: 'Pular tutorial' }).click();
+    // "Pular tutorial" is a quiet link that asks first (P2-13): "Continuar tutorial" keeps the coach, "Sair do tutorial" leaves
+    const skipBtn = coach.getByRole('button', { name: 'Pular tutorial' });
+    if (!await skipBtn.evaluate((b) => b.classList.contains('ghost') && !b.classList.contains('primary'))) throw new Error('"Pular tutorial" must look like a secondary action');
+    await skipBtn.click();
+    if (!/🧭 Tutorial do menu/.test(await page.locator('.modal-back.confirm-skip').textContent())) throw new Error('the skip confirmation does not say how to replay the tutorial');
+    // the focus starts on the safe choice, and Escape gives it back to the skip link
+    if (await page.evaluate(() => document.activeElement?.textContent) !== 'Continuar tutorial') throw new Error('the skip confirmation must focus "Continuar tutorial"');
+    await page.keyboard.press('Escape');
+    if (await page.evaluate(() => document.activeElement?.textContent) !== 'Pular tutorial') throw new Error('closing the skip confirmation lost the focus');
+    await skipBtn.click();
+    await page.locator('.modal-back.confirm-skip').getByRole('button', { name: 'Continuar tutorial' }).click();
+    await coach.waitFor();
+    if (!await page.evaluate(() => !!window.__plantao.tutorial)) throw new Error('"Continuar tutorial" ended the tutorial');
+    await skipBtn.click();
+    await page.locator('.modal-back.confirm-skip').getByRole('button', { name: 'Sair do tutorial' }).click();
     await page.waitForSelector('.menu');
     if (await page.locator('.modal-back').count()) throw new Error('skipping the tutorial left a modal open');
     if ((await saved()).tutorial !== 'done') throw new Error('skipping a replay downgraded the tutorial state');
@@ -242,6 +268,7 @@ try {
     await page.reload();
     await page.locator('.tutorial-offer').getByRole('button', { name: 'Começar tutorial' }).click();
     await coach.getByRole('button', { name: 'Pular tutorial' }).click();
+    await page.locator('.modal-back.confirm-skip').getByRole('button', { name: 'Sair do tutorial' }).click();
     await page.waitForSelector('.menu');
     sv = await saved();
     if (sv.tutorial !== 'skipped' || sv.xp !== 0) throw new Error(`"Pular tutorial" mid-shift: ${JSON.stringify(sv)}`);
@@ -1260,6 +1287,7 @@ async function phoneAndTablet() {
     await coachCheck('the chart');
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/p2-10-${vp.name}-tutorial.png` });
     await p.locator('.popup.coach').getByRole('button', { name: 'Pular tutorial' }).click();
+    await p.locator('.modal-back.confirm-skip').getByRole('button', { name: 'Sair do tutorial' }).click();
     await p.waitForSelector('.menu');
     // a normal shift
     await p.locator('.unit').first().click();

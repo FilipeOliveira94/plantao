@@ -25,12 +25,12 @@ const PROMPTS = {
     'Você também pode clicar na paciente, na cena, e escolher a região do corpo.',
   ],
   'tab:tests': [
-    'Saiu resultado de exame: abra a aba Exames para ver, ou clique no computador da mesa.',
+    'Abra a aba Exames, ou clique no computador da mesa: lá você pede exames e vê os resultados que já saíram.',
   ],
   decide: [
-    'Precisa de exame? Na aba Exames, os de beira de leito saem na hora; os de laboratório demoram. Exame desnecessário tira pontos (Choosing Wisely).',
+    'Na aba Exames, os de beira de leito saem na hora; os de laboratório e de imagem demoram. Peça só o que muda a conduta: exame desnecessário tira pontos.',
     'Num plantão normal o relógio também anda em tempo real enquanto você pensa, e quem espera na fila perde a paciência. No tutorial ele fica parado enquanto você lê.',
-    'Quando estiver pronto(a), siga para "Diagnóstico e conduta".',
+    'Quando estiver pronto(a), siga para a aba "Decisão".',
   ],
   hypothesis: [
     'Exames de laboratório e de imagem pedem uma hipótese de trabalho antes. Escolha o diagnóstico mais provável até aqui e registre; os testes de beira de leito não precisam.',

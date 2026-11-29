@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { nextStep } from '../src/game/nextstep.js';
 import { TUTORIAL, tutorialPrompt, PROMPT_STEPS } from '../src/game/tutorial.js';
 import { UNITS } from '../src/data/catalog.js';
+import { BADGES } from '../src/game/progress.js';
 import { CASES } from '../src/data/cases/index.js';
 
 // every next step over a grid of board snapshots
@@ -20,8 +21,8 @@ function reachableSteps() {
     }
   for (const overlay of [null, 'pause', 'summary', 'feedback', 'confirm', 'other', 'event', 'arrival']) for (const room of rooms)
     for (const next of [null, 'waiting', 'results', 'paused']) for (const done of [false, true]) for (const over of [false, true])
-      for (const canWait of [false, true]) for (const arrivalUrgent of [false, true]) {
-        steps.add(nextStep({ overlay, arrivalUrgent, done, over, room, next, canWait }));
+      for (const canWait of [false, true]) for (const arrivalUrgent of [false, true]) for (const tutorial of [false, true]) {
+        steps.add(nextStep({ overlay, arrivalUrgent, done, over, room, next, canWait, tutorial }));
       }
   steps.delete(null);
   return steps;
@@ -66,4 +67,23 @@ test('the prompts point at the scene hotspots (P2-08)', () => {
   assert.match(tutorialPrompt('call').join(' '), /porta/);
   assert.match(tutorialPrompt('tab:physical').join(' '), /clicar na paciente/);
   assert.match(tutorialPrompt('tab:tests').join(' '), /computador/);
+});
+
+test('the guided shift points at the Exames tab before the decision, and names the Decisão tab (P2-13)', () => {
+  const r = { tab: 'physical', opened: ['triage', 'history', 'physical'], newResults: 0, asked: 1, examined: 1, canAsk: true, canExamine: true, pending: 0 };
+  const v = { overlay: null, done: false, over: false, room: r, next: null, canWait: false };
+  assert.equal(nextStep({ ...v, tutorial: true }), 'tab:tests');
+  assert.equal(nextStep(v), 'decide'); // a normal shift does not push tests
+  assert.equal(nextStep({ ...v, tutorial: true, room: { ...r, tab: 'tests', opened: [...r.opened, 'tests'] } }), 'decide');
+  assert.match(tutorialPrompt('tab:tests').join(' '), /aba Exames/);
+  assert.match(tutorialPrompt('decide').join(' '), /beira de leito[\s\S]*laboratório/);
+  assert.match(tutorialPrompt('decide').join(' '), /aba "Decisão"/);
+  assert.doesNotMatch(tutorialPrompt('decide').join(' '), /Diagnóstico e conduta/);
+});
+
+test('no "Choosing Wisely" in player-facing text (P2-13)', () => {
+  for (const step of PROMPT_STEPS) for (const firstRun of [true, false]) {
+    for (const t of tutorialPrompt(step, { firstRun })) assert.doesNotMatch(t, /choosing wisely/i, step);
+  }
+  for (const b of Object.values(BADGES)) assert.doesNotMatch(`${b.name} ${b.desc}`, /choosing wisely/i);
 });

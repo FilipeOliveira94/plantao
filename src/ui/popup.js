@@ -14,9 +14,10 @@ let seq = 0;
 
 /**
  * @param {Node|Node[]} content
- * @param {{ actions?: { label: string, primary?: boolean, step?: string, onclick?: () => void }[], blocking?: boolean,
+ * @param {{ actions?: { label: string, primary?: boolean, className?: string, keepOpen?: boolean, step?: string, onclick?: () => void }[], blocking?: boolean,
  *   timeout?: number, accent?: string, label?: string, className?: string, dock?: 'bottom-left', onTimeout?: () => void, onClose?: () => void }} opts
  *   dock: park the card in a corner instead of the top center (the tutorial coach, P2-04)
+ *   keepOpen: the action runs without closing the card (the coach's skip asks for confirmation first, P2-13)
  * @returns {{ close: () => void, el: HTMLElement, blocking: boolean }} close() dismisses it with no action
  */
 export function popup(content, { actions = [], blocking = false, timeout = 0, accent, label, className = '', dock, onTimeout, onClose } = {}) {
@@ -53,9 +54,9 @@ export function popup(content, { actions = [], blocking = false, timeout = 0, ac
     buttons[(i + (e.shiftKey ? buttons.length - 1 : 1) + buttons.length) % buttons.length].focus();
   };
   const buttons = actions.map((a) => h('button', {
-    class: `btn${a.primary ? ' primary' : ''}`,
+    class: `btn${a.primary ? ' primary' : ''}${a.className ? ` ${a.className}` : ''}`,
     'data-step': a.step, // next-step highlight (P2-01)
-    onclick: () => close(a.onclick),
+    onclick: () => (a.keepOpen ? a.onclick?.() : close(a.onclick)),
   }, a.label));
   const body = h('div', { class: 'popup-body' }, content);
   const card = h('div', {

@@ -22,6 +22,7 @@
  * @property {RoomView|null} room
  * @property {null|'waiting'|'results'|'paused'} next the first patient who can be called, by kind
  * @property {boolean} canWait "Aguardar próximo" is on screen
+ * @property {boolean} [tutorial] the guided first shift (P2-04): the Exames tab gets a step of its own before the decision
  */
 
 /** Board steps whose element lives in the patient chart, by tab. */
@@ -66,6 +67,8 @@ function roomStep(r, v) {
   if (!gathered(r)) return r.asked > 0 || !r.canAsk ? TAB_STEP.physical : TAB_STEP.history;
   // tests still out: see someone else meanwhile, or wait in the room when no one else can be called
   if (r.pending && !v.over) return v.next ? 'send-wait' : 'wait-here';
+  // the guided shift shows the Exames tab once before the decision (P2-13); normal shifts do not push tests
+  if (v.tutorial && !r.opened.includes('tests')) return TAB_STEP.tests;
   // on the Exames tab, lab and imaging wait for a working hypothesis (P1-08)
   if (r.tab === 'tests' && r.needsHypothesis) return 'hypothesis';
   return 'decide';

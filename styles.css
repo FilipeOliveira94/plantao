@@ -436,7 +436,9 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .popup.coach { max-width: 340px; max-height: calc(100vh - 100px - var(--coach-bottom, 0px)); overflow-y: auto; border-left-color: var(--accent); }
 .popup.coach .coach-title { font-weight: var(--fw-heavy); margin-bottom: 6px; }
 .popup.coach .coach-text p { margin: 0 0 6px; }
-.popup.coach .popup-actions { margin-top: 6px; }
+.popup.coach .popup-actions { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); justify-content: flex-end; }
+/* "Pular tutorial" (P2-13): a quiet link, not a next-step button */
+.popup.coach .btn.coach-skip { padding: 2px var(--sp-1); font-size: var(--fs-xs); font-weight: normal; color: var(--muted); text-decoration: underline; }
 .popup-wrap.dock-bottom-left.hidden { display: none; }
 .coach-note { border-left: 6px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised)); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); margin: var(--sp-2) 0 var(--sp-3); }
 .coach-note p { margin: var(--sp-1) 0 0; }
