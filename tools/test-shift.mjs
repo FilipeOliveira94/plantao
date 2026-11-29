@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {
   Shift, scaledTarget, IMPATIENCE_MARGIN, LEAVE_MARGIN, SATISFACTION_PENALTY, impatienceAt, leaveAt, satisfactionXp,
 } from '../src/game/shift.js';
-import { applyShift } from '../src/game/progress.js';
+import { applyShift, RESULTS_BONUS, UNSEEN_PENALTY } from '../src/game/progress.js';
 import { clockLabelAt, shownMinutes, SHIFT_MINUTES, REAL_SHIFT_MINUTES } from '../src/game/time.js';
 import { UNITS, TRIAGE } from '../src/data/catalog.js';
 
@@ -119,7 +119,7 @@ test('the shift closes when everyone is done or has left', () => {
 test('satisfaction changes the closing bonus, never a case score, and the bonus never goes below zero', () => {
   const state = () => ({ xp: 0, shifts: 0, cases: {}, badges: [], states: [], counters: {} });
   const s = shiftWith(['yellow']);
-  const result = { points: 80, stars: 2, harmful: false };
+  const result = { points: 80, stars: 2, harmful: false, dxOk: true, cdOk: true };
   s.call(s.encounters[0]); s.finish(s.encounters[0], result);
   const full = applyShift(state(), s);
   assert.equal(full.satisfactionBonus, 10);
@@ -204,4 +204,69 @@ test('a fixed case list (the guided first shift, P2-04): that case at 07:00, no 
   }
   // the default shift still rolls events for some seeds
   assert.ok([...Array(60).keys()].some((i) => new Shift({ unit: UBS, specialty: 'internal-medicine', seed: i + 1 }).pendingEvents.length));
+});
+
+// P1-15: the closing bonus follows the shift's results, and the badges that judge a whole shift need everyone seen
+const fresh = (badges = []) => ({ xp: 0, shifts: 0, cases: {}, badges, states: [], counters: {} });
+const RIGHT = { points: 240, stars: 3, harmful: false, dxOk: true, cdOk: true };
+const DX_ONLY = { points: 150, stars: 2, harmful: false, dxOk: true, cdOk: false };
+const ACCEPTABLE = { points: 165, stars: 2, harmful: false, dxOk: false, dxAcceptable: true, cdOk: true };
+const WRONG = { points: 0, stars: 0, harmful: false, dxOk: false, cdOk: false };
+const HARMFUL = { points: 60, stars: 1, harmful: true, dxOk: true, cdOk: false };
+// a shift whose patients all finished with these results (and `unseen` more patients still waiting at the end)
+function finished(results, unseen = 0) {
+  const s = shiftWith(Array(results.length + unseen).fill('yellow'));
+  results.forEach((r, i) => { s.call(s.encounters[i]); s.finish(s.encounters[i], { ...r }); });
+  return s;
+}
+
+test('closing bonus: 50 × resolved / seen, plus the 3-star cases, unseen and satisfaction', () => {
+  assert.equal(RESULTS_BONUS, 50);
+  const five = (rs) => applyShift(fresh(), finished(rs));
+  const none = five([WRONG, WRONG, WRONG, WRONG, DX_ONLY]);
+  assert.deepEqual([none.resolved, none.seen, none.resultsBonus, none.bonus], [0, 5, 0, 10]);
+  // an acceptable diagnosis with the right management counts as resolved
+  const three = five([RIGHT, ACCEPTABLE, ACCEPTABLE, WRONG, DX_ONLY]);
+  assert.deepEqual([three.resolved, three.resultsBonus, three.bonus], [3, 30, 30 + 10 + 10]);
+  const all = five([RIGHT, RIGHT, RIGHT, RIGHT, RIGHT]);
+  assert.deepEqual([all.resolved, all.resultsBonus, all.bonus], [5, 50, 50 + 50 + 10]);
+  // the playtest shift of the plan: 1 all right, 2 diagnosis only, 2 both wrong
+  assert.equal(five([RIGHT, DX_ONLY, DX_ONLY, WRONG, WRONG]).bonus, 10 + 10 + 10);
+  // nobody seen: no results bonus; unseen patients are not in the share, they cost UNSEEN_PENALTY each
+  const empty = applyShift(fresh(), finished([], 2));
+  assert.deepEqual([empty.seen, empty.resultsBonus, empty.bonus], [0, 0, 0]);
+  const withUnseen = applyShift(fresh(), finished([RIGHT, RIGHT], 1));
+  assert.deepEqual([withUnseen.resolved, withUnseen.seen, withUnseen.resultsBonus], [2, 2, 50]);
+  assert.equal(withUnseen.bonus, 50 + 20 - UNSEEN_PENALTY + 10);
+});
+
+test('primum non nocere: no harmful management and nobody unseen', () => {
+  const run = (s, badges) => { const st = fresh(badges); const out = applyShift(st, s); return { ...out, owned: st.badges }; };
+  assert.ok(run(finished([RIGHT, DX_ONLY])).earned.includes('primum_non_nocere'));
+  const unseen = run(finished([RIGHT, DX_ONLY], 2));
+  assert.ok(!unseen.earned.includes('primum_non_nocere') && !unseen.owned.includes('primum_non_nocere'));
+  assert.deepEqual(unseen.blocked.find((b) => b.id === 'primum_non_nocere'), { id: 'primum_non_nocere', unseen: 2 });
+  // its own condition failed: not earned, and not reported as blocked by unseen patients
+  const harmful = run(finished([RIGHT, HARMFUL], 1));
+  assert.ok(!harmful.earned.includes('primum_non_nocere') && !harmful.blocked.some((b) => b.id === 'primum_non_nocere'));
+  // already owned: nothing to report
+  assert.ok(!run(finished([RIGHT], 1), ['primum_non_nocere']).blocked.some((b) => b.id === 'primum_non_nocere'));
+});
+
+test('perfect shift: 3 stars on every patient and nobody unseen, and a patient who left counts as unseen', () => {
+  assert.ok(applyShift(fresh(), finished([RIGHT, RIGHT])).earned.includes('perfect_shift'));
+  const unseen = applyShift(fresh(), finished([RIGHT, RIGHT], 1));
+  assert.ok(!unseen.earned.includes('perfect_shift'));
+  assert.deepEqual(unseen.blocked.map((b) => b.id).sort(), ['perfect_shift', 'primum_non_nocere']);
+  const notPerfect = applyShift(fresh(), finished([RIGHT, DX_ONLY], 1));
+  assert.ok(!notPerfect.blocked.some((b) => b.id === 'perfect_shift'));
+  // a green patient who gives up and leaves
+  const s = shiftWith(['yellow', 'green']);
+  const [seen, green] = s.encounters;
+  s.call(seen); s.finish(seen, { ...RIGHT });
+  s.advance(leaveAt('green') + 1);
+  assert.equal(green.status, 'left');
+  const left = applyShift(fresh(), s);
+  assert.ok(!left.earned.includes('perfect_shift') && !left.earned.includes('primum_non_nocere'));
+  assert.deepEqual(left.blocked.map((b) => [b.id, b.unseen]).sort(), [['perfect_shift', 1], ['primum_non_nocere', 1]]);
 });

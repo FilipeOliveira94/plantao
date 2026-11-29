@@ -131,6 +131,7 @@ try {
     const help = await page.locator('.modal-back').textContent();
     if (/choosing wisely/i.test(help)) throw new Error('"Como jogar" must not say "Choosing Wisely" (P2-13)');
     if (!help.includes('classificação de risco') || help.includes('Manchester')) throw new Error('"Como jogar" must say "classificação de risco" without Manchester');
+    if (!/satisfação com a espera mede só a espera/.test(help)) throw new Error('"Como jogar" must explain that satisfaction is about waiting (P1-15)');
     await page.keyboard.press('Escape');
     if (await page.locator('.modal-back').count()) throw new Error('a modal stayed open');
     console.log('✔ private release: noindex, short notice in the menu, "Sobre o jogo" with the contact channel, no Manchester in the help');
@@ -670,11 +671,19 @@ try {
   await page.locator(`input[name=dx][value="${endCase.dx}"]`).check();
   await page.locator(`input[name=cd][value="${endCase.cd}"]`).check();
   await reassessIfNeeded(page);
+  // P1-15: a shift-wide badge the player does not own yet is withheld while patients are unseen, and the summary says why
+  await page.evaluate(() => { const b = window.__plantao.state.badges; b.splice(0, b.length, ...b.filter((id) => id !== 'primum_non_nocere')); });
   await page.getByRole('button', { name: /Finalizar atendimento/ }).click();
   await page.locator('[data-step=finish-confirm]').click(); // finishing asks for confirmation (P1-08)
   await page.waitForSelector('.modal');
   await page.locator('.modal .btn.primary').click();
   await page.waitForSelector('text=Fim de plantão', { timeout: 3000 });
+  const blockedNote = await page.locator('.modal .blocked-badges').textContent();
+  if (!blockedNote.includes(`Primum non nocere: não liberada, ${endCase.unseen} paciente${endCase.unseen > 1 ? 's ficaram' : ' ficou'} sem atendimento.`)) throw new Error(`unexpected blocked-badge note: ${blockedNote}`);
+  if (await page.evaluate(() => window.__plantao.state.badges.includes('primum_non_nocere'))) throw new Error('primum_non_nocere unlocked with patients unseen');
+  if (!/Mede só a espera/.test(await page.locator('.modal li.satisfaction-note').textContent())) throw new Error('the summary does not explain that satisfaction is about waiting');
+  const closing = await page.locator('.modal li.closing-bonus').textContent();
+  if (!/Bônus de fechamento \(1\/1 caso resolvido; após descontos, mínimo 0\)/.test(closing)) throw new Error(`unexpected closing bonus line: ${closing}`);
   const listed = await page.locator('.modal li.unseen').count();
   if (listed !== endCase.unseen) throw new Error(`summary lists ${listed} unseen patients, expected ${endCase.unseen}`);
   const penaltyLine = await page.locator('.modal li', { hasText: 'Pacientes sem atendimento' }).textContent();
@@ -902,7 +911,7 @@ try {
   const leftLine = await page.locator('.modal li.unseen.left', { hasText: green.name }).textContent();
   if (!leftLine.includes(green.name) || !/foi embora sem atendimento às \d\d:\d\d/.test(leftLine)) throw new Error(`unexpected departure line: ${leftLine}`);
   const satLine = await page.locator('.modal li.satisfaction').textContent();
-  if (!satLine.includes(`Satisfação dos pacientes: ${waitCase.satisfaction}/100`) || !/impaciente/.test(satLine) || !/reclamaç/.test(satLine)) throw new Error(`unexpected satisfaction line: ${satLine}`);
+  if (!satLine.includes(`Satisfação com a espera: ${waitCase.satisfaction}/100`) || !/impaciente/.test(satLine) || !/reclamaç/.test(satLine)) throw new Error(`unexpected satisfaction line: ${satLine}`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/07-espera-satisfacao.png` });
   console.log(`✔ waiting: ${green.name} complained and left, satisfaction ${waitCase.satisfaction}/100`);
   await page.getByRole('button', { name: /Voltar ao menu/ }).click();
@@ -1189,7 +1198,7 @@ try {
   await page.locator('.modal .btn.primary').click();
   await page.waitForSelector('text=Fim de plantão', { timeout: 3000 });
   const evSat = await page.locator('.modal li.satisfaction').textContent();
-  if (!/Satisfação dos pacientes: 85\/100/.test(evSat) || !/15 pontos atribuídos ao imprevisto \(não contam no bônus\)/.test(evSat) || !/\+10$/.test(evSat.trim())) throw new Error(`unexpected satisfaction line after an event: ${evSat}`);
+  if (!/Satisfação com a espera: 85\/100/.test(evSat) || !/15 pontos atribuídos ao imprevisto \(não contam no bônus\)/.test(evSat) || !/\+10$/.test(evSat.trim())) throw new Error(`unexpected satisfaction line after an event: ${evSat}`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/11-imprevisto-resumo.png` });
   console.log(`✔ random event: "system_down" at ${evAt}, popup, chip, slower actions, excused loss in the summary`);
   await page.getByRole('button', { name: /Voltar ao menu/ }).click();

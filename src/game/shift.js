@@ -99,7 +99,7 @@ const EVENTS = [
     text: (s, enc) => `Enfermagem: “${familyOf(enc)} perguntou pela terceira vez quando vai ser atendido(a). Estão bem nervosos.”`,
     effect: (s, enc) => {
       const until = s.clock + COMPANION_COMPLAINT.minutes;
-      return { enc, until, label: `😠 ${enc.c.patient.name}: chamar até ${clockLabelAt(until)}`, detail: `Chame ${enc.c.patient.name} até ${clockLabelAt(until)}, ou a satisfação dos pacientes cai.` };
+      return { enc, until, label: `😠 ${enc.c.patient.name}: chamar até ${clockLabelAt(until)}`, detail: `Chame ${enc.c.patient.name} até ${clockLabelAt(until)}, ou a satisfação com a espera cai.` };
     },
   },
   {

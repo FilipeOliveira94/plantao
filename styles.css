@@ -329,6 +329,9 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .stars .off { filter: grayscale(1); opacity: .3; }
 .score-lines { list-style: none; padding: 0; margin: var(--sp-3) 0; }
 .score-lines li { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: var(--fs-base); }
+.score-lines li.satisfaction { border-bottom: 0; }
+.score-lines li.satisfaction-note { display: block; padding-top: 0; font-size: var(--fs-sm); }
+.blocked-badges { list-style: none; padding: 0; margin: var(--sp-2) 0 0; }
 .pos { color: var(--success); font-weight: var(--fw-heavy); } .neg { color: var(--danger); font-weight: var(--fw-heavy); }
 .teach { background: var(--accent-soft); border-left: 5px solid var(--accent); padding: var(--sp-3) 14px; border-radius: var(--r-sm); margin: var(--sp-3) 0; font-size: var(--fs-base); }
 .refs { font-size: var(--fs-xs); color: var(--ink-muted); padding-left: 18px; }

@@ -255,7 +255,16 @@ export class Encounter {
     const keyEDone = keyE.filter(([id]) => this.requested.has(id));
     const keyTotal = keyQ.length + keyP.length + keyE.length;
     const keyHit = keyQAsked.length + keyPDone.length + keyEDone.length;
-    if (keyTotal) add(Math.round((keyHit / keyTotal) * 60), `Anamnese/exame dirigidos (${keyHit}/${keyTotal} itens-chave)`);
+    // P1-15: the work-up counts as far as it led somewhere. The share follows the outcome: half for the diagnosis
+    // (all if correct, half if acceptable), half for the management; a harmful management keeps none of it.
+    if (keyTotal) {
+      const harmful = !!cdOpt?.harmful;
+      const share = harmful ? 0 : ((dxOk ? 1 : dxAcceptable ? 0.5 : 0) + (cdOk ? 1 : 0)) / 2;
+      const why = harmful ? ['conduta danosa']
+        : [!dxOk && (dxAcceptable ? 'diagnóstico aceitável' : 'diagnóstico incorreto'), !cdOk && 'conduta inadequada'].filter(Boolean);
+      const note = share < 1 ? `; ${Math.round(share * 100)}% pelo desfecho: ${why.join(', ')}` : '';
+      add(Math.round((keyHit / keyTotal) * 60 * share), `Anamnese/exame dirigidos (${keyHit}/${keyTotal} itens-chave${note})`);
+    }
 
     // Choosing Wisely: unnecessary tests
     const unnecessary = [...this.requested.entries()].filter(([, r]) => !r.brought && r.relevance === 'unnecessary');
@@ -276,9 +285,11 @@ export class Encounter {
     if (deteriorated) add(0, `Piorou na espera: reclassificado(a) às ${clockLabelAt(deteriorated.at)}`);
 
     // Time-critical cases: the window counts consultation time, thinking included (P1-12)
+    // P1-15: deciding fast earns the bonus only with the right management
     if (c.timeCritical) {
-      if (this.minutesSpent <= c.timeCritical.minutes) add(25, 'Decisão dentro da janela crítica');
-      else add(-30, 'Decisão fora da janela crítica');
+      if (this.minutesSpent > c.timeCritical.minutes) add(-30, 'Decisão fora da janela crítica');
+      else if (cdOk) add(25, 'Decisão dentro da janela crítica');
+      else add(0, 'Dentro da janela crítica, mas conduta inadequada');
     }
 
     // Consultation time vs. target: unfocused questions, exams and test orders push it over

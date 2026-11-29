@@ -339,7 +339,8 @@ function showHelp() {
       h('li', {}, 'O relógio também anda enquanto você pensa: com o paciente na sala, esse tempo conta na consulta. Use ⏸ Pausar para parar o relógio.'),
       h('li', {}, 'Exames de laboratório e imagem demoram: mande o paciente aguardar e atenda o próximo. Ele volta quando o resultado sair.'),
       h('li', {}, 'Os pacientes nem sempre sabem contar a história nem o nome dos remédios. Pergunte de novo, peça a receita, a caixinha.'),
-      h('li', {}, 'Feche com diagnóstico e conduta. A nota considera acerto, itens-chave, exames desnecessários, tempo de espera e janelas críticas.'),
+      h('li', {}, 'Feche com diagnóstico e conduta. A nota considera acerto, itens-chave, exames desnecessários, tempo de espera e janelas críticas. Itens-chave só valem inteiros com diagnóstico e conduta certos.'),
+      h('li', {}, 'A satisfação com a espera mede só a espera: cai com pacientes impacientes, reclamações e quem vai embora. Ela mexe um pouco no bônus de fechamento e não avalia diagnóstico nem conduta.'),
     ),
     h('p', { class: 'small muted' }, 'Dica: em casos graves, o relógio conta. Decida rápido, mas não às cegas.'),
     h('h3', { class: 'help-keys-title' }, '⌨️ Teclado'),
@@ -1609,7 +1610,7 @@ function showShiftSummary() {
   shift._summaryShown = true;
   if (tutorial) { showTutorialSummary(); return; }
   const prev = levelOf(state.xp).number;
-  const { earned, bonus, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus } = applyShift(state, shift);
+  const { earned, blocked, bonus, seen, resolved, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus } = applyShift(state, shift);
   if (state.tutorial == null) state.tutorial = 'skipped'; // played a shift without it: stop offering it, as the v3 migration does
   const unseen = shift.unseen();
   save(state);
@@ -1625,12 +1626,15 @@ function showShiftSummary() {
       unseen.map((enc) => h('li', { class: `unseen${enc.status === 'left' ? ' left' : ''}` }, h('span', {}, enc.c.patient.name, ` (${TRIAGE[enc.c.triage.priority].label})`),
         h('span', { class: 'neg' }, enc.status === 'left' ? `foi embora sem atendimento às ${clockAt(enc.leftAt)}` : 'não atendido'))),
       unseen.length ? h('li', {}, h('span', {}, `Pacientes sem atendimento (${unseen.length})`), h('span', { class: 'neg' }, `-${unseenPenalty}`)) : null,
-      h('li', { class: 'satisfaction' }, h('span', {}, `Satisfação dos pacientes: ${satisfaction}/100${impatientNote(finished)}${excusedNote(satisfaction, gradedSatisfaction)}`),
+      h('li', { class: 'satisfaction' }, h('span', {}, `Satisfação com a espera: ${satisfaction}/100${impatientNote(finished)}${excusedNote(satisfaction, gradedSatisfaction)}`),
         h('span', { class: satisfactionBonus > 0 ? 'pos' : satisfactionBonus < 0 ? 'neg' : 'muted' }, satisfactionBonus < 0 ? `${satisfactionBonus}` : `+${satisfactionBonus}`)),
-      h('li', {}, h('span', {}, unseen.length || satisfactionBonus < 0 ? 'Bônus de fechamento (após descontos, mínimo 0)' : 'Bônus de fechamento de plantão'), h('span', { class: bonus ? 'pos' : 'muted' }, `+${bonus}`)),
+      h('li', { class: 'satisfaction-note small muted' }, 'Mede só a espera: cai com pacientes impacientes, reclamações e quem vai embora. Não avalia diagnóstico nem conduta.'),
+      h('li', { class: 'closing-bonus' }, h('span', {}, `Bônus de fechamento (${resolved}/${seen} caso${seen === 1 ? '' : 's'} resolvido${seen === 1 ? '' : 's'}${unseen.length || satisfactionBonus < 0 ? '; após descontos, mínimo 0' : ''})`), h('span', { class: bonus ? 'pos' : 'muted' }, `+${bonus}`)),
       h('li', {}, h('b', {}, 'Total'), h('b', {}, `+${total} XP`)),
     ),
     earned.length ? h('div', {}, h('h3', { style: { marginBottom: '8px' } }, 'Conquistas'), h('div', { class: 'badges' }, earned.map((id) => h('div', { class: 'badge new' }, h('span', { class: 'ic' }, BADGES[id].icon), h('div', {}, h('b', {}, BADGES[id].name)))))) : null,
+    // shift-wide badges withheld because patients went unseen (P1-15)
+    blocked.length ? h('ul', { class: 'blocked-badges small muted' }, blocked.map((b) => h('li', {}, `${BADGES[b.id].icon} ${BADGES[b.id].name}: não liberada, ${b.unseen} paciente${b.unseen > 1 ? 's ficaram' : ' ficou'} sem atendimento.`))) : null,
     leveled ? h('p', { class: 'level-up' }, `🎉 Nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}! Novas unidades podem ter sido desbloqueadas.`) : null,
     h('div', { class: 'menu-actions', style: { marginTop: '14px' } },
       h('button', { class: 'btn primary', 'data-step': 'summary-menu', onclick: () => { document.querySelector('.modal-back')?.remove(); shift = null; renderMenu(); } }, 'Voltar ao menu'),
