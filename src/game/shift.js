@@ -40,6 +40,13 @@ export const SATISFACTION_PENALTY = { impatient: 10, complaint: 5, left: 15, com
 // Share of impatient patients who complain at the desk.
 export const COMPLAINT_CHANCE = 0.5;
 
+// Splins (P2-20): the shift's lives. A wrong case or a patient who leaves unseen costs one, a right case gives one
+// back, and at 0 the unit coordinator takes over the shift (walkOut). Game balance, not a clinical claim.
+export const SPLIN_MIN = 3;
+/** Splins a shift of `patients` starts with (and can hold): max(3, round(patients × 3/5)). */
+export const splinsFor = (patients) => Math.max(SPLIN_MIN, Math.round((patients * 3) / 5));
+const splinExcusedText = (enc) => `Saída de ${enc.c.patient.name} atribuída ao imprevisto: nenhum Splin perdido.`;
+
 /** Wait after which a patient of this priority leaves unseen, or null when they never leave. */
 export const leaveAt = (priority) => (CAN_LEAVE.includes(priority) ? scaledTarget(priority) + LEAVE_MARGIN : null);
 // A waiting patient this close (internal minutes) to getting impatient or leaving shows in the feedback as
@@ -124,8 +131,9 @@ export const DEFERRED_RESULT = 'Solicitado. O resultado chegará apenas no retor
 
 export class Shift {
   // caseIds: a fixed list of cases played in that order (the guided first shift, P2-04); events: false turns random events
-  // off; deterioration: false keeps every patient as triaged, however long they wait (P1-07; the guided first shift).
-  constructor({ unit, specialty, seed = Date.now(), completedCases = {}, caseIds = null, events = true, deterioration = true }) {
+  // off; deterioration: false keeps every patient as triaged, however long they wait (P1-07; the guided first shift);
+  // splins: false shows them but never spends or gives any (P2-20; the guided first shift).
+  constructor({ unit, specialty, seed = Date.now(), completedCases = {}, caseIds = null, events = true, deterioration = true, splins = true }) {
     this.unit = unit;
     this.unitType = UNIT_TYPES[unit.type];
     this.specialty = specialty;
@@ -182,6 +190,11 @@ export class Shift {
       this.scheduleEvent(ev.id, EVENT_WINDOW.from + Math.floor(this.eventRnd() * (EVENT_WINDOW.to - EVENT_WINDOW.from)));
     }
     this.current = null;
+    this.splinsOn = splins;
+    this.maxSplins = splinsFor(this.encounters.length);
+    this.splins = this.maxSplins;
+    this.splinLog = []; // { delta, reason: 'case' | 'left', at, enc }
+    this.walkedOut = null; // { at } once the coordinator took over (P2-20)
   }
 
   /** Schedules event `id` at internal minute `at` (the constructor's roll, or a test). */
@@ -270,6 +283,7 @@ export class Shift {
   get over() { return this.clock >= SHIFT_MINUTES; }
 
   advance(minutes) {
+    if (this.walkedOut) return [];
     this.clock += minutes;
     const fired = [];
     for (const ev of this.pendingEvents) {
@@ -313,7 +327,7 @@ export class Shift {
    *  clock, through advance, so waits, events and results move as with any action. With a patient in the room
    *  that minute is also consultation time (thinking). Stops at the end of the shift. Returns the fired events. */
   tick(realMs) {
-    if (this.over) { this.realMs = 0; return []; }
+    if (this.over || this.walkedOut) { this.realMs = 0; return []; }
     this.realMs += Math.max(0, realMs);
     const per = REAL_SECONDS_PER_MINUTE * 1000;
     const fired = [];
@@ -374,7 +388,15 @@ export class Shift {
         e.status = 'left';
         e.leftAt = e.arrivedAt + limit + 1; // when the threshold was crossed, even inside a long clock jump
         this.changeSatisfaction(-SATISFACTION_PENALTY.left, 'left', e, { limit });
-        out.push({ id: 'left', enc: e, text: leftText(e) });
+        // a departure an event caused (P1-09, excusedBy) costs no Splin, judged when they leave; the message says so
+        const excused = this.excusedBy(this.satisfactionLog.at(-1));
+        const ev = { id: 'left', enc: e, text: leftText(e) };
+        if (this.splinsOn) {
+          ev.splin = excused ? 0 : this.changeSplins(-1, 'left', e);
+          if (excused) { ev.excused = excused; ev.splinText = splinExcusedText(e); }
+        }
+        out.push(ev);
+        if (this.walkedOut) break;
       }
     }
     return out;
@@ -394,7 +416,7 @@ export class Shift {
   upcoming() { return this.encounters.filter((e) => e.arrivedAt > this.clock); }
 
   call(enc) {
-    if (this.over || this.current) return false;
+    if (this.over || this.current || this.walkedOut) return false;
     this.current = enc;
     if (enc.firstSeenAt == null) enc.firstSeenAt = this.clock;
     enc.roomSpans.push({ from: this.clock, to: null });
@@ -510,12 +532,39 @@ export class Shift {
     result.queuePaid = this.queuePaid(enc);
     this.results.push({ enc, result });
     if (this.current === enc) this.current = null;
+    if (this.splinsOn && !this.walkedOut) {
+      // wrong: diagnosis neither correct nor acceptable, or the wrong management; right: correct diagnosis and management
+      const wrong = !result.cdOk || !(result.dxOk || result.dxAcceptable);
+      const right = result.dxOk && result.cdOk;
+      const full = right && this.splins >= this.maxSplins;
+      result.splin = { delta: this.changeSplins(wrong ? -1 : right ? 1 : 0, 'case', enc), harmful: !!result.harmful, ...(full && { full }) };
+    }
+  }
+
+  /** Changes the Splins by `delta`, within 0..maxSplins, and logs a real change. At 0 the coordinator takes over.
+   *  Returns the change made. */
+  changeSplins(delta, reason, enc) {
+    const next = Math.min(this.maxSplins, Math.max(0, this.splins + delta));
+    const made = next - this.splins;
+    if (made) this.splinLog.push({ delta: made, reason, at: this.clock, enc });
+    this.splins = next;
+    if (next === 0) this.walkOut();
+    return made;
+  }
+
+  /** The coordinator takes over (P2-20): the patient in the room goes back to the queue and the shift ends there.
+   *  Cases already finished stay as they are; everyone else counts as unseen. */
+  walkOut() {
+    if (this.walkedOut) return;
+    this.walkedOut = { at: this.clock };
+    if (this.current) { this.closeSpan(this.current); this.current.status = 'paused'; this.current = null; }
+    this.realMs = 0;
   }
 
   /** The doctor waits in the room for the current patient's next result, never past the end of the shift.
    *  Shift time passes; consultation time does not. */
   waitInRoom() {
-    if (!this.current || this.over) return [];
+    if (!this.current || this.over || this.walkedOut) return [];
     const pending = this.current.pendingExams(this.clock).map(([, r]) => r);
     const times = pending.map((r) => r.readyAt);
     if (!times.length) return [];
@@ -528,7 +577,7 @@ export class Shift {
 
   /** Advances the clock to the next event (arrival or test result), never past the end of the shift. */
   waitForNext() {
-    if (this.over) return [];
+    if (this.over || this.walkedOut) return [];
     const times = [];
     const pending = [];
     for (const e of this.encounters) {
@@ -547,6 +596,7 @@ export class Shift {
   /** Patients not finished, including those who left: at the end of the shift these count against it. */
   unseen() { return this.encounters.filter((e) => e.status !== 'done'); }
 
-  /** The shift closes when everyone is done, or when time is up and no one is in the room. */
-  get done() { return this.encounters.every((e) => e.status === 'done' || e.status === 'left') || (this.over && !this.current); }
+  /** The shift closes when everyone is done, when time is up and no one is in the room, or when the coordinator took
+   *  over (P2-20). */
+  get done() { return !!this.walkedOut || this.encounters.every((e) => e.status === 'done' || e.status === 'left') || (this.over && !this.current); }
 }

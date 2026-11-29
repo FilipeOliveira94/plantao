@@ -44,6 +44,12 @@ test('the feedback prompt explains XP on the first run and says replays pay none
   assert.match(tutorialPrompt('feedback-next', { firstRun: false }).join(' '), /não dá XP/);
 });
 
+test('the tutorial explains Splins: what they are, how they drop and refill, the walk-out at 0, and that it spends none (P2-20)', () => {
+  const triage = tutorialPrompt('tab:triage').join(' ');
+  for (const re of [/Splins/, /custa um/, /devolve um/, /coordenador assume/, /No tutorial nenhum Splin é perdido/]) assert.match(triage, re);
+  for (const firstRun of [true, false]) assert.match(tutorialPrompt('feedback-next', { firstRun }).join(' '), /Splins/);
+});
+
 test('prompts show no minutes (the clock is fictitious)', () => {
   for (const step of PROMPT_STEPS) for (const firstRun of [true, false]) {
     for (const t of tutorialPrompt(step, { firstRun })) assert.doesNotMatch(t, /\d+\s*(min|minutos?)\b/i, `${step}: ${t}`);

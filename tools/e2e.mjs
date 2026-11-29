@@ -222,6 +222,9 @@ try {
     await expectStep('summary-menu', 'tutorial summary');
     if (!/Tutorial concluído[\s\S]*🧭 Tutorial do menu/.test(await page.locator('.modal-back.summary').textContent())) throw new Error('the tutorial summary does not say it is done and how to replay it');
     if (await page.evaluate(() => window.__plantao.state.xp) !== paid.xp) throw new Error('the tutorial summary paid a closing bonus');
+    // Splins (P2-20): shown, explained, never spent or gained in the tutorial
+    const tsp = await page.evaluate(() => { const s = window.__plantao.shift; return { left: s.splins, max: s.maxSplins, log: s.splinLog.length, label: document.querySelector('.topbar .chip.splins')?.getAttribute('aria-label') }; });
+    if (tsp.left !== tsp.max || tsp.log || tsp.label !== `Splins: ${tsp.max} de ${tsp.max}`) throw new Error(`the tutorial changed its Splins: ${JSON.stringify(tsp)}`);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/20d-tutorial-summary.png` });
     await page.locator('[data-step=summary-menu]').click();
     await page.waitForSelector('.menu');
@@ -1388,6 +1391,7 @@ try {
   await phoneAndTablet();
   await accessibility();
   await resumeAfterReload();
+  await splinsRun();
   // PICU scene
   if (SHOTS) {
     await page.locator('.unit').last().click();
@@ -1903,6 +1907,112 @@ async function resumeAfterReload() {
   if (await p.evaluate(() => window.__plantao.state.xp) !== xp) fail('a broken snapshot lost the progress');
   await ctx.close();
   console.log('✔ resume after a reload: same shift back, XP counted once, popup before discarding, cleared at the end, broken snapshot dropped');
+}
+
+// Splins (P2-20): a wrong case costs one, a right one gives it back, and at 0 Claudio takes over: his card, then a
+// summary with no closing bonus and the case XP kept. The same walk-out when the last Splin goes to a patient who
+// leaves unseen while another is in the room.
+async function splinsRun() {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`splins: ${e.message}`));
+  const fail = (msg) => { throw new Error(`splins: ${msg}`); };
+  await p.goto(`${SITE}?clock=manual`);
+  await p.evaluate(() => localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ version: 3, tutorial: 'skipped' })));
+  const start = async () => {
+    await p.reload();
+    await p.locator('.unit:not(.locked)').first().click();
+    await p.getByRole('button', { name: /Começar plantão/ }).click();
+    await p.waitForSelector('.game');
+    // everyone is waiting from 07:00, so a patient is always there to call and no arrival card opens
+    await p.evaluate(() => { for (const e of window.__plantao.shift.encounters) { e.arrivedAt = 0; e._arrivalNotified = true; } });
+  };
+  const meter = () => p.locator('.topbar .chip.splins').getAttribute('aria-label');
+  // finishes the next patient: right, or wrong (harmful when the case has a harmful management)
+  const finish = async (right) => {
+    await p.locator('[data-step=call]').click();
+    await p.getByRole('tab', { name: /Decisão/ }).click();
+    const d = await p.evaluate((ok) => {
+      const c = window.__plantao.shift.current.c;
+      const wrong = (q) => q.options.filter((o) => o.kind !== 'correct' && o.kind !== 'acceptable');
+      const cd = ok ? c.conduct.options.find((o) => o.kind === 'correct') : wrong(c.conduct).find((o) => o.harmful) ?? wrong(c.conduct)[0];
+      return { dx: (ok ? c.diagnosis.options.find((o) => o.kind === 'correct') : wrong(c.diagnosis)[0]).id, cd: cd.id, harmful: !!cd.harmful };
+    }, right);
+    await p.locator(`input[name=dx][value="${d.dx}"]`).check();
+    await p.locator(`input[name=cd][value="${d.cd}"]`).check();
+    await reassessIfNeeded(p);
+    await p.getByRole('button', { name: /Finalizar atendimento/ }).click();
+    await p.locator('[data-step=finish-confirm]').click();
+    await p.waitForSelector('.modal-back.feedback');
+    await p.locator('.modal-back.feedback .modal h2').click(); // skips a reveal
+    const note = await p.locator('.modal-back.feedback .splin-note').textContent();
+    return { ...d, note };
+  };
+  const next = async () => { await p.locator('[data-step=feedback-next]').click(); await p.waitForSelector('.modal-back.feedback', { state: 'detached' }); };
+
+  await start();
+  if (await meter() !== 'Splins: 3 de 3') fail(`start: ${await meter()}`);
+  let r = await finish(false);
+  if (!/−1 Splin/.test(r.note) || !/2 de 3/.test(r.note)) fail(`wrong case note: ${r.note}`);
+  if (r.harmful !== await p.locator('.modal-back.feedback .splin-note.harmful').count() > 0) fail('a harmful management is not marked');
+  await next();
+  if (await meter() !== 'Splins: 2 de 3') fail(`after a wrong case: ${await meter()}`);
+  if (!await p.locator('.topbar .chip.splins .splin.fx-loss').count()) fail('the lost gem does not animate');
+  r = await finish(true);
+  if (!/\+1 Splin/.test(r.note) || !await p.locator('.modal-back.feedback .splin-note.gain.rv').count()) fail(`right case note: ${r.note}`);
+  await next();
+  if (await meter() !== 'Splins: 3 de 3') fail(`after a right case: ${await meter()}`);
+  await finish(false); await next();
+  if (await meter() !== 'Splins: 2 de 3') fail(`after another wrong case: ${await meter()}`);
+  // a fresh save's first shift has 4 patients: one Splin left, so the last one's wrong case runs them out
+  await p.evaluate(() => { window.__plantao.shift.splins = 1; });
+  const xpBefore = await p.evaluate(() => window.__plantao.state.xp);
+  r = await finish(false);
+  const xpCase = await p.evaluate(() => window.__plantao.state.xp);
+  if (!/Seus Splins acabaram/.test(r.note)) fail(`last Splin note: ${r.note}`);
+  if (await p.locator('[data-step=feedback-next]').textContent() !== 'Encerrar plantão') fail('the feedback does not close the shift');
+  await p.locator('[data-step=feedback-next]').click();
+  const card = p.locator('.popup.coordinator');
+  await card.waitFor({ timeout: 3000 });
+  const text = await card.textContent();
+  if (!text.includes('Avaliando os casos conduzidos por você no plantão, observei que foram cometidos lapsos de conduta além do adequado. Por este motivo, solicito cobertura imediata para o seu plantão e assumirei suas funções a partir de agora.') || !/Claudio/.test(text)) fail(`coordinator card: ${text}`);
+  if (!await card.locator('svg .c-alert').count()) fail('Claudio has no figure or alert marks');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/40-coordinator.png` });
+  if (await p.locator('.modal-back.summary').count()) fail('the summary opened under the coordinator card');
+  await card.getByRole('button', { name: 'Deixar o plantão' }).click();
+  const summary = p.locator('.modal-back.summary');
+  await summary.waitFor({ timeout: 3000 });
+  const st = await summary.textContent();
+  if (!/Plantão assumido pela coordenação/.test(st) || !/coordenador Claudio assumiu o plantão/.test(st)) fail(`summary: ${st}`);
+  if (!/sem bônus[\s\S]*\+0/.test(await summary.locator('li.closing-bonus').textContent())) fail('the summary paid a closing bonus');
+  const after = await p.evaluate(() => ({ xp: window.__plantao.state.xp, badges: window.__plantao.state.badges }));
+  if (after.xp !== xpCase || xpCase < xpBefore) fail(`XP: before ${xpBefore}, case ${xpCase}, after the summary ${after.xp}`);
+  if (after.badges.includes('perfect_shift') || after.badges.includes('primum_non_nocere')) fail('a walk-out gave a shift-wide badge');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/41-walkout-summary.png` });
+  await summary.getByRole('button', { name: 'Voltar ao menu' }).click();
+
+  // the last Splin goes to a patient who leaves unseen, while another is in the room
+  await start();
+  await p.locator('[data-step=call]').click();
+  const gone = await p.evaluate(() => {
+    const s = window.__plantao.shift;
+    s.splins = 1;
+    const e = s.queue().find((x) => x.status === 'waiting');
+    e.c = { ...e.c, triage: { ...e.c.triage, priority: 'green' } };
+    e.base = { ...e.base, deterioration: null };
+    e.arrivedAt = s.clock - 1000;
+    window.__plantao.clock.step(10_000);
+    return { name: e.c.patient.name, walkedOut: !!s.walkedOut, current: s.current };
+  });
+  if (!gone.walkedOut || gone.current) fail(`a patient leaving did not walk out: ${JSON.stringify(gone)}`);
+  await p.locator('.popup.coordinator').waitFor({ timeout: 3000 });
+  if (await p.locator('.modal-back.summary').count()) fail('the summary opened under the coordinator card (left)');
+  await p.keyboard.press('Escape'); // Escape closes the card too: the shift still ends
+  await p.locator('.modal-back.summary').waitFor({ timeout: 3000 });
+  if (!(await p.locator('.modal-back.summary').textContent()).includes(gone.name)) fail('the summary does not list the patient who left');
+  if (await p.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)).activeShift) !== null) fail('a walk-out left a saved shift');
+  await ctx.close();
+  console.log('✔ Splins: −1 for a wrong case, +1 back for a right one, the coordinator at 0 (cases and a patient who left), summary with no bonus and the case XP kept');
 }
 
 if (errors.length) { console.error('Console errors:\n' + errors.join('\n')); process.exit(1); }

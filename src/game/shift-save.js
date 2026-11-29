@@ -10,7 +10,7 @@ import { Encounter } from './encounter.js';
 
 // A change to what a shift or an encounter holds bumps this; an older snapshot is then dropped, since a shift is
 // about 15 minutes of play (tools/test-shift-save.mjs fails on a field the snapshot does not handle).
-export const SNAPSHOT_FORMAT = 1;
+export const SNAPSHOT_FORMAT = 2; // 2: Splins and the coordinator's walk-out (P2-20)
 
 const CASE_BY_ID = new Map(CASES.map((c) => [c.id, c]));
 const STATUSES = ['waiting', 'in_progress', 'paused', 'awaiting_results', 'done', 'left'];
@@ -53,6 +53,8 @@ export function snapshotShift(shift, view = null) {
     rnd: { main: shift.rnd.state(), wait: shift.waitRnd.state(), option: shift.optionRnd.state(), event: shift.eventRnd.state() },
     messages: [...shift.messages],
     satisfaction: shift.satisfaction,
+    splins: { on: shift.splinsOn, max: shift.maxSplins, left: shift.splins, walkedOut: shift.walkedOut && { ...shift.walkedOut } },
+    splinLog: shift.splinLog.map((l) => ({ ...l, enc: at(l.enc) })),
     satisfactionLog: shift.satisfactionLog.map((l) => ({ ...l, enc: at(l.enc) })),
     lostSpans: shift.lostSpans.map((sp) => ({ ...sp })),
     effects: shift.effects.map((f) => ({ ...f, enc: at(f.enc) })),
@@ -128,6 +130,18 @@ function restore(snap) {
     obj(l);
     return { delta: num(l.delta), reason: text(l.reason), at: num(l.at), enc: encAt(l.enc), limit: orNull(num)(l.limit), excused: orNull(text)(l.excused) };
   });
+  const sp = obj(snap.splins);
+  shift.splinsOn = bool(sp.on);
+  shift.maxSplins = int(sp.max);
+  shift.splins = int(sp.left);
+  if (shift.maxSplins < 1 || shift.splins < 0 || shift.splins > shift.maxSplins) fail();
+  shift.walkedOut = sp.walkedOut == null ? null : { at: num(obj(sp.walkedOut).at) };
+  // a shift at 0 has always walked out (changeSplins)
+  if ((shift.splins === 0) !== (shift.walkedOut != null)) fail();
+  shift.splinLog = list(snap.splinLog).map((l) => {
+    obj(l);
+    return { delta: int(l.delta), reason: oneOf(['case', 'left'])(l.reason), at: num(l.at), enc: encAt(l.enc) ?? fail() };
+  });
   shift.lostSpans = list(snap.lostSpans).map((sp) => { obj(sp); return { from: num(sp.from), to: num(sp.to), event: oneOf(EVENT_IDS)(sp.event) }; });
   shift.effects = list(snap.effects).map((f) => {
     obj(f);
@@ -145,7 +159,7 @@ function restore(snap) {
     if (bool(ev.fired)) shift.pendingEvents.at(-1).fired = true;
   }
   shift.current = encAt(snap.current);
-  if (shift.current && shift.current.status !== 'in_progress') fail();
+  if (shift.current && (shift.current.status !== 'in_progress' || shift.walkedOut)) fail();
   shift.results = list(snap.results, MAX_ENCOUNTERS).map((r) => {
     obj(r);
     const enc = encAt(r.enc) ?? fail();

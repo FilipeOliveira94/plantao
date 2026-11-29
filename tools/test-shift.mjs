@@ -16,8 +16,8 @@ const order = (s, id) => { s.recordHypothesis(s.current.c.diagnosis.options[0].i
 const UPA = UNITS.find((u) => u.type === 'upa');
 
 // A shift whose patients all arrive at 07:00 with the given priorities; complaints follow `complain`.
-function shiftWith(priorities, complain = false) {
-  const s = new Shift({ unit: UPA, specialty: 'internal-medicine', seed: 1 });
+function shiftWith(priorities, complain = false, opts = {}) {
+  const s = new Shift({ unit: UPA, specialty: 'internal-medicine', seed: 1, ...opts });
   s.encounters = s.encounters.slice(0, priorities.length);
   s.encounters.forEach((e, i) => { e.c = { ...e.c, triage: { ...e.c.triage, priority: priorities[i] } }; e.arrivedAt = 0; });
   s.pendingEvents = [];
@@ -214,8 +214,9 @@ const ACCEPTABLE = { points: 165, stars: 2, harmful: false, dxOk: false, dxAccep
 const WRONG = { points: 0, stars: 0, harmful: false, dxOk: false, cdOk: false };
 const HARMFUL = { points: 60, stars: 1, harmful: true, dxOk: true, cdOk: false };
 // a shift whose patients all finished with these results (and `unseen` more patients still waiting at the end)
+// Splins off (P2-20): these shifts test the bonus, and four wrong cases would walk out (tools/test-splins.mjs)
 function finished(results, unseen = 0) {
-  const s = shiftWith(Array(results.length + unseen).fill('yellow'));
+  const s = shiftWith(Array(results.length + unseen).fill('yellow'), false, { splins: false });
   results.forEach((r, i) => { s.call(s.encounters[i]); s.finish(s.encounters[i], { ...r }); });
   return s;
 }
