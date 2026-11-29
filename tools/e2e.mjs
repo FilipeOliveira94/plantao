@@ -1574,6 +1574,20 @@ async function phoneFixes() {
   await p.evaluate(() => document.getElementById('toasts')?.replaceChildren());
   await p.locator('.hotspot.hs-patient').waitFor({ state: 'visible' }); // at the desk
   const tabBtn = (name) => p.getByRole('tab', { name: new RegExp(`^${name}`) });
+  // the highlighted Triagem tab swiped past the left edge: a hint names it, and showing it never moves the tabs
+  // (a hint in the row's flow pushed the tab back, hid itself and froze the page in a loop)
+  for (const x of [20, 200]) {
+    await p.locator('.tabs').evaluate((el, v) => { el.scrollLeft = v; }, x);
+    const left = await Promise.race([
+      p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => { const h = document.querySelector('.tab-hint.left:not([hidden])'); ok({ next: document.querySelector('.next-step')?.id, hint: h?.textContent ?? null }); }))),
+      new Promise((ok) => setTimeout(() => ok('frozen'), 3000)),
+    ]);
+    if (left === 'frozen') fail(`the page froze with the tab row scrolled to ${x}px`);
+    if (left.next !== 'chart-tab-triage' || !/^‹ .* Triagem$/.test(left.hint ?? '')) fail(`left hint at ${x}px: ${JSON.stringify(left)}`);
+  }
+  await p.locator('.tab-hint.left').tap();
+  await p.waitForTimeout(700);
+  if (await p.locator('.tab-hint.left').isVisible()) fail('the left hint did not bring the Triagem tab back');
 
   // every action shows its share of the consultation target, without a hover
   const c = await p.evaluate(() => window.__plantao.shift.current.c);
