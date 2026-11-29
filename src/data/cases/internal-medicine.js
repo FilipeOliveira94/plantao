@@ -73,6 +73,54 @@ export default [
       'Brasil. Ministério da Saúde. Dengue: diagnóstico e manejo clínico — adulto e criança. 6. ed. Brasília, 2024.',
       'WHO. Dengue: guidelines for diagnosis, treatment, prevention and control. Geneva, 2009.',
     ],
+    // Left waiting without IV fluids (P1-07): Group C progresses to compensated shock (Group D). Shock signs, the
+    // Group D expansion, albumin and platelet rules follow the Ministry of Health manual (6. ed., 2024, items 2.2,
+    // 6.4 and table 1: compensated shock keeps the systolic pressure, with a rising diastolic and convergent pressure).
+    deterioration: {
+      priority: 'red',
+      vitals: { PA: '108/92 mmHg', FC: '132 bpm', FR: '28 irpm', Tax: '36,6 °C', SpO2: '96%', Peso: '62 kg' },
+      note: 'Na sala de espera, vomitou mais duas vezes e não urinou desde a chegada. Está com mãos e pés frios e pulso fraco.',
+      opening: '(deitada na maca, com a voz fraca) Doutor(a)… tô muito fraca, sentindo frio… essa dor na barriga não passa e vomitei de novo lá fora.',
+      questions: {
+        vomitos: 'Vomitei mais duas vezes lá fora, na sala de espera. Nem a água para.',
+        tontura: 'Agora até sentada fica tudo escuro e o coração dispara. Não consigo ficar em pé.',
+        urina: 'Desde que cheguei não fiz xixi nenhum. Hoje foi só aquela vez de manhã, bem escura.',
+      },
+      physical: {
+        geral: 'Mau estado geral, lúcida e orientada. Mucosas secas. Extremidades frias, pulsos periféricos finos, tempo de enchimento capilar 4 s.',
+        pa_postural: 'Não tolera sentar: refere escurecimento visual. Deitada 108/92 mmHg (pressão convergente), FC 132 bpm.',
+      },
+      exams: {
+        cbc: { result: 'Hematócrito 53% · Hemoglobina 17,7 g/dL · Leucócitos 3.100/mm³ · Plaquetas 41.000/mm³' },
+      },
+      reassess: 'geral',
+      diagnosis: {
+        correct: 'dengue_d',
+        options: [
+          { id: 'dengue_d', label: 'Dengue grave com choque (Grupo D)', kind: 'correct' },
+          { id: 'dengue_c', label: 'Dengue com sinais de alarme (Grupo C)', kind: 'plausible' },
+          { id: 'hemorragico', label: 'Choque hemorrágico por sangramento digestivo', kind: 'plausible' },
+          // TODO(medical review): tagged clearly wrong, as in the case's own list: no flood or mud contact and dengue IgM is reactive; confirm.
+          { id: 'lepto', label: 'Leptospirose', kind: 'clearly-wrong' },
+          { id: 'gea', label: 'Gastroenterite aguda com desidratação', kind: 'clearly-wrong' },
+        ],
+      },
+      conduct: {
+        correct: 'expansao',
+        options: [
+          { id: 'expansao', label: 'Soro fisiológico 0,9% 20 mL/kg em até 20 min, de imediato, inclusive durante a transferência, repetindo até 3 vezes; reavaliar a cada 15–30 min, hematócrito em 2 h e leito de UTI.', kind: 'correct' },
+          // TODO(medical review): flagged harmful because Group C rates under-treat shock and delay the Group D expansion; confirm.
+          { id: 'grupo_c', label: 'Soro fisiológico 0,9% 10 mL/kg na 1ª hora em leito de observação, reavaliação clínica após 1 h e hematócrito em 2 h; suspender o AINE e manter dipirona se dor.', kind: 'plausible', harmful: true },
+          { id: 'albumina', label: 'Albumina 1 g/kg IV na primeira hora pelo hematócrito de 53%, antes de qualquer cristaloide, com reavaliação clínica a cada 30 min e vaga em leito de UTI.', kind: 'plausible' },
+          { id: 'dva', label: 'Noradrenalina 0,1 mcg/kg/min em veia periférica de imediato, sem expansão volêmica, para corrigir a pressão convergente, e transferir para a UTI.', kind: 'clearly-wrong', harmful: true },
+          { id: 'plaquetas', label: 'Transfundir 1 unidade de plaquetas a cada 10 kg pela contagem de 41.000/mm³ e manter a hidratação oral até liberar a vaga de UTI.', kind: 'clearly-wrong', harmful: true },
+        ],
+      },
+      teaching: 'Sem hidratação venosa, a dengue com sinais de alarme pode evoluir para choque por extravasamento plasmático, em geral entre o 4º e o 5º dia (do 3º ao 7º), logo após a queda da febre. No choque compensado a paciente segue lúcida e a sistólica se mantém, mas a diastólica sobe e a pressão fica convergente (diferença menor que 20 mmHg), com taquicardia, extremidades frias, pulso fino e enchimento capilar lento; a hipotensão é tardia. O hematócrito em ascensão mostra a hemoconcentração. No Grupo D, a expansão com soro fisiológico 20 mL/kg em até 20 minutos começa de imediato, em qualquer nível de atenção e mesmo durante a transferência, e pode ser repetida até 3 vezes, com reavaliação a cada 15–30 minutos, hematócrito a cada 2 horas e leito de UTI. Albumina só entra se o choque persistir com hematócrito em ascensão após reposição adequada, e plaquetas não se transfundem pela contagem.',
+      references: [
+        'Brasil. Ministério da Saúde. Dengue: diagnóstico e manejo clínico — adulto e criança. 6. ed. Brasília, 2024.',
+      ],
+    },
   },
 
   {

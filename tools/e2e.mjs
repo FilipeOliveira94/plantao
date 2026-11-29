@@ -36,6 +36,15 @@ for (let tries = 0; ; tries++) {
 }
 
 const browser = await chromium.launch();
+// A patient who worsened while waiting (P1-07) must be reassessed before the decision: examine the item as a
+// player would, then go back to the Decisão tab (the choices made there are kept). Any run can meet one.
+async function reassessIfNeeded(pg) {
+  if (!await pg.evaluate(() => !!window.__plantao.shift.current?.needsReassessment)) return false;
+  await pg.getByRole('tab', { name: /Exame físico/ }).click();
+  await pg.locator('[data-step=reassess]').click();
+  await pg.getByRole('tab', { name: /Decisão/ }).click();
+  return true;
+}
 const errors = [];
 
 try {
@@ -441,6 +450,7 @@ try {
         await page.getByRole('tab', { name: /Decisão/ }).click();
         if (await renderedOrder() !== rendered) throw new Error('option order changed on re-render');
         if (!(await page.locator(`input[name=dx][value="${correct.dx}"]`).isChecked())) throw new Error('diagnosis choice lost on re-render');
+        await reassessIfNeeded(page);
         await page.getByRole('button', { name: /Finalizar atendimento/ }).click();
         await page.locator('[data-step=finish-confirm]').click(); // finishing asks for confirmation (P1-08)
         await page.waitForSelector('.modal');
@@ -568,6 +578,7 @@ try {
   await page.getByRole('tab', { name: /Decisão/ }).click();
   await page.locator(`input[name=dx][value="${endCase.dx}"]`).check();
   await page.locator(`input[name=cd][value="${endCase.cd}"]`).check();
+  await reassessIfNeeded(page);
   await page.getByRole('button', { name: /Finalizar atendimento/ }).click();
   await page.locator('[data-step=finish-confirm]').click(); // finishing asks for confirmation (P1-08)
   await page.waitForSelector('.modal');
@@ -627,6 +638,7 @@ try {
     await page.getByRole('tab', { name: /Decisão/ }).click();
     await page.locator(`input[name=dx][value="${ids[0]}"]`).check();
     await page.locator(`input[name=cd][value="${ids[1]}"]`).check();
+    await reassessIfNeeded(page);
     await page.getByRole('button', { name: /Finalizar atendimento/ }).click();
     await page.locator('[data-step=finish-confirm]').click(); // finishing asks for confirmation (P1-08)
     await page.waitForSelector('.modal .time-breakdown');
@@ -733,6 +745,7 @@ try {
   await page.getByRole('tab', { name: /Decisão/ }).click();
   await page.locator(`input[name=dx][value="${waitCase.dx}"]`).check();
   await page.locator(`input[name=cd][value="${waitCase.cd}"]`).check();
+  await reassessIfNeeded(page);
   await page.getByRole('button', { name: /Finalizar atendimento/ }).click();
   await page.locator('[data-step=finish-confirm]').click(); // finishing asks for confirmation (P1-08)
   await page.waitForSelector('.modal');
@@ -821,6 +834,8 @@ try {
       const s = window.__plantao.shift;
       s.pendingEvents = []; // no random event on this run (lesson L69)
       for (const e of s.upcoming()) e.arrivedAt = s.endsAt - 1;
+      // a real case with a path drawn into this shift would worsen too and open its own card: take it out
+      s.encounters = s.encounters.filter((x) => !x.base.deterioration);
       const e = new Encounter(fixtureCase('orange'), s.unit.type);
       e.arrivedAt = s.clock;
       e._arrivalNotified = true;
@@ -871,6 +886,51 @@ try {
     await page.locator('.topbar .btn.ghost').first().click(); // ←: leave the shift
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
   }
+  // the first real path (P1-07): dengue with warning signs left without fluids is reclassified red, and after the
+  // reassessment the Group D answers are the right ones
+  {
+    await page.locator('.unit').nth(1).click(); // UPA
+    await page.locator('.spec').first().click();
+    await page.getByRole('button', { name: /Começar plantão/ }).click();
+    await page.waitForSelector('.game');
+    const dg = await page.evaluate(async () => {
+      const { CASES } = await import('./src/data/cases/index.js');
+      const { Encounter } = await import('./src/game/encounter.js');
+      const { deteriorateAt } = await import('./src/game/deterioration.js');
+      const s = window.__plantao.shift;
+      s.pendingEvents = []; // no random event on this run (lesson L69)
+      for (const e of s.upcoming()) e.arrivedAt = s.endsAt - 1;
+      // a case with a path already in this shift (the dengue case among them) would worsen too: take them out
+      s.encounters = s.encounters.filter((x) => !x.base.deterioration);
+      const e = new Encounter(CASES.find((c) => c.id === 'im-dengue-warning-signs'), s.unit.type);
+      e.arrivedAt = s.clock;
+      e._arrivalNotified = true;
+      s.encounters.unshift(e);
+      return { name: e.c.patient.name, steps: Math.floor(deteriorateAt(e.c.triage.priority)) + 1 };
+    });
+    await page.evaluate((ms) => window.__plantao.clock.step(ms), dg.steps * 10000);
+    await page.locator('.popup-wrap.blocking .popup.arrival').waitFor();
+    if (!(await arrivalCard.innerText()).includes(`Piorou na espera: Emergência`)) throw new Error('dengue left waiting was not reclassified as Emergência');
+    await arrivalCard.getByRole('button', { name: 'Atender agora' }).click();
+    await page.locator('.popup-wrap').waitFor({ state: 'detached' });
+    if (!(await page.locator('.pane .vitals').innerText()).includes('108/92')) throw new Error('the triage tab does not show the vital signs of shock');
+    await page.getByRole('tab', { name: /Decisão/ }).click();
+    if (!(await page.locator('.pane .reassess-lock').innerText()).includes('Estado geral e hidratação')) throw new Error('the lock does not name the dengue reassessment item');
+    await page.getByRole('tab', { name: /Exame físico/ }).click();
+    await page.locator('[data-step=reassess]').click();
+    if (!(await page.locator('.pane .finding', { hasText: 'tempo de enchimento capilar 4 s' }).count())) throw new Error('the reassessment does not show the signs of shock');
+    await page.getByRole('tab', { name: /Decisão/ }).click();
+    await page.locator('input[name=dx][value="dengue_d"]').check();
+    await page.locator('input[name=cd][value="expansao"]').check();
+    await page.locator('[data-step=finish]').click();
+    await page.locator('.modal-back.confirm-finish').getByRole('button', { name: /Confirmar/ }).click();
+    const fb = await page.locator('.modal-back.feedback').innerText();
+    if (!['Diagnóstico correto', 'Conduta adequada', 'Piorou na espera', '20 mL/kg em até 20 minutos'].every((t) => fb.includes(t))) throw new Error(`the dengue feedback does not score or teach the Group D answers: ${fb}`);
+    await page.locator('[data-step=feedback-next]').click();
+    console.log(`✔ deterioration (dengue): ${dg.name} reclassified red, reassessed, Group D answers scored right`);
+    await page.locator('.topbar .btn.ghost').first().click(); // ←: leave the shift
+    await page.getByRole('button', { name: 'Sair', exact: true }).click();
+  }
   // random events (P1-09): a system-down event scheduled on the live shift shows its popup and the effect chip,
   // and each action costs extra shift time while it lasts
   await page.removeLocatorHandler(eventCard);
@@ -917,6 +977,7 @@ try {
   await page.getByRole('tab', { name: /Decisão/ }).click();
   await page.locator(`input[name=dx][value="${evEnd.dx}"]`).check();
   await page.locator(`input[name=cd][value="${evEnd.cd}"]`).check();
+  await reassessIfNeeded(page);
   await page.getByRole('button', { name: /Finalizar atendimento/ }).click();
   await page.locator('[data-step=finish-confirm]').click(); // finishing asks for confirmation (P1-08)
   await page.waitForSelector('.modal');
@@ -1016,6 +1077,7 @@ try {
   let firstFinish = false;
   let hxSeen = false;
   const finishRight = async () => {
+    await reassessIfNeeded(page);
     const d = await page.evaluate(() => { const c = window.__plantao.shift.current.c; return { dx: c.diagnosis.correct, cd: c.conduct.correct }; });
     await page.locator(`input[name=dx][value="${d.dx}"]`).check();
     await page.locator(`input[name=cd][value="${d.cd}"]`).check();
