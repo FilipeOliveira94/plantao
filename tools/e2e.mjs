@@ -40,6 +40,8 @@ else buildSite(join(serveRoot, 'plantao'));
 // test-only fixtures sit beside the site, never inside it
 cpSync(new URL('./fixtures', import.meta.url), join(serveRoot, 'test-fixtures'), { recursive: true });
 const SITE = `http://localhost:${PORT}/plantao/${SITE_PATH}`;
+// the seed for the shifts whose checks must not depend on the clock (#157): the hotspots and the deterioration runs
+const SHIFT_SEED = 157;
 server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', serveRoot], { stdio: 'ignore' });
 // wait until our server answers (a slow CI runner can take more than a second)
 for (let tries = 0; ; tries++) {
@@ -287,9 +289,12 @@ try {
   {
     // scene hotspots (P2-08): the door calls, the patient opens the exam by region, the computer opens the tests;
     // the waiting room seats the queue in triage colors. Hotspots cost what their buttons cost: opening is free.
+    // A seeded shift with no events, so the arrivals are the same on every run and no event changes the hint (#157).
     await page.locator('.unit').first().click();
+    await page.evaluate((seed) => window.__plantao.seedNextShift(seed), SHIFT_SEED);
     await page.getByRole('button', { name: /Começar plantão/ }).click();
     await page.waitForSelector('.game');
+    await page.evaluate(() => { window.__plantao.shift.pendingEvents = []; });
     for (let i = 0; i < 30 && await page.evaluate(() => window.__plantao.shift.queue().length < 3 && window.__plantao.shift.upcoming().length); i++) {
       await page.evaluate(() => window.__plantao.clock.step(50000));
       for (const later of await page.locator('.popup:not(.out) [data-step=later]').all()) await later.click().catch(() => {});
@@ -1025,6 +1030,7 @@ try {
   {
     await page.locator('.unit').nth(1).click(); // UPA
     await page.locator('.spec').first().click();
+    await page.evaluate((seed) => window.__plantao.seedNextShift(seed), SHIFT_SEED); // the same real cases every run (#157)
     await page.getByRole('button', { name: /Começar plantão/ }).click();
     await page.waitForSelector('.game');
     const fx = await page.evaluate(async () => {
@@ -1034,7 +1040,8 @@ try {
       const s = window.__plantao.shift;
       s.pendingEvents = []; // no random event on this run (lesson L69)
       for (const e of s.upcoming()) e.arrivedAt = s.endsAt - 1;
-      // a real case with a path drawn into this shift would worsen too and open its own card: take it out
+      // the seed fixes today's draw, but a case added to the pool later could bring a path that worsens too and
+      // opens its own card: take such cases out (lesson L72)
       s.encounters = s.encounters.filter((x) => !x.base.deterioration);
       const e = new Encounter(fixtureCase('orange'), s.unit.type);
       e.arrivedAt = s.clock;
@@ -1096,6 +1103,7 @@ try {
   for (const rp of realPaths) {
     await page.locator('.unit').nth(1).click(); // UPA
     await page.locator('.spec').first().click();
+    await page.evaluate((seed) => window.__plantao.seedNextShift(seed), SHIFT_SEED); // the same real cases every run (#157)
     await page.getByRole('button', { name: /Começar plantão/ }).click();
     await page.waitForSelector('.game');
     const dg = await page.evaluate(async (id) => {
@@ -1105,7 +1113,7 @@ try {
       const s = window.__plantao.shift;
       s.pendingEvents = []; // no random event on this run (lesson L69)
       for (const e of s.upcoming()) e.arrivedAt = s.endsAt - 1;
-      // a case with a path already in this shift would worsen too: take them out (lesson L72)
+      // seeded, but a case added to the pool later could bring a path that worsens too: take them out (lesson L72)
       s.encounters = s.encounters.filter((x) => !x.base.deterioration);
       const e = new Encounter(CASES.find((c) => c.id === id), s.unit.type);
       e.arrivedAt = s.clock;
