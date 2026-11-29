@@ -100,7 +100,11 @@ try {
     if (CHANNEL === 'dev') {
       if ((await badge.textContent())?.trim() !== `dev · ${build.commit.slice(0, 7)}`) throw new Error('the dev build does not show its badge with the commit');
       if (await page.evaluate(() => window.__plantao.saveKey) === 'plantao.save.v1') throw new Error('the dev build would share the release save');
-    } else if (await badge.count()) throw new Error('the release build shows a dev badge');
+    } else {
+      if (await badge.count()) throw new Error('the release build shows a dev badge');
+      // existing players' progress lives under the historical key
+      if (await page.evaluate(() => window.__plantao.saveKey) !== 'plantao.save.v1') throw new Error('the release build does not use the historical save key');
+    }
   }
   // the menu states that the cases are AI-generated and links to the references table
   const refs = page.locator('.ai-notice a');

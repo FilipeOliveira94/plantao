@@ -69,7 +69,7 @@ The site has two builds, published together by `.github/workflows/pages.yml` (P0
 
 ### Cut a release
 
-Only Filipe pushes release tags. Tag a commit on `main`, after its Pages run passed:
+Only Filipe pushes release tags. Tag a commit on `main` whose CI passed:
 
 ```bash
 git fetch origin
@@ -77,7 +77,7 @@ git tag -a v0.2.0 origin/main -m "v0.2.0"
 git push origin v0.2.0
 ```
 
-The tag push runs the workflow, which publishes the tag at `/plantao/`. A GitHub release can then be written on that tag for the notes; the tag is what deploys. A release must be a commit that includes P0-08 (the first tag, `v0.1.0`, goes on its merge commit): an older tree fails the run because its tests cannot check a staged site.
+The tag push runs the workflow, which publishes the tag at `/plantao/`. A GitHub release can then be written on that tag for the notes; the tag is what deploys. A release must be a commit that includes P0-08: an older tree fails the run because its tests cannot check a staged site. Until the first tag exists, every Pages run fails with "No release tag on main yet" and nothing is published, dev included; the first tag, `v0.1.0`, goes on P0-08's merge commit.
 
 ### Roll back
 
@@ -88,13 +88,15 @@ git tag -a v0.2.1 'v0.1.0^{commit}' -m "v0.2.1: roll back to v0.1.0"
 git push origin v0.2.1
 ```
 
-Tags are never deleted or moved, so the history of what was live stays readable. A tag run and a `main` run queued together deploy one after the other; both build production from the same tag.
+A tag run uses the `pages.yml` of the tagged commit, so a rollback tag runs that older workflow. The next merge to `main` rebuilds production from the same tag with the current workflow.
+
+Tags are never deleted or moved, so the history of what was live stays readable. Runs never overlap; when several wait, GitHub may drop all but the newest. Every run picks the highest tag again, so production ends up right either way.
 
 ### Repository settings it relies on
 
 - Settings → Pages: source "GitHub Actions".
 - Settings → Environments → `github-pages`: deployment branches and tags limited to the branch `main` and the tag pattern `v*`.
-- Settings → Rules → Rulesets: a tag ruleset on `v*` that restricts creation, updates and deletions, with only Filipe allowed to bypass it.
+- Settings → Rules → Rulesets: a tag ruleset on `v*` that restricts creation, updates and deletions, with only Filipe allowed to bypass it. This is what keeps production safe: a tag run uses the workflow file of the tagged commit, so the workflow's own "tag is on `main`" check cannot stop a tag that someone else pushes on an unreviewed commit.
 - The protected `main` branch: changes go through a PR with CI passing, no force-push.
 
 ## Layout
