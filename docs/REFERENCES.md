@@ -10,7 +10,7 @@ The diagnosis column is in Brazilian Portuguese, as shown in the game.
 
 | Case id | Diagnosis | References |
 | --- | --- | --- |
-| `im-dengue-warning-signs` | Dengue com sinais de alarme (Grupo C) | Brasil. Ministério da Saúde. Dengue: diagnóstico e manejo clínico — adulto e criança. 6. ed. Brasília, 2024.<br>WHO. Dengue: guidelines for diagnosis, treatment, prevention and control. Geneva, 2009. |
+| `im-dengue-warning-signs` | Dengue com sinais de alarme (Grupo C)<br>Se piorar na espera: Dengue grave com choque (Grupo D) | Brasil. Ministério da Saúde. Dengue: diagnóstico e manejo clínico — adulto e criança. 6. ed. Brasília, 2024.<br>WHO. Dengue: guidelines for diagnosis, treatment, prevention and control. Geneva, 2009. |
 | `im-stemi` | IAM com supradesnivelamento de ST (parede anterior) | Sociedade Brasileira de Cardiologia. V Diretriz da SBC sobre Tratamento do IAM com Supradesnível do Segmento ST. Arq Bras Cardiol. 2015;105(2 Supl 1).<br>Byrne RA, et al. 2023 ESC Guidelines for the management of acute coronary syndromes. Eur Heart J. 2023;44:3720–3826. |
 | `im-cap` | Pneumonia adquirida na comunidade (baixo risco, CURB-65 = 0) | Corrêa RA, et al. Recomendações para o manejo da pneumonia adquirida na comunidade 2018. J Bras Pneumol. 2018;44(5):405–423.<br>Lim WS, et al. Defining community acquired pneumonia severity on presentation to hospital (CURB-65). Thorax. 2003;58:377–382. |
 | `im-cystitis` | Cistite aguda não complicada | Gupta K, et al. International clinical practice guidelines for the treatment of acute uncomplicated cystitis and pyelonephritis in women. Clin Infect Dis. 2011;52(5):e103–e120.<br>EAU Guidelines on Urological Infections. European Association of Urology, 2024. |

@@ -50,4 +50,6 @@ grep -rn "TODO(medical review)" src/data
 | `picu-organophosphate-carbamate-poisoning` | PICU | `main` | pending | - |
 | `picu-severe-asthma` | PICU | `main` | pending | - |
 
+Deterioration paths (P1-07) are reviewed with their case and stay `pending` with it: `im-dengue-warning-signs` (Group C to Group D shock when left waiting). The path's choices that need a physician's word carry `TODO(medical review)` in the case.
+
 The open questions for the reviewer of the nine cases added in November 2026 are in the descriptions of PRs #2 (internal medicine), #3 (pediatrics) and #4 (PICU).

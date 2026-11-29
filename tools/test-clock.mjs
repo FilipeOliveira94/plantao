@@ -122,6 +122,8 @@ function play({ unit, specialty, seed, actionS, decideS }) {
     if (!next) { s.waitForNext(); continue; }
     if (s.over) break;
     s.call(next);
+    // a patient who worsened while waiting (P1-07) is reassessed first: the decision waits for it
+    if (next.needsReassessment) { pass(actionS); next.examine(next.reassessItem.id); s.spend(ACTION_COST.physical); }
     const actions = [
       ...next.c.questions.map((q) => () => next.ask(q.id) && s.spend(ACTION_COST.question)),
       ...next.c.physical.map((p) => () => next.examine(p.id) && s.spend(ACTION_COST.physical)),
