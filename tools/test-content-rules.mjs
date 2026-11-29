@@ -15,6 +15,7 @@ test('the match ignores case and accents', () => {
   assert.equal(contentIssues({ a: 'Varfarina, MAREVAN' }).length, 1);
   assert.equal(contentIssues({ a: 'tomou um tylenol' }).length, 1);
   assert.equal(contentIssues({ a: 'deu novalgína' }).length, 1);
+  assert.equal(contentIssues({ a: 'dois tylenols' }).length, 1); // a plural still counts
 });
 
 test('® and ™ are flagged', () => {
@@ -25,7 +26,7 @@ test('® and ™ are flagged', () => {
 test('DCB names, words that contain a brand and drug nicknames are not flagged', () => {
   const ok = [
     'dipirona, loperamida, varfarina, AAS 100 mg, amoxicilina, salbutamol',
-    'Que alegria, o plasma chegou.', // contain "alegra" and "plas…" fragments, not whole brand words
+    'atlantus, transplasilar, hidraplexo', // contain lantus, plasil and hidraplex, but not as whole words
     'a bombinha azul, o branquinho, o remédio da pressão, o xarope de criança',
   ];
   for (const a of ok) assert.deepEqual(contentIssues({ a }), [], a);

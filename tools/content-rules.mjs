@@ -12,7 +12,7 @@ export const BRANDS = [
 ];
 
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const BRAND_RE = BRANDS.map((b) => [b, new RegExp(`\\b${fold(b)}\\b`)]);
+const BRAND_RE = BRANDS.map((b) => [b, new RegExp(`\\b${fold(b)}s?\\b`)]);
 const SIGNS = ['®', '™'];
 
 /** Every string under `value` (objects and arrays, any depth), checked for brand names and trademark signs.
