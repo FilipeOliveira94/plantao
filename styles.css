@@ -47,13 +47,11 @@
   --gold-soft: #fff7e0;
   --gold-glow: rgba(227, 179, 65, .6);
   --gold-halo: rgba(227, 179, 65, .35);
-  /* Splin gem (P2-20, src/ui/splin.js): pastel facets, light on top, deeper toward the point */
-  --splin-crown: #cfe9ff;
-  --splin-crown-l: #e9f4ff;
-  --splin-crown-r: #b9dcf7;
-  --splin-pav: #c9b8f2;
-  --splin-pav-l: #e3d6fb;
-  --splin-pav-r: #ab97e3;
+  /* Splin gem (P2-20, src/ui/splin.js): a round pastel brilliant, lit from the top left */
+  --splin-table: #cfe9ff;
+  --splin-light: #e9f4ff;
+  --splin-mid: #c9b8f2;
+  --splin-dark: #ab97e3;
   --splin-shine: #ffffff;
   --splin-edge: #6f63a8;
   --splin-empty: #8a929c;     /* a spent gem's outline: 3:1 or more on the top bar */
@@ -384,15 +382,13 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .chip.splins { display: inline-flex; align-items: center; gap: 2px; padding-inline: var(--sp-2); }
 .splin { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; }
 .splin svg { display: block; width: 100%; height: 100%; }
-.splin .g-crown { fill: var(--splin-crown); }
-.splin .g-crown-l { fill: var(--splin-crown-l); }
-.splin .g-crown-r { fill: var(--splin-crown-r); }
-.splin .g-pav { fill: var(--splin-pav); }
-.splin .g-pav-l { fill: var(--splin-pav-l); }
-.splin .g-pav-r { fill: var(--splin-pav-r); }
+.splin .g-table { fill: var(--splin-table); }
+.splin .g-light { fill: var(--splin-light); }
+.splin .g-mid { fill: var(--splin-mid); }
+.splin .g-dark, .splin .g-girdle { fill: var(--splin-dark); }
 .splin .g-shine { fill: var(--splin-shine); }
 .splin .g-edge { fill: none; stroke: var(--splin-edge); stroke-width: 1; stroke-linejoin: round; }
-.splin.empty polygon:not(.g-edge) { fill: transparent; }
+.splin.empty :is(polygon, path, .g-girdle) { fill: transparent; }
 .splin.empty .g-edge { stroke: var(--splin-empty); stroke-dasharray: 2 1.5; }
 .chip.splins.low { box-shadow: inset 0 0 0 1px var(--danger); }
 .splin.fx-loss { animation: splin-loss .6s ease-out; }
