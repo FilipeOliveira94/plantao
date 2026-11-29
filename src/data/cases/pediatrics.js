@@ -223,14 +223,14 @@ export default [
       opening: 'Doutor(a), ele ficou molinho demais lá fora! Não abre direito o olho, não quer nem o copo.',
       questions: {
         vomitos: 'Aqui na espera vomitou tudo o que eu dei, umas duas vezes.',
-        diurese: 'Desde de manhã a fralda tá seca, doutor(a).',
+        diurese: 'Desde cedo a fralda tá seca, doutor(a).',
         sede: 'Agora ele nem pega o copo. Encosto na boquinha e ele vira o rosto.',
       },
       physical: {
-        geral: 'Letárgico, hipotônico, desperta pouco ao estímulo. Choro fraco, sem lágrimas.',
+        geral: 'Letárgico, hipotônico, desperta pouco ao estímulo. Chora sem lágrimas.',
         olhos: 'Olhos fundos, boca e língua muito secas.',
         prega: 'A prega cutânea desaparece muito lentamente (mais de 2 s).',
-        pulso: 'Pulso fraco e rápido, extremidades frias.',
+        pulso: 'Pulso fraco, difícil de palpar.',
       },
       reassess: 'pulso',
       diagnosis: {
@@ -429,8 +429,10 @@ export default [
       conduct: {
         correct: 'saba_ipra',
         options: [
-          { id: 'saba_ipra', label: 'Salbutamol e ipratrópio a cada 20 min na 1ª hora, O2 para SpO2 94–98% e prednisolona oral 1–2 mg/kg (máx. 40 mg) já; reavaliar em 1 h: sem resposta, sulfato de magnésio EV e internar.', kind: 'correct' },
+          { id: 'saba_ipra', label: 'Salbutamol a cada 20 min na 1ª hora associado a ipratrópio, O2 para SpO2 94–98% e prednisolona oral 1–2 mg/kg (máx. 40 mg) já; reavaliar em 1 h: sem resposta, sulfato de magnésio EV e internar.', kind: 'correct' },
           { id: 'saba_cort', label: 'Salbutamol spray com espaçador a cada 20 min na 1ª hora, O2 para SpO2 94–98% e prednisolona oral; reavaliar em 1 h e, melhorando, alta com corticoide inalatório, espaçador e plano de ação.', kind: 'plausible' },
+          // TODO(medical review): not flagged harmful, as in the case's own list; GINA 2024 does not recommend IV
+          // aminophylline and reports severe, potentially fatal side effects. Confirm the flag in both lists.
           { id: 'aminofilina', label: 'Aminofilina EV como primeira linha, hidrocortisona EV e O2 por cateter nasal; internar em enfermaria com salbutamol por nebulização a cada 4 h e reavaliar em 6 h.', kind: 'plausible' },
           { id: 'sedacao', label: 'Midazolam para acalmar a agitação antes das inalações, salbutamol por nebulização a cada 4 h e prednisolona oral; reavaliar em 2 h.', kind: 'clearly-wrong', harmful: true },
           { id: 'iot', label: 'Intubação orotraqueal imediata em sequência rápida, com sedação contínua e ventilação mecânica, sulfato de magnésio EV e transferência para a UTI pediátrica.', kind: 'clearly-wrong', harmful: true },

@@ -890,7 +890,7 @@ try {
   // are the right ones
   const realPaths = [
     { id: 'im-dengue-warning-signs', vital: '108/92', item: 'Estado geral e hidratação', finding: 'tempo de enchimento capilar 4 s', dx: 'dengue_d', cd: 'expansao', teach: '20 mL/kg em até 20 minutos' },
-    { id: 'peds-gastroenteritis-plan-b', vital: '176 bpm', item: 'Pulso e enchimento capilar', finding: 'Pulso fraco e rápido', dx: 'gea_c', cd: 'plano_c', teach: '30 mL/kg em 30 minutos' },
+    { id: 'peds-gastroenteritis-plan-b', vital: '176 bpm', item: 'Pulso e enchimento capilar', finding: 'Pulso fraco, difícil de palpar', dx: 'gea_c', cd: 'plano_c', teach: '30 mL/kg em 30 minutos' },
     { id: 'peds-asthma', vital: '88%', item: 'Estado geral', finding: 'fala só palavras soltas', dx: 'asma_grave', cd: 'saba_ipra', teach: 'brometo de ipratrópio' },
   ];
   for (const rp of realPaths) {
