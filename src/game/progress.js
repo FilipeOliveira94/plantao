@@ -11,7 +11,7 @@ import { validSnapshot } from './shift-save.js';
 export const saveKey = (channel) => (channel === 'dev' ? 'plantao.dev.save.v1' : 'plantao.save.v1');
 const KEY = saveKey(BUILD.channel);
 const APP = 'plantao';
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const MAX_IMPORT_BYTES = 64 * 1024;
 
 const MAX_COUNT = 10_000_000;
@@ -25,7 +25,24 @@ const KNOWN_UFS = new Set(UNITS.map((u) => u.uf));
 // guided first shift (P2-04): null until the player finishes ('done') or skips ('skipped') it
 const TUTORIAL_STATES = ['done', 'skipped'];
 
+// The career ladder (P3-12): ten titles with gaps that widen as the career goes on. A shift played well
+// earns about 850 XP (five cases near their maximum plus the closing bonus), so the first title takes
+// one or two shifts and the last ones take several each; Professor(a) is about 40 shifts in.
 export const LEVELS = [
+  { xp: 0, title: 'Acadêmico(a)' },
+  { xp: 1000, title: 'Interno(a)' },
+  { xp: 2500, title: 'Residente R1' },
+  { xp: 4500, title: 'Residente R2' },
+  { xp: 7000, title: 'Residente R3' },
+  { xp: 10000, title: 'Residente R4' },
+  { xp: 14000, title: 'Residente R5' },
+  { xp: 19000, title: 'Assistente' },
+  { xp: 25000, title: 'Preceptor(a)' },
+  { xp: 32000, title: 'Professor(a)' },
+];
+
+// The ladder before P3-12, kept only to tell a v3 save what its title was (migration 3 → 4).
+const LEGACY_LEVELS = [
   { xp: 0, title: 'Interno(a)' },
   { xp: 300, title: 'Residente R1' },
   { xp: 800, title: 'Residente R2' },
@@ -35,6 +52,13 @@ export const LEVELS = [
   { xp: 6000, title: 'Preceptor(a)' },
   { xp: 9000, title: 'Chefe de Plantão' },
 ];
+
+/** 1-based level of `xp` on a ladder. */
+const levelOn = (ladder, xp) => {
+  let i = 0;
+  while (i + 1 < ladder.length && xp >= ladder[i + 1].xp) i++;
+  return i + 1;
+};
 
 export const BADGES = {
   first_shift: { icon: '🏥', name: 'Primeiro plantão', desc: 'Concluiu o primeiro plantão.' },
@@ -52,7 +76,7 @@ export const BADGES = {
 
 const fresh = () => ({
   version: SAVE_VERSION, xp: 0, shifts: 0, cases: {}, badges: [], states: [],
-  counters: { cleanStreak: 0 }, settings: { muted: false }, doctorName: '', tutorial: null,
+  counters: { cleanStreak: 0 }, settings: { muted: false }, doctorName: '', tutorial: null, careerNotice: null,
   // the shift in progress (P3-14): a snapshot from game/shift-save.js, or null. Never exported or imported.
   activeShift: null,
 });
@@ -63,9 +87,18 @@ const MIGRATIONS = {
   1: (s) => ({ ...s, version: 2 }),
   // v3 adds `tutorial` (P2-04). Someone who already played a shift is not offered the guided first shift.
   2: (s) => ({ ...s, version: 3, tutorial: Number.isInteger(s.shifts) && s.shifts > 0 ? 'done' : null }),
-  // v4 adds the shift in progress (P3-14)
-  3: (s) => ({ ...s, version: 4, activeShift: null }),
+  // v4 adds `careerNotice` (P3-12): the level the player had on the old 8-level ladder, so the menu can say
+  // once how the title changed. The XP stays; the level is recomputed from it. null when there is nothing to tell.
+  3: (s) => ({ ...s, version: 4, careerNotice: legacyNotice(s.xp) }),
+  // v5 adds the shift in progress (P3-14)
+  4: (s) => ({ ...s, version: 5, activeShift: null }),
 };
+
+function legacyNotice(xp) {
+  if (!isCount(xp) || xp === 0) return null;
+  const from = levelOn(LEGACY_LEVELS, xp);
+  return LEGACY_LEVELS[from - 1].title === LEVELS[levelOn(LEVELS, xp) - 1].title ? null : from;
+}
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isCount = (v) => Number.isInteger(v) && v >= 0 && v <= MAX_COUNT;
@@ -132,6 +165,11 @@ function normalize(raw, strict) {
   if (has('tutorial')) {
     if (raw.tutorial === null || TUTORIAL_STATES.includes(raw.tutorial)) out.tutorial = raw.tutorial;
     else bad('tutorial');
+  }
+  if (has('careerNotice')) {
+    const n = raw.careerNotice;
+    if (n === null || (Number.isInteger(n) && n >= 1 && n <= LEGACY_LEVELS.length)) out.careerNotice = n;
+    else bad('careerNotice');
   }
   // a stored shift in progress is kept only when it restores cleanly; an imported one is ignored (strict mode is import)
   if (!strict && has('activeShift') && validSnapshot(raw.activeShift)) out.activeShift = raw.activeShift;
@@ -215,13 +253,28 @@ export function reset() {
 }
 
 export function levelOf(xp) {
-  let i = 0;
-  while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1].xp) i++;
+  const i = levelOn(LEVELS, xp) - 1;
   const cur = LEVELS[i], next = LEVELS[i + 1];
   return {
     index: i, number: i + 1, title: cur.title,
     progress: next ? (xp - cur.xp) / (next.xp - cur.xp) : 1,
     nextXp: next?.xp ?? null,
+  };
+}
+
+/**
+ * What the one-time career notice tells a player whose save predates the new ladder (P3-12), or null.
+ * `relocked` lists, per level, the units the old level had open and the new one does not.
+ */
+export function careerChange(state) {
+  const from = state.careerNotice;
+  if (!from || !LEGACY_LEVELS[from - 1]) return null;
+  const to = levelOf(state.xp);
+  const levels = [...new Set(UNITS.filter((u) => u.unlockLevel <= from && u.unlockLevel > to.number).map((u) => u.unlockLevel))];
+  return {
+    from: { number: from, title: LEGACY_LEVELS[from - 1].title, of: LEGACY_LEVELS.length },
+    to: { number: to.number, title: to.title, of: LEVELS.length },
+    relocked: levels.sort((a, b) => a - b).map((n) => ({ level: n, title: levelTitle(n), units: UNITS.filter((u) => u.unlockLevel === n) })),
   };
 }
 

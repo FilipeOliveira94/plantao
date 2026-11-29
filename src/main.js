@@ -6,7 +6,7 @@ import { snapshotShift, restoreShift } from './game/shift-save.js';
 import { ShiftClock } from './game/clock.js';
 import { clockLabelAt } from './game/time.js';
 import { consultBar, patienceBar, examProgress, waitSnapshot, jumpImpact, queueSummary } from './game/timebars.js';
-import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, applyCase, applyShift, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
+import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyShift, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
 import { BUILD } from './build-info.js';
 import { IsoScene, WaitingRoom } from './render/iso.js';
 import { sfx } from './audio/sfx.js';
@@ -125,6 +125,7 @@ function renderMenuNow() {
         motionToggle(),
       ),
     ),
+    careerNoticeCard(),
     state.tutorial == null ? tutorialOffer() : null,
     state.activeShift ? resumeCard(state.activeShift) : null,
     h('p', { class: 'section-title' }, 'Escolha a unidade'),
@@ -180,6 +181,21 @@ function tutorialOffer() {
     h('div', { class: 'menu-actions' },
       h('button', { class: 'btn primary', onclick: startTutorial }, 'Começar tutorial'),
       h('button', { class: 'btn ghost', onclick: () => { sfx.click(); state.tutorial = 'skipped'; save(state); renderMenu(); } }, 'Pular')));
+}
+
+/** One-time notice for a save from before the 10-title ladder (P3-12): the XP stayed, the title was recomputed. */
+function careerNoticeCard() {
+  const ch = careerChange(state);
+  if (!ch) return null;
+  return h('div', { class: 'tutorial-offer career-notice', role: 'status' },
+    h('div', {},
+      h('b', {}, '🎓 A carreira ficou mais longa'),
+      h('p', { class: 'small' }, `Agora são ${ch.to.of} níveis, de ${levelTitle(1)} a ${levelTitle(ch.to.of)}. Seu XP continua o mesmo (${state.xp} XP). `
+        + `Na nova escala, você passou de ${ch.from.title} (nível ${ch.from.number} de ${ch.from.of}) para ${ch.to.title} (nível ${ch.to.number} de ${ch.to.of}).`),
+      ch.relocked.map((r) => h('p', { class: 'small muted' },
+        `${r.units.map((u) => u.name).join(' e ')} ${r.units.length > 1 ? 'voltam' : 'volta'} a abrir no nível ${r.level} · ${r.title} (faltam ${xpToLevel(state.xp, r.level)} XP).`))),
+    h('div', { class: 'menu-actions' },
+      h('button', { class: 'btn primary', onclick: () => { sfx.click(); state.careerNotice = null; save(state); renderMenu(); } }, 'Entendi')));
 }
 
 function musicSlider() {

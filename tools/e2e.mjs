@@ -375,28 +375,41 @@ try {
   };
   const state = (row) => row.cls.split(' ').find((c) => ['reached', 'current', 'locked'].includes(c));
   let c = await career(0);
-  if (c.count !== 8) throw new Error(`career screen shows ${c.count} levels, expected 8`);
+  if (c.count !== 10) throw new Error(`career screen shows ${c.count} levels, expected 10`);
+  if (!/Acadêmico\(a\)/.test(c.rows[0].text) || !/Professor\(a\)/.test(c.rows[9].text)) throw new Error('the ladder must run from Acadêmico(a) to Professor(a)');
   if (state(c.rows[0]) !== 'current' || !c.rows[0].bar) throw new Error('at 0 XP level 1 must be current with a progress bar');
-  if (state(c.rows[1]) !== 'locked' || !/faltam 300 XP/.test(c.rows[1].text)) throw new Error(`level 2 at 0 XP: ${c.rows[1].text}`);
+  if (state(c.rows[1]) !== 'locked' || !/faltam 1000 XP/.test(c.rows[1].text)) throw new Error(`level 2 at 0 XP: ${c.rows[1].text}`);
   if (!/Hospital Geral Pedra Lilás/.test(c.rows[1].text) || !/Hospital Infantil Bosque Sereno/.test(c.rows[1].text)) throw new Error('level 2 must list the two units it unlocks');
   if (!/Nenhum desbloqueio por enquanto/.test(c.rows[3].text)) throw new Error('level 4 must say it unlocks nothing yet');
+  if (await page.locator('.career-notice').count()) throw new Error('a fresh career must not get the career notice');
   const lockedCard = page.locator('.unit.locked').first();
   const lockedText = await lockedCard.innerText();
-  if (!/Nível 2 · Residente R1/.test(lockedText) || !/faltam 300 XP/.test(lockedText) || !(await lockedCard.getByRole('progressbar').count())) throw new Error(`locked card lacks requirement or progress: ${lockedText}`);
+  if (!/Nível 2 · Interno\(a\)/.test(lockedText) || !/faltam 1000 XP/.test(lockedText) || !(await lockedCard.getByRole('progressbar').count())) throw new Error(`locked card lacks requirement or progress: ${lockedText}`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/00-locked-cards.png` });
-  c = await career(900);
-  if (c.rows.slice(0, 2).some((r) => state(r) !== 'reached') || state(c.rows[2]) !== 'current' || !c.rows[2].bar) throw new Error('at 900 XP levels 1-2 must be reached and level 3 current');
-  if (!/faltam 600 XP/.test(c.rows[3].text)) throw new Error(`level 4 at 900 XP: ${c.rows[3].text}`);
-  c = await career(9000);
-  if (c.rows.slice(0, 7).some((r) => state(r) !== 'reached') || state(c.rows[7]) !== 'current' || !/Nível máximo/.test(c.rows[7].text)) throw new Error('at 9000 XP levels 1-7 must be reached and level 8 current at max');
+  c = await career(3000);
+  if (c.rows.slice(0, 2).some((r) => state(r) !== 'reached') || state(c.rows[2]) !== 'current' || !c.rows[2].bar) throw new Error('at 3000 XP levels 1-2 must be reached and level 3 current');
+  if (!/faltam 1500 XP/.test(c.rows[3].text)) throw new Error(`level 4 at 3000 XP: ${c.rows[3].text}`);
+  c = await career(32000);
+  if (c.rows.slice(0, 9).some((r) => state(r) !== 'reached') || state(c.rows[9]) !== 'current' || !/Nível máximo/.test(c.rows[9].text)) throw new Error('at 32000 XP levels 1-9 must be reached and level 10 current at max');
+  // a save from before the 10-title ladder (P3-12): the XP stays, the menu says once how the title changed
+  // and which unit closed again; "Entendi" clears it for good
+  await page.evaluate(() => { localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ version: 3, xp: 1234, tutorial: 'done' })); });
+  await page.reload();
+  const notice = (await page.locator('.career-notice').textContent().catch(() => '')) ?? '';
+  if (!/Residente R2 \(nível 3 de 8\) para Interno\(a\) \(nível 2 de 10\)/.test(notice) || !/1234 XP/.test(notice)
+    || !/volta a abrir no nível 3 · Residente R1 \(faltam 1266 XP\)/.test(notice)) throw new Error(`career notice: "${notice}"`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/00-career-notice.png` });
+  await page.locator('.career-notice').getByRole('button', { name: 'Entendi' }).click();
+  await page.reload();
+  if (await page.locator('.career-notice').count() || await page.evaluate(() => window.__plantao.state.careerNotice) !== null) throw new Error('the career notice came back after "Entendi"');
   // unlock every unit for the test
-  await page.evaluate(() => { localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ xp: 2000 })); });
+  await page.evaluate(() => { localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ xp: 3000 })); });
   await page.reload();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/01-menu.png` });
 
   // save: the menu says progress lives in this browser; the v1 seed above was migrated
   if (!/só neste navegador/.test(await page.locator('.save-notice').textContent())) throw new Error('menu misses the browser-only save notice');
-  if (await page.evaluate(() => window.__plantao.state.version) !== 4) throw new Error('v1 save was not migrated to version 4');
+  if (await page.evaluate(() => window.__plantao.state.version) !== 5) throw new Error('v1 save was not migrated to version 5');
   // export as a code, reset, import the code back
   await page.getByRole('button', { name: /Exportar progresso/ }).click();
   const code = await page.locator('.modal .save-code').inputValue();
@@ -415,9 +428,9 @@ try {
   await page.getByRole('button', { name: 'Ler código' }).click();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/01c-import.png` });
   await page.getByRole('button', { name: 'Substituir' }).click();
-  if (await page.evaluate(() => window.__plantao.state.xp) !== 2000) throw new Error('import did not restore XP');
+  if (await page.evaluate(() => window.__plantao.state.xp) !== 3000) throw new Error('import did not restore XP');
   await page.reload();
-  if (await page.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)).xp) !== 2000) throw new Error('imported progress was not saved');
+  if (await page.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)).xp) !== 3000) throw new Error('imported progress was not saved');
   // export as a file
   await page.getByRole('button', { name: /Exportar progresso/ }).click();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Baixar plantao-progresso-/ }).click()]);
@@ -430,7 +443,7 @@ try {
   await page.getByRole('button', { name: /Importar progresso/ }).click();
   await page.locator('.modal input[type=file]').setInputFiles(file);
   await page.getByRole('button', { name: 'Substituir' }).click();
-  if (await page.evaluate(() => window.__plantao.state.xp) !== 2000) throw new Error('file import did not restore XP');
+  if (await page.evaluate(() => window.__plantao.state.xp) !== 3000) throw new Error('file import did not restore XP');
   console.log('✔ save: notice, migration, export and import (file, code), bad code');
 
   const units = await page.$$eval('.unit', (els) => els.length);
@@ -1712,7 +1725,7 @@ async function resumeAfterReload() {
   await p.evaluate(() => window.__plantao.seedNextShift(314));
   await p.getByRole('button', { name: /Começar plantão/ }).click();
   await p.waitForSelector('.game');
-  if ((await stored()).version !== 4) fail('the save was not migrated to v4');
+  if ((await stored()).version !== 5) fail('the save was not migrated to v5');
   await p.locator('.qcard button:not([disabled])').first().click();
   await p.getByRole('tab', { name: /Anamnese/ }).click();
   await p.locator('.pane .opt').first().click();

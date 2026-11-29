@@ -16,8 +16,34 @@ const exported = (over = {}) => JSON.stringify({ ...JSON.parse(exportSave(fromSt
 test('a v1 save (no version) migrates and keeps every field', () => {
   const s = fromStored(JSON.stringify(V1));
   assert.equal(s.version, SAVE_VERSION);
-  // v3 (P2-04): someone who already played a shift is not offered the guided first shift
-  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', activeShift: null, version: undefined });
+  // v3 (P2-04): someone who already played a shift is not offered the guided first shift;
+  // v4 (P3-12): 1234 XP was Residente R2 (level 3) on the old ladder, so the career notice is due
+  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', careerNotice: 3, activeShift: null, version: undefined });
+});
+
+test('v3 → v4 keeps the XP and records the old level for the career notice (P3-12)', () => {
+  const at = (xp) => fromStored(JSON.stringify({ ...V1, version: 3, xp }));
+  assert.equal(at(1234).xp, 1234);
+  assert.equal(at(1234).careerNotice, 3);
+  assert.equal(at(299).careerNotice, 1);
+  assert.equal(at(9000).careerNotice, 8);
+  assert.equal(at(50000).careerNotice, 8);
+  // nothing to tell on a fresh career or an XP the save cannot vouch for
+  assert.equal(at(0).careerNotice, null);
+  assert.equal(at(-5).careerNotice, null);
+  assert.equal(fromStored(null).careerNotice, null);
+  // a v4 save is not migrated again
+  assert.equal(fromStored(JSON.stringify({ ...V1, version: 4, careerNotice: null })).careerNotice, null);
+});
+
+test('the career notice round-trips; a bad one falls back on load and is rejected on import', () => {
+  const s = fromStored(JSON.stringify({ ...V1, version: 4, careerNotice: 5 }));
+  assert.equal(s.careerNotice, 5);
+  assert.equal(parseImport(exportSave(s)).state.careerNotice, 5);
+  for (const bad of [0, 9, 2.5, '3', {}]) {
+    assert.equal(fromStored(JSON.stringify({ ...V1, version: 4, careerNotice: bad })).careerNotice, null);
+    assert.equal(parseImport(exported({ careerNotice: bad })).ok, false);
+  }
 });
 
 test('v2 → v3 adds the tutorial state: done after a shift, null on a fresh career', () => {
@@ -186,10 +212,11 @@ const snapshot = () => {
   return JSON.parse(JSON.stringify(snapshotShift(sh)));
 };
 
-test('v3 → v4 adds an empty shift in progress and keeps the rest', () => {
-  assert.equal(SAVE_VERSION, 4);
-  const s = fromStored(JSON.stringify({ ...V1, version: 3, tutorial: 'done' }));
-  assert.equal(s.version, 4);
+test('v4 → v5 adds an empty shift in progress and keeps the rest', () => {
+  assert.equal(SAVE_VERSION, 5);
+  const s = fromStored(JSON.stringify({ ...V1, version: 4, tutorial: 'done', careerNotice: 2 }));
+  assert.equal(s.version, 5);
+  assert.equal(s.careerNotice, 2);
   assert.equal(s.activeShift, null);
   assert.equal(s.xp, 1234);
   assert.equal(fromStored(null).activeShift, null);
@@ -197,13 +224,13 @@ test('v3 → v4 adds an empty shift in progress and keeps the rest', () => {
 
 test('a stored shift in progress round-trips', () => {
   const snap = snapshot();
-  const s = fromStored(JSON.stringify({ ...V1, version: 4, activeShift: snap }));
+  const s = fromStored(JSON.stringify({ ...V1, version: 5, activeShift: snap }));
   assert.deepEqual(s.activeShift, snap);
 });
 
 test('a broken shift in progress is dropped and the progress stays', () => {
   for (const bad of [{ ...snapshot(), unit: 'nowhere' }, { ...snapshot(), format: 99 }, 'x', 7, []]) {
-    const s = fromStored(JSON.stringify({ ...V1, version: 4, tutorial: 'done', activeShift: bad }));
+    const s = fromStored(JSON.stringify({ ...V1, version: 5, tutorial: 'done', activeShift: bad }));
     assert.equal(s.activeShift, null);
     assert.equal(s.xp, 1234);
     assert.deepEqual(s.cases, V1.cases);
@@ -211,7 +238,7 @@ test('a broken shift in progress is dropped and the progress stays', () => {
 });
 
 test('export leaves out the shift in progress and import ignores one', () => {
-  const state = fromStored(JSON.stringify({ ...V1, version: 4, activeShift: snapshot() }));
+  const state = fromStored(JSON.stringify({ ...V1, version: 5, activeShift: snapshot() }));
   assert.ok(state.activeShift);
   const out = exportSave(state);
   assert.equal(Object.hasOwn(JSON.parse(out), 'activeShift'), false);
