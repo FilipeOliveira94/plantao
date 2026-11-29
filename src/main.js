@@ -437,6 +437,7 @@ function showTutorialSummary() {
 function renderGame() {
   ui = {};
   ui.top = h('div', { class: 'topbar' });
+  topSize.disconnect(); // the last shift's bar is gone
   topSize.observe(ui.top);
   // the drawing is described in words (P2-11); the hotspots over it and the chart's buttons are the controls
   ui.canvas = h('canvas', { role: 'img', 'aria-label': 'Sala de atendimento' });
@@ -1635,7 +1636,10 @@ function placeCoach() {
 addEventListener('resize', placeCoach);
 const coachSize = new ResizeObserver(() => placeCoach());
 // toasts open just under the top bar, whose height changes as its cells wrap, so they never cover the clock (P2-15)
-const topSize = new ResizeObserver(([e]) => { if (e.target.isConnected) document.documentElement.style.setProperty('--top-h', `${Math.round(e.target.getBoundingClientRect().bottom)}px`); });
+const topSize = new ResizeObserver((entries) => {
+  const e = entries.findLast((x) => x.target.isConnected);
+  if (e) document.documentElement.style.setProperty('--top-h', `${Math.round(e.target.getBoundingClientRect().bottom)}px`);
+});
 
 /** Phone and tablet layout (P2-10): the sheet's state, the queue's visibility and their buttons' names. */
 function syncLayout() {

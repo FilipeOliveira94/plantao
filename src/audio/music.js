@@ -248,7 +248,7 @@ export const music = {
     setTimeout(() => old.disconnect(), 300);
     const track = TRACKS[current.track];
     const sixteenth = 60 / track.bpm / 4;
-    const ahead = Math.max(0, Math.round((nextTime - ctx.currentTime) / sixteenth));
+    const ahead = Math.max(0, Math.ceil((nextTime - ctx.currentTime) / sixteenth - 1e-6));
     const len = 16 * track.melody.length;
     step = (((step - ahead) % len) + len) % len;
   },
