@@ -246,6 +246,11 @@ try {
     if (!await skipBtn.evaluate((b) => b.classList.contains('ghost') && !b.classList.contains('primary'))) throw new Error('"Pular tutorial" must look like a secondary action');
     await skipBtn.click();
     if (!/🧭 Tutorial do menu/.test(await page.locator('.modal-back.confirm-skip').textContent())) throw new Error('the skip confirmation does not say how to replay the tutorial');
+    // the focus starts on the safe choice, and Escape gives it back to the skip link
+    if (await page.evaluate(() => document.activeElement?.textContent) !== 'Continuar tutorial') throw new Error('the skip confirmation must focus "Continuar tutorial"');
+    await page.keyboard.press('Escape');
+    if (await page.evaluate(() => document.activeElement?.textContent) !== 'Pular tutorial') throw new Error('closing the skip confirmation lost the focus');
+    await skipBtn.click();
     await page.locator('.modal-back.confirm-skip').getByRole('button', { name: 'Continuar tutorial' }).click();
     await coach.waitFor();
     if (!await page.evaluate(() => !!window.__plantao.tutorial)) throw new Error('"Continuar tutorial" ended the tutorial');

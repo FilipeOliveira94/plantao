@@ -404,15 +404,18 @@ function stopTutorial() {
   clock?.release('tutorial');
 }
 
-/** "Pular tutorial" asks first and says how to replay it (P2-13). */
+/** "Pular tutorial" asks first and says how to replay it (P2-13). The focus starts on the safe choice. */
 function confirmSkipTutorial() {
+  const stay = h('button', { class: 'btn', onclick: () => m.close() }, 'Continuar tutorial');
   const m = modal(h('div', {},
     h('h2', {}, 'Sair do tutorial?'),
     h('p', {}, 'Você pode refazê-lo quando quiser pelo botão 🧭 Tutorial do menu.'),
     h('div', { class: 'menu-actions' },
       h('button', { class: 'btn warn', onclick: () => { m.close(); skipTutorial(); } }, 'Sair do tutorial'),
-      h('button', { class: 'btn', onclick: () => m.close() }, 'Continuar tutorial')),
-  ), { className: 'confirm-skip' });
+      stay),
+  // show the coach again before the modal hands the focus back to its skip link
+  ), { className: 'confirm-skip', onClose: () => tutorial?.coach?.setHidden(false) });
+  stay.focus({ preventScroll: true });
 }
 
 function skipTutorial() {
