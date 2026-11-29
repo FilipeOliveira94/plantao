@@ -10,7 +10,7 @@ export default [
     difficulty: 2,
     patient: {
       name: 'Raimunda Ferreira', age: '34 anos', sex: 'F',
-      look: { skin: '#a8714f', hair: '#1d1410', shirt: '#d9536f', build: 'adult' },
+      look: { skin: '#a8714f', hair: '#1d1410', shirt: '#d9536f', figure: 'f', build: 'adult' },
     },
     triage: {
       complaint: 'Febre há 5 dias, “dor na barriga forte” e vômitos.',
@@ -128,7 +128,7 @@ export default [
     timeCritical: { minutes: 20, reason: 'No IAM com supra, ECG em até 10 min e decisão de reperfusão rápida: “tempo é músculo”.' },
     patient: {
       name: 'José Carlos Batista', age: '58 anos', sex: 'M',
-      look: { skin: '#c98e66', hair: '#8f8f8f', shirt: '#4d6fa3', build: 'adult' },
+      look: { skin: '#c98e66', hair: '#8f8f8f', shirt: '#4d6fa3', figure: 'm', build: 'adult' },
     },
     triage: {
       complaint: '“Queimação no estômago” há 1 hora, suando frio.',
@@ -198,7 +198,7 @@ export default [
     difficulty: 1,
     patient: {
       name: 'Maria das Graças Souza', age: '52 anos', sex: 'F',
-      look: { skin: '#e0b48f', hair: '#5a3a22', shirt: '#7bb661', build: 'adult' },
+      look: { skin: '#e0b48f', hair: '#5a3a22', shirt: '#7bb661', figure: 'f', build: 'adult' },
     },
     triage: {
       complaint: 'Tosse com catarro e febre há 4 dias.',
@@ -265,7 +265,7 @@ export default [
     difficulty: 1,
     patient: {
       name: 'Thaís Moreira', age: '27 anos', sex: 'F',
-      look: { skin: '#8d5a3b', hair: '#2a1a12', shirt: '#f0a43a', build: 'adult' },
+      look: { skin: '#8d5a3b', hair: '#2a1a12', shirt: '#f0a43a', figure: 'f', build: 'adult' },
     },
     triage: {
       complaint: 'Ardência ao urinar há 2 dias.',
@@ -330,7 +330,7 @@ export default [
     difficulty: 2,
     patient: {
       name: 'Antônio Pereira', age: '61 anos', sex: 'M',
-      look: { skin: '#b07a55', hair: '#d7d7d7', shirt: '#9b6b43', build: 'elder' },
+      look: { skin: '#b07a55', hair: '#d7d7d7', shirt: '#9b6b43', figure: 'm', build: 'elder' },
     },
     triage: {
       complaint: 'Retorno com exames.',
@@ -404,7 +404,7 @@ export default [
     difficulty: 2,
     patient: {
       name: 'Maria do Socorro Lima', age: '58 anos', sex: 'F',
-      look: { skin: '#b9825c', hair: '#5a5a5a', shirt: '#7a9e4f', build: 'adult' },
+      look: { skin: '#b9825c', hair: '#5a5a5a', shirt: '#7a9e4f', figure: 'f', build: 'adult' },
     },
     triage: {
       complaint: 'Dor de cabeça e “pressão nas alturas”.',
@@ -479,8 +479,8 @@ export default [
     timeCritical: { minutes: 30, reason: 'No AVC isquêmico, a alteplase só pode ser infundida até 4 h 30 min do início dos sintomas: cada minuto de atraso reduz o benefício.' },
     patient: {
       name: 'Antônio Pereira', age: '67 anos', sex: 'M',
-      look: { skin: '#c98e66', hair: '#cfcfcf', shirt: '#4d6fa3', build: 'elder' },
-      companion: { name: 'Luciana (filha)', look: { skin: '#c98e66', hair: '#2b1b12', shirt: '#d9536f', build: 'adult' } },
+      look: { skin: '#c98e66', hair: '#cfcfcf', shirt: '#4d6fa3', figure: 'm', build: 'elder' },
+      companion: { name: 'Luciana (filha)', look: { skin: '#c98e66', hair: '#2b1b12', shirt: '#d9536f', figure: 'f', build: 'adult' } },
     },
     triage: {
       complaint: '“Caiu no sofá, não fala direito e o braço direito não mexe.”',
@@ -552,7 +552,7 @@ export default [
     difficulty: 3,
     patient: {
       name: 'José Ribamar Souza', age: '41 anos', sex: 'M',
-      look: { skin: '#8d5a3b', hair: '#1d1410', shirt: '#e0a23c', build: 'adult' },
+      look: { skin: '#8d5a3b', hair: '#1d1410', shirt: '#e0a23c', figure: 'm', build: 'adult' },
     },
     triage: {
       complaint: 'Febre há 6 dias, dor nas pernas, “olho vermelho” e tosse.',

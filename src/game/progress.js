@@ -38,7 +38,7 @@ export const LEVELS = [
 export const BADGES = {
   first_shift: { icon: '🏥', name: 'Primeiro plantão', desc: 'Concluiu o primeiro plantão.' },
   sherlock: { icon: '🔎', name: 'Sherlock', desc: 'Diagnóstico e conduta corretos com até 3 perguntas.' },
-  choosing_wisely: { icon: '🧾', name: 'Choosing Wisely', desc: '5 atendimentos seguidos sem nenhum exame desnecessário.' },
+  choosing_wisely: { icon: '🧾', name: 'Na medida certa', desc: '5 atendimentos seguidos sem nenhum exame desnecessário.' },
   time_is_muscle: { icon: '❤️‍🔥', name: 'Tempo é músculo', desc: 'IAM com supra conduzido dentro da janela crítica.' },
   golden_hour: { icon: '⏱️', name: 'Hora de ouro', desc: 'Choque séptico pediátrico tratado dentro da janela.' },
   sentinel: { icon: '🚨', name: 'Sentinela', desc: 'Encontrou todos os itens-chave de um caso.' },

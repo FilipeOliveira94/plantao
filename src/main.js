@@ -339,7 +339,7 @@ function showHelp() {
       h('li', {}, 'O relógio também anda enquanto você pensa: com o paciente na sala, esse tempo conta na consulta. Use ⏸ Pausar para parar o relógio.'),
       h('li', {}, 'Exames de laboratório e imagem demoram: mande o paciente aguardar e atenda o próximo. Ele volta quando o resultado sair.'),
       h('li', {}, 'Os pacientes nem sempre sabem contar a história nem o nome dos remédios. Pergunte de novo, peça a receita, a caixinha.'),
-      h('li', {}, 'Feche com diagnóstico e conduta. A nota considera acerto, itens-chave, exames desnecessários (Choosing Wisely), tempo de espera e janelas críticas.'),
+      h('li', {}, 'Feche com diagnóstico e conduta. A nota considera acerto, itens-chave, exames desnecessários, tempo de espera e janelas críticas.'),
     ),
     h('p', { class: 'small muted' }, 'Dica: em casos graves, o relógio conta. Decida rápido, mas não às cegas.'),
     h('h3', { class: 'help-keys-title' }, '⌨️ Teclado'),
@@ -387,7 +387,7 @@ function startTutorial() {
   syncClockHolds(); // hold before the first tick
   music.play(unit.music);
   renderGame();
-  tutorial.coach = createCoach({ onSkip: skipTutorial });
+  tutorial.coach = createCoach({ onSkip: confirmSkipTutorial });
   coachSize.observe(tutorial.coach.el);
   setNextStepEmphasis(true);
   updateNextStep();
@@ -402,6 +402,20 @@ function stopTutorial() {
   placeCoach();
   setNextStepEmphasis(false);
   clock?.release('tutorial');
+}
+
+/** "Pular tutorial" asks first and says how to replay it (P2-13). The focus starts on the safe choice. */
+function confirmSkipTutorial() {
+  const stay = h('button', { class: 'btn', onclick: () => m.close() }, 'Continuar tutorial');
+  const m = modal(h('div', {},
+    h('h2', {}, 'Sair do tutorial?'),
+    h('p', {}, 'Você pode refazê-lo quando quiser pelo botão 🧭 Tutorial do menu.'),
+    h('div', { class: 'menu-actions' },
+      h('button', { class: 'btn warn', onclick: () => { m.close(); skipTutorial(); } }, 'Sair do tutorial'),
+      stay),
+  // show the coach again before the modal hands the focus back to its skip link
+  ), { className: 'confirm-skip', onClose: () => tutorial?.coach?.setHidden(false) });
+  stay.focus({ preventScroll: true });
 }
 
 function skipTutorial() {
@@ -1198,7 +1212,7 @@ function footerFor(enc) {
     h('span', { class: 'spacer', style: { flex: 1 } }),
     // the Decisão tab is where it leads, so it hides there (P2-14); phones show a shorter label
     tab === 'decision' ? null : h('button', { class: 'btn', 'data-step': 'decide', onclick: () => { tab = 'decision'; renderChart(); } },
-      h('span', { class: 'lbl-long' }, 'Diagnóstico e conduta →'), h('span', { class: 'lbl-short' }, 'Decisão →')),
+      h('span', { class: 'lbl-long' }, 'Ir para Decisão →'), h('span', { class: 'lbl-short' }, 'Decisão →')),
   );
 }
 
@@ -1621,6 +1635,7 @@ function nextStepView() {
     } : null,
     next: next ? callKind(next) : null,
     canWait: waitButtonShown(q),
+    tutorial: !!tutorial,
   };
 }
 
