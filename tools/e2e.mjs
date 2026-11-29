@@ -822,6 +822,57 @@ try {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/07-espera-satisfacao.png` });
   console.log(`✔ waiting: ${green.name} complained and left, satisfaction ${waitCase.satisfaction}/100`);
   await page.getByRole('button', { name: /Voltar ao menu/ }).click();
+  // chart tab fixes (P2-14): ordering a test low in the list keeps the list where it was, "Expandir tudo / Recolher
+  // tudo" is kept in the save and applies after a reload, and the "Diagnóstico e conduta" button hides on Decisão
+  {
+    const startAndOpenTests = async () => {
+      await page.locator('.unit').first().click();
+      await page.locator('.spec').first().click();
+      await page.getByRole('button', { name: /Começar plantão/ }).click();
+      await page.waitForSelector('.game');
+      await page.locator('.qcard button:not([disabled])').first().click();
+      await page.getByRole('tab', { name: /Exames/ }).click();
+    };
+    await startAndOpenTests();
+    if (await page.locator('.test-cat[open]').count()) throw new Error('P2-14: test groups should start collapsed on a fresh setting');
+    if (await page.locator('.hx-panel').count()) {
+      await page.locator('.hx-panel input[type=radio]').first().check();
+      await page.locator('[data-step=hypothesis]').click();
+    }
+    await page.getByRole('button', { name: 'Expandir tudo' }).click();
+    if (await page.locator('.test-cat:not([open])').count()) throw new Error('P2-14: "Expandir tudo" left a group closed');
+    if (await page.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)).settings.testsExpanded) !== true) throw new Error('P2-14: "Expandir tudo" not saved');
+    // order the first test of the last group, scrolled into view low in the list
+    const last = page.locator('.test-cat').last();
+    const target = last.locator('.opt:not([disabled])').first();
+    await target.scrollIntoViewIfNeeded();
+    const summaryKey = await last.locator('summary').getAttribute('data-focus');
+    const before = await page.evaluate((k) => { const p = document.getElementById('chart-panel'); const el = p.querySelector(`[data-focus="${k}"]`); return { top: p.scrollTop, y: el.getBoundingClientRect().top }; }, summaryKey);
+    if (before.top < 50) throw new Error(`P2-14: the pane is not scrolled before the order: ${JSON.stringify(before)}`);
+    await target.click();
+    const after = await page.evaluate((k) => { const p = document.getElementById('chart-panel'); const el = p.querySelector(`[data-focus="${k}"]`); return { top: p.scrollTop, y: el?.getBoundingClientRect().top }; }, summaryKey);
+    if (after.top === 0 || after.y == null || Math.abs(after.y - before.y) > 4) throw new Error(`P2-14: ordering a test moved the list: ${JSON.stringify({ before, after })}`);
+    // the decision button hides on Decisão and comes back elsewhere
+    if (!(await page.locator('[data-step=decide]').count())) throw new Error('P2-14: decision button missing on Exames');
+    await page.getByRole('tab', { name: /Decisão/ }).click();
+    if (await page.locator('[data-step=decide]').count()) throw new Error('P2-14: decision button shown on Decisão');
+    // a reload keeps "Expandir tudo"; "Recolher tudo" is kept the same way
+    await page.evaluate(() => { location.reload(); });
+    await page.waitForSelector('.unit');
+    await startAndOpenTests();
+    if (!(await page.locator('.test-cat').count()) || await page.locator('.test-cat:not([open])').count()) throw new Error('P2-14: "Expandir tudo" did not survive a reload');
+    await page.getByRole('button', { name: 'Recolher tudo' }).click();
+    if (await page.locator('.test-cat[open]').count()) throw new Error('P2-14: "Recolher tudo" left a group open');
+    await page.evaluate(() => { location.reload(); });
+    await page.waitForSelector('.unit');
+    await startAndOpenTests();
+    if (await page.locator('.test-cat[open]').count()) throw new Error('P2-14: "Recolher tudo" did not survive a reload');
+    if (!(await page.getByRole('button', { name: 'Expandir tudo' }).count())) throw new Error('P2-14: "Expandir tudo" label missing after collapse');
+    await page.evaluate(() => { location.reload(); });
+    await page.waitForSelector('.unit');
+    console.log('✔ chart tabs (P2-14): ordering keeps the scroll, expand/collapse all survives a reload, no decision button on Decisão');
+  }
+
   // arrival popups: non-urgent ones leave the game usable and "Depois" keeps the consultation;
   // red ones block, and "Atender agora" pauses the patient in the room with everything kept
   await page.removeLocatorHandler(arrivalCard);

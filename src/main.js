@@ -995,6 +995,7 @@ function callPatient(enc, { openTab } = {}) {
   sheet = 'half'; queueOpen = false; // the chart takes the room; the queue folds behind its button on phones
   decision = resume?.decision ?? { dx: null, cd: null, hx: null };
   testQuery = ''; openTestCats.clear(); askedOpen = false;
+  if (state.settings.testsExpanded) EXAM_CATS.forEach((cat) => openTestCats.add(cat)); // the last "Expandir tudo" (P2-14)
   ui.talk.clear();
   if (enc.c.patient.look.inBed && shift.unit.type === 'picu') sfx.alarm();
   say(enc, resume ? 'Voltei, doutor(a). Podemos continuar?' : returning ? 'Voltei, doutor(a). Os resultados saíram?' : enc.c.opening);
@@ -1070,6 +1071,29 @@ function onTabKey(e) {
   document.getElementById(tabId(next))?.focus({ preventScroll: true });
 }
 
+/** Where the open pane is scrolled to, so a redraw of the same tab for the same patient (a test ordered, P2-14)
+ *  keeps the list in place: the first visible controls that the new pane still has, and their offset from the top. */
+function paneAnchor(key) {
+  const old = ui.paneKey === key && ui.chart.querySelector('#chart-panel');
+  ui.paneKey = key;
+  if (!old) return null;
+  const top = old.getBoundingClientRect().top;
+  const marks = [...old.querySelectorAll('[data-focus]')].filter((el) => el.getClientRects().length && el.getBoundingClientRect().bottom > top)
+    .map((el) => ({ key: el.getAttribute('data-focus'), offset: el.getBoundingClientRect().top - top }));
+  return { scrollTop: old.scrollTop, marks };
+}
+
+function restorePane(pane, anchor) {
+  pane.scrollTop = 0;
+  if (!anchor) return;
+  const top = pane.getBoundingClientRect().top;
+  for (const m of anchor.marks) {
+    const el = [...pane.querySelectorAll('[data-focus]')].find((e) => e.getAttribute('data-focus') === m.key);
+    if (el?.getClientRects().length) { pane.scrollTop = el.getBoundingClientRect().top - top - m.offset; return; }
+  }
+  pane.scrollTop = anchor.scrollTop;
+}
+
 function renderChartNow() {
   ui.chartSig = chartSig();
   ui.hoverCost = 0; // the hovered button is gone; a new hover sets it again
@@ -1100,6 +1124,7 @@ function renderChartNow() {
   if (tab === 'tests') seen.readySeen = readyCount;
   const counts = { history: enc.asked.size, physical: enc.examined.size };
   // the panel (P2-11) is labelled by its tab and takes the focus when the control that had it is gone
+  const anchor = paneAnchor(`${c.id}:${tab}`);
   const pane = h('div', { class: 'pane', id: 'chart-panel', role: 'tabpanel', 'aria-labelledby': tabId(tab), tabindex: '-1', 'data-focus-fallback': '', 'data-focus-group': `pane-${tab}`, style: `--tab: ${CHART_TABS.find((t) => t.id === tab).color}` }, paneFor(enc));
   mount(ui.chart,
     h('div', { class: 'chart-head' },
@@ -1128,7 +1153,7 @@ function renderChartNow() {
     footerFor(enc),
   );
   pruneLive();
-  pane.scrollTop = 0;
+  restorePane(pane, anchor);
   // the patient's region menu (P2-08) opens the tab on that region's group
   const group = ui.focusRegion && pane.querySelector(`[data-region-group="${ui.focusRegion}"]`);
   ui.focusRegion = null;
@@ -1163,6 +1188,7 @@ const TAB_STATE_LABEL = { unopened: 'não aberta', done: 'já vista' };
 function footerFor(enc) {
   const pending = enc.pendingExams(shift.clock);
   const pend = pending.length;
+  if (tab === 'decision' && !(pend && !shift.over)) return null;
   const nextReady = pend ? Math.min(...pending.map(([, r]) => r.readyAt)) : null;
   return h('div', { class: 'footer-actions' },
     // waiting in the room passes shift time, not consultation time
@@ -1170,7 +1196,9 @@ function footerFor(enc) {
     // after the end of the shift a patient sent out could not be called back, so they stay in the room
     pend && !shift.over ? h('button', { class: 'btn', 'data-step': 'send-wait', onclick: () => sendToWait(enc) }, `🪑 Aguardar na recepção (volta às ${clockAt(Math.min(Math.max(...pending.map(([, r]) => r.readyAt)), shift.endsAt))})`) : null,
     h('span', { class: 'spacer', style: { flex: 1 } }),
-    h('button', { class: 'btn', 'data-step': 'decide', onclick: () => { tab = 'decision'; renderChart(); } }, 'Diagnóstico e conduta →'),
+    // the Decisão tab is where it leads, so it hides there (P2-14); phones show a shorter label
+    tab === 'decision' ? null : h('button', { class: 'btn', 'data-step': 'decide', 'aria-label': 'Diagnóstico e conduta', onclick: () => { tab = 'decision'; renderChart(); } },
+      h('span', { class: 'lbl-long' }, 'Diagnóstico e conduta →'), h('span', { class: 'lbl-short', 'aria-hidden': 'true' }, 'Decisão →')),
   );
 }
 
@@ -1226,7 +1254,7 @@ function paneFor(enc) {
       );
     });
     const list = h('div', { class: 'test-cats' });
-    const fill = () => mount(list, testGroups(enc));
+    const fill = () => mount(list, testQuery.trim() ? null : expandAllButton(fill), testGroups(enc));
     fill();
     return [
       hypothesisPanel(enc),
@@ -1294,6 +1322,18 @@ function returnNote(enc) {
   const next = firstCallable();
   return h('p', { class: 'small return-note', role: 'status' }, `🕒 Resultados até ${back}. `,
     next ? `Mande aguardar na recepção e atenda ${next.c.patient.name} enquanto isso.` : 'Ninguém para chamar agora: aguarde aqui ou na recepção.');
+}
+
+// "Expandir tudo / Recolher tudo" (P2-14): opens or closes every group, and the choice is the default for the next patient
+function expandAllButton(fill) {
+  const open = Boolean(state.settings.testsExpanded);
+  return h('button', { class: 'btn ghost small expand-all', 'data-focus': 'expand-all',
+    onclick: () => {
+      state.settings.testsExpanded = !open; save(state);
+      openTestCats.clear();
+      if (!open) EXAM_CATS.forEach((cat) => openTestCats.add(cat));
+      fill();
+    } }, open ? '▴ Recolher tudo' : '▾ Expandir tudo');
 }
 
 const fold = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

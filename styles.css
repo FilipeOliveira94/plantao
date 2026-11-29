@@ -254,6 +254,8 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .tab .count { font-size: var(--fs-2xs); background: var(--ink); color: var(--ink-inverse); border-radius: var(--r-pill); padding: 0 6px; margin-left: var(--sp-1); }
 .pane { padding: 14px var(--sp-4); overflow: auto; min-height: 0; --well-rule: color-mix(in srgb, var(--tab, var(--line-strong)) 70%, var(--surface-raised)); }
 .footer-actions { padding: var(--sp-3) var(--sp-4); border-top: 2px solid var(--line); display: flex; gap: var(--sp-3); flex-wrap: wrap; align-items: center; }
+.footer-actions .lbl-short { display: none; }
+.test-cats .expand-all { display: block; margin: 0 0 var(--sp-2) auto; }
 .empty-icon { font-size: var(--fs-display); line-height: 1.2; }
 .complaint { font-weight: var(--fw-bold); font-size: var(--fs-md); margin-bottom: var(--sp-1); }
 
@@ -373,6 +375,8 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 @media (max-width: 600px), (max-width: 900px) and (height <= 500px) {
   .chart .empty-icon { display: none; }
   .chart h2 { font-size: var(--fs-lg); }
+  .footer-actions .lbl-long { display: none; }
+  .footer-actions .lbl-short { display: inline; }
   .topbar .chip.city, .topbar .spec-label, .topbar .music-vol, .topbar .clock .clock-end, .topbar .xp, .topbar .pause-btn .lbl { display: none; }
   /* row one: back, unit name, pause and mute; row two (when it does not fit): specialty, count, effects and clock */
   .topbar > * { order: 1; }
