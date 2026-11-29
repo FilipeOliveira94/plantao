@@ -6,6 +6,7 @@ import { fromStored, exportSave, encodeCode, parseImport, saveKey, SAVE_VERSION,
 import { Shift } from '../src/game/shift.js';
 import { snapshotShift } from '../src/game/shift-save.js';
 import { UNITS } from '../src/data/catalog.js';
+import { latestVersion } from '../src/game/changelog.js';
 
 const V1 = {
   xp: 1234, shifts: 7, cases: { 'im-dengue-warning-signs': 3, 'im-stemi': 2 }, badges: ['first_shift', 'sherlock'],
@@ -18,7 +19,7 @@ test('a v1 save (no version) migrates and keeps every field', () => {
   assert.equal(s.version, SAVE_VERSION);
   // v3 (P2-04): someone who already played a shift is not offered the guided first shift;
   // v4 (P3-12): 1234 XP was Residente R2 (level 3) on the old ladder, so the career notice is due
-  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', careerNotice: 3, activeShift: null, version: undefined });
+  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', careerNotice: 3, activeShift: null, seenChangelog: null, version: undefined });
 });
 
 test('v3 → v4 keeps the XP and records the old level for the career notice (P3-12)', () => {
@@ -246,4 +247,19 @@ test('export leaves out the shift in progress and import ignores one', () => {
   const r = parseImport(crafted);
   assert.ok(r.ok);
   assert.equal(r.state.activeShift, null);
+});
+
+test('the "Novidades" mark (P0-10): a new player starts up to date, an older save sees it once, the field round-trips', () => {
+  assert.equal(fromStored('').seenChangelog, latestVersion(), 'first visit');
+  assert.equal(fromStored(JSON.stringify(V1)).seenChangelog, null, 'a save from before the field');
+  const seen = fromStored(JSON.stringify({ ...V1, version: SAVE_VERSION, seenChangelog: 'v0.1.0' }));
+  assert.equal(seen.seenChangelog, 'v0.1.0');
+  assert.equal(SAVE_VERSION, 5, 'an optional field, no schema bump');
+  const back = parseImport(exportSave(seen));
+  assert.ok(back.ok);
+  assert.equal(back.state.seenChangelog, 'v0.1.0');
+  for (const bad of ['0.1.0', 'v1', 3, { v: 1 }, '<b>v1.0.0</b>']) {
+    assert.equal(fromStored(JSON.stringify({ ...V1, version: SAVE_VERSION, seenChangelog: bad })).seenChangelog, null, `load drops ${JSON.stringify(bad)}`);
+    assert.equal(parseImport(exported({ seenChangelog: bad })).ok, false, `import rejects ${JSON.stringify(bad)}`);
+  }
 });

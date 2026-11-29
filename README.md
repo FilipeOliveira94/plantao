@@ -64,7 +64,8 @@ The site has two builds, published together by `.github/workflows/pages.yml` (P0
 
 - The workflow runs on a push to `main`, a push of a `v*` tag, and a manual run on `main`. Each run builds both halves into one Pages artifact. A merge rebuilds production from the same tag, so its files stay the same: the job summary shows a digest of the production files, which only a new release changes.
 - Production is built and tested by the release's own tree (`git worktree` of the tag). A tag that is not on `main`, or is not `vX.Y.Z`, is never deployed, and a pushed one fails the run.
-- Dev shows a `dev · <commit>` badge on every screen. Both builds share the `filipeoliveira94.github.io` origin, so dev keeps its progress under its own save key (`plantao.dev.save.v1`); production keeps `plantao.save.v1`. Both carry the same `noindex`, disclaimer and privacy note.
+- Each build shows its version (P0-10). `tools/build-site.mjs` stamps `src/build-info.js`: production records the highest `vX.Y.Z` tag at the HEAD of the tree it is built from (the tag's own worktree), shown on the home screen and in "Sobre o jogo"; a local run, with no tag, shows the newest entry of `src/data/changelog.js`.
+- Dev shows a `dev · <commit>, depois da vX.Y.Z` badge on every screen, naming the highest release merged into `main`. Both builds share the `filipeoliveira94.github.io` origin, so dev keeps its progress under its own save key (`plantao.dev.save.v1`); production keeps `plantao.save.v1`. Both carry the same `noindex`, disclaimer and privacy note.
 - Before uploading, the run validates the cases, runs the unit tests, and plays each staged folder end to end at its published path (`E2E_SITE_DIR`, `E2E_PATH` and `E2E_CHANNEL` in `tools/e2e.mjs`). `tools/build-site.mjs` stages only `index.html`, `styles.css` and the JavaScript under `src/`, and fails on a reference outside that set or a root-absolute path. After the deploy, the run checks that both pages answer with `noindex` and the expected build.
 - There are no per-PR preview builds; P5-02 brings them with the move to Cloudflare.
 
@@ -80,7 +81,15 @@ node tools/release-ready.mjs --milestone v0.2.0 --dry-run   # uses gh auth token
 
 ### Cut a release
 
-Only Filipe pushes release tags. Tag a commit on `main` whose CI passed:
+Each release has an entry in `src/data/changelog.js` (P0-10): version, date and short pt-BR notes for players, grouped as Novidades, Correções and Casos. The game lists them in "Novidades" and marks the button "novo" once after an update; `CHANGELOG.md` is generated from the same file. The "Release vX.Y.Z ready" notice carries a draft entry built from the milestone's issue titles.
+
+Before tagging, in one PR:
+
+1. Add the entry at the top of `CHANGELOG` in `src/data/changelog.js`, rewriting the draft's titles as player notes.
+2. Run `npm run changelog` to regenerate `CHANGELOG.md`.
+3. Set `"version"` in `package.json` to the release (without the `v`). The unit tests fail when the newest changelog entry is lower than `package.json`, or when `CHANGELOG.md` is stale.
+
+Merge it. Only Filipe pushes release tags. Tag a commit on `main` whose CI passed:
 
 ```bash
 git fetch origin

@@ -19,12 +19,13 @@
 python3 -m http.server 8080      # run
 npm run validate                 # validate cases (run after every change in src/data)
 npm run references               # rebuild docs/REFERENCES.md (validate fails when it is out of date)
+npm run changelog                # rebuild CHANGELOG.md from src/data/changelog.js (unit tests fail when it is out of date)
 npm run test:e2e                 # Playwright: plays every shift
 ```
 
 ## Current state (v0.1, MVP)
 
-23 cases (8 internal medicine, 8 pediatrics, 7 PICU), 5 units, Manchester-ordered queue, tests that take time, random events, follow-up visit with counter-referral, a working hypothesis before lab and imaging, a confirmed and final finish, handoff notes, XP, a 10-title career ladder from Acadêmico(a) to Professor(a) and achievements, a guided first shift (tutorial), resume of a shift in progress after a reload, save schema v5, isometric Canvas 2D scene, WebAudio sounds and chiptune background music per unit. Published on GitHub Pages as a private release: production from the latest release tag, `main` under `/dev/` (README, "Deploy"); the approved disclaimer lives in `src/data/about.js` and must match `docs/LEGAL-REVIEW.md`.
+23 cases (8 internal medicine, 8 pediatrics, 7 PICU), 5 units, Manchester-ordered queue, tests that take time, random events, follow-up visit with counter-referral, a working hypothesis before lab and imaging, a confirmed and final finish, handoff notes, XP, a 10-title career ladder from Acadêmico(a) to Professor(a) and achievements, a guided first shift (tutorial), resume of a shift in progress after a reload, save schema v5, isometric Canvas 2D scene, WebAudio sounds and chiptune background music per unit. Published on GitHub Pages as a private release: production from the latest release tag, `main` under `/dev/` (README, "Deploy"); the approved disclaimer lives in `src/data/about.js` and must match `docs/LEGAL-REVIEW.md`. The game shows its version and a "Novidades" screen from `src/data/changelog.js`; `CHANGELOG.md` is generated from it (`npm run changelog`), and each release adds its entry and bumps `package.json` before the tag (README, "Cut a release").
 
 ## Roadmap
 

@@ -3,11 +3,12 @@
 // release tag at the root and main under /dev/.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildSite, listFiles, ROOT } from './build-site.mjs';
+import { buildSite, listFiles, ROOT, releaseTagAt, baseTagOf } from './build-site.mjs';
 
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
@@ -80,9 +81,9 @@ const buildInfo = async (dir) => (await import(`${pathToFileURL(join(dir, 'src/b
 test('the default build keeps the release build info', async () => {
   const out = mkdtempSync(join(tmpdir(), 'plantao-site-'));
   try {
-    buildSite(out);
+    buildSite(out, { gitDir: out }); // a folder with no tags: a local build
     assert.equal(readFileSync(join(out, 'src/build-info.js'), 'utf8'), read('src/build-info.js'));
-    assert.deepEqual(await buildInfo(out), { channel: 'release', commit: null });
+    assert.deepEqual(await buildInfo(out), { channel: 'release', commit: null, version: null, base: null });
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -92,9 +93,9 @@ test('a dev build records its channel and commit', async () => {
   const out = mkdtempSync(join(tmpdir(), 'plantao-site-'));
   try {
     const commit = '0123456789abcdef0123456789abcdef01234567';
-    buildSite(out, { channel: 'dev', commit });
-    assert.deepEqual(await buildInfo(out), { channel: 'dev', commit });
-    assert.deepEqual(await buildInfo(ROOT), { channel: 'release', commit: null }, 'the repository copy is untouched');
+    buildSite(out, { channel: 'dev', commit, gitDir: out });
+    assert.deepEqual(await buildInfo(out), { channel: 'dev', commit, version: null, base: null });
+    assert.deepEqual(await buildInfo(ROOT), { channel: 'release', commit: null, version: null, base: null }, 'the repository copy is untouched');
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -107,7 +108,74 @@ test('a bad channel or commit is refused', () => {
     assert.throws(() => buildSite(out, { channel: 'dev' }), /commit/);
     assert.throws(() => buildSite(out, { channel: 'dev', commit: 'main"; alert(1); "' }), /commit/);
     assert.throws(() => buildSite(out, { channel: 'release', commit: 'abcdef0' }), /commit/);
+    assert.throws(() => buildSite(out, { version: 'v1.2' }), /vX\.Y\.Z/);
+    assert.throws(() => buildSite(out, { version: "v1.0.0'; alert(1); '" }), /vX\.Y\.Z/);
+    assert.throws(() => buildSite(out, { channel: 'dev', commit: 'abcdef0', version: 'v1.0.0' }), /dev build takes no version/);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+// P0-10: the version each build records. A throwaway git repository stands in for the release tree and for main.
+function gitRepo() {
+  const dir = mkdtempSync(join(tmpdir(), 'plantao-git-'));
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe', encoding: 'utf8' });
+  git('init', '-q');
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'user.name', 'test');
+  git('config', 'tag.gpgSign', 'false');
+  git('config', 'commit.gpgSign', 'false');
+  const commit = (msg) => { writeFileSync(join(dir, 'f'), msg); git('add', 'f'); git('commit', '-q', '-m', msg); };
+  return { dir, git, commit };
+}
+
+test('a release build records the highest vX.Y.Z tag at the HEAD of its own tree', async () => {
+  const repo = gitRepo();
+  const out = mkdtempSync(join(tmpdir(), 'plantao-site-'));
+  try {
+    repo.commit('one');
+    assert.equal(releaseTagAt(repo.dir), null, 'no tag yet');
+    repo.git('tag', 'v0.9.0');
+    repo.git('tag', 'v0.10.0'); // a rollback can put two tags on one commit: the highest wins, by number
+    repo.git('tag', 'v0.11'); // not vX.Y.Z: ignored
+    repo.git('tag', 'latest');
+    buildSite(out, { gitDir: repo.dir });
+    assert.deepEqual(await buildInfo(out), { channel: 'release', commit: null, version: 'v0.10.0', base: null });
+    // the deploy's smoke check (pages.yml) greps for this exact spelling
+    assert.match(readFileSync(join(out, 'src/build-info.js'), 'utf8'), /channel: 'release'/);
+    repo.commit('two');
+    assert.equal(releaseTagAt(repo.dir), null, 'a tag below HEAD is not this release');
+    buildSite(out, { gitDir: repo.dir, version: 'v1.2.3' });
+    assert.equal((await buildInfo(out)).version, 'v1.2.3', '--version wins');
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('a dev build records the highest release merged into HEAD as its base', async () => {
+  const repo = gitRepo();
+  const out = mkdtempSync(join(tmpdir(), 'plantao-site-'));
+  try {
+    repo.commit('one');
+    assert.equal(baseTagOf(repo.dir), null);
+    repo.git('tag', 'v0.2.0');
+    repo.commit('two');
+    repo.git('tag', 'v0.1.9'); // a lower tag on a newer commit does not win
+    repo.commit('three');
+    const commit = repo.git('rev-parse', 'HEAD').trim();
+    buildSite(out, { channel: 'dev', commit, gitDir: repo.dir });
+    assert.deepEqual(await buildInfo(out), { channel: 'dev', commit, version: null, base: 'v0.2.0' });
+    // the deploy's smoke check (pages.yml) greps for "commit":"<sha>"
+    assert.ok(readFileSync(join(out, 'src/build-info.js'), 'utf8').includes(`"commit":"${commit}"`));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+    rmSync(repo.dir, { recursive: true, force: true });
+  }
+});
+
+test('the deploy smoke check still matches what each build writes', () => {
+  const wf = read('.github/workflows/pages.yml');
+  assert.ok(wf.includes(`grep -q "channel: 'release'"`), 'release check');
+  assert.ok(wf.includes('grep -q "\\"commit\\":\\"$DEV_COMMIT\\""'), 'dev check');
 });
