@@ -270,3 +270,17 @@ test('perfect shift: 3 stars on every patient and nobody unseen, and a patient w
   assert.ok(!left.earned.includes('perfect_shift') && !left.earned.includes('primum_non_nocere'));
   assert.deepEqual(left.blocked.map((b) => [b.id, b.unseen]).sort(), [['perfect_shift', 1], ['primum_non_nocere', 1]]);
 });
+
+test('streak (P2-17): right cases in a row at the end of the shift; anything else breaks it', () => {
+  const s = shiftWith(['green', 'green', 'green', 'green']);
+  const r = (dxOk, cdOk) => ({ enc: {}, result: { dxOk, cdOk } });
+  assert.equal(s.streak(), 0);
+  s.results.push(r(true, true));
+  assert.equal(s.streak(), 1);
+  s.results.push(r(true, false)); // right diagnosis, wrong management
+  assert.equal(s.streak(), 0);
+  s.results.push(r(true, true), r(true, true));
+  assert.equal(s.streak(), 2);
+  s.results.push(r(false, true)); // a partial answer (acceptable diagnosis) is not a right one
+  assert.equal(s.streak(), 0);
+});

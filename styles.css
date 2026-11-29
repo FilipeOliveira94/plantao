@@ -341,6 +341,26 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .badge.locked { opacity: .4; filter: grayscale(1); }
 .badge.new { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-halo); }
 
+/* instant reward (P2-17): src/ui/reward.js hides each .rv item until its turn, then pops it in */
+.stars span { display: inline-block; }
+.revealing .rv:not(.shown) { opacity: 0; }
+.revealing .rv.shown { animation: rv-pop .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+.revealing .score-lines li.rv.shown { animation-name: rv-slide; }
+@keyframes rv-pop { from { opacity: 0; transform: scale(.5); } }
+@keyframes rv-slide { from { opacity: 0; transform: translateX(-12px); } }
+.reward-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin: var(--sp-2) 0 var(--sp-3); }
+.stamp { display: inline-block; padding: 4px var(--sp-3); border: 3px solid var(--accent); border-radius: 8px; color: var(--accent); font-weight: var(--fw-heavy); text-transform: uppercase; letter-spacing: .04em; transform: rotate(-4deg); }
+.revealing .stamp.rv.shown { animation-name: rv-stamp; }
+@keyframes rv-stamp { from { opacity: 0; transform: rotate(-4deg) scale(2.2); } to { transform: rotate(-4deg); } }
+.streak-note { font-weight: var(--fw-bold); }
+.chip.streak { background: var(--gold-soft); }
+.top-info .xp { position: relative; }
+.xp-float { position: absolute; left: 50%; top: 0; transform: translateX(-50%); white-space: nowrap; pointer-events: none; font-weight: var(--fw-heavy); color: var(--accent); animation: xp-float 1.2s ease-out forwards; }
+@keyframes xp-float { from { opacity: 0; transform: translate(-50%, 6px); } 20% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -26px); } }
+.level-new { display: inline-block; margin-left: var(--sp-2); padding: 1px var(--sp-2); border-radius: var(--r-pill); background: var(--gold-soft); color: var(--ink); font-size: var(--fs-xs); }
+.level-pop { animation: level-pop .9s ease-out; border-radius: 8px; }
+@keyframes level-pop { 0% { box-shadow: 0 0 0 0 var(--gold-glow); } 40% { box-shadow: 0 0 0 8px var(--gold-halo); transform: scale(1.03); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
 /* dev build of main (P0-08): a small fixed tag, out of the way of the game */
 .build-badge { position: fixed; right: 8px; bottom: 8px; z-index: 55; padding: 2px var(--sp-2); border-radius: var(--r-md); background: var(--ink); color: var(--ink-inverse); font-size: var(--fs-xs); font-family: ui-monospace, monospace; opacity: .85; pointer-events: none; }
 #toasts { position: fixed; left: 14px; top: 64px; display: flex; flex-direction: column; gap: var(--sp-2); z-index: 60; max-width: min(340px, calc(100vw - 28px)); }

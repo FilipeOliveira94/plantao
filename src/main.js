@@ -13,6 +13,7 @@ import { sfx } from './audio/sfx.js';
 import { music } from './audio/music.js';
 import { h, mount, toast, modal, modalOpen, keepFocus, focusFallback } from './ui/dom.js';
 import { reducedMotion, systemReducedMotion, setReducedMotion, onReducedMotion } from './ui/motion.js';
+import { playReveal, parseSound } from './ui/reward.js';
 import { createTalk } from './ui/talk.js';
 import { popup, blockingPopupOpen } from './ui/popup.js';
 import { nextStep, TAB_STEP, CALL_LABEL } from './game/nextstep.js';
@@ -49,6 +50,8 @@ let queueOpen = true;
 let tab = 'triage';
 // dx and cd: the final choice on the Decisão tab; hx: the working hypothesis picked but not yet recorded (P1-08)
 let decision = { dx: null, cd: null, hx: null };
+// set by a level-up (P2-17); the next menu shows the new level once, with a pop and the fanfare
+let menuLevelUp = false;
 let testQuery = '';
 const openTestCats = new Set();
 let askedOpen = false; // "Já perguntado" stays open across re-renders
@@ -81,6 +84,8 @@ function renderMenuNow() {
   scene = null;
   music.stop();
   const lvl = levelOf(state.xp);
+  const levelPop = menuLevelUp;
+  if (levelPop) { menuLevelUp = false; sfx.levelUp(); }
   const unitCards = UNITS.map((u) => {
     const locked = lvl.number < u.unlockLevel;
     return h('button', {
@@ -109,8 +114,8 @@ function renderMenuNow() {
     h('div', { class: 'brand' }, h('div', { class: 'logo' }, '🩺'), h('h1', {}, 'Plantão')),
     h('p', { class: 'tagline' }, 'Atenda, investigue, decida. Um plantão por vez, pelo Brasil afora.'),
     h('div', { class: 'player' },
-      h('div', {},
-        h('div', { class: 'level-title' }, `Nível ${lvl.number} · ${lvl.title}`),
+      h('div', { class: levelPop ? 'level-pop' : null },
+        h('div', { class: 'level-title' }, `Nível ${lvl.number} · ${lvl.title}`, levelPop ? h('span', { class: 'level-new' }, 'Novo nível!') : null),
         h('div', { class: 'small muted' }, `${state.xp} XP · ${state.shifts} plantões · ${state.badges.length}/${Object.keys(BADGES).length} conquistas`),
         xpBar(lvl.progress),
         lvl.nextXp ? h('div', { class: 'small muted', style: { marginTop: '4px' } }, `Próximo nível em ${lvl.nextXp - state.xp} XP`) : null,
@@ -639,6 +644,7 @@ function renderTopNow({ ifChanged = false } = {}) {
   const lvl = levelOf(state.xp);
   // a clock tick swaps only the clock face, so the volume slider and the buttons keep focus and drags
   const face = ui.top.querySelector('.clock');
+  const streak = tutorial ? 0 : shift.streak();
   const sig = JSON.stringify([shift.results.length, shift.over, shift.done, state.xp, state.settings.muted, shift.current?.c.id ?? null]);
   if (ifChanged && face && ui.topSig === sig) {
     face.firstChild.textContent = shift.clockLabel;
@@ -660,6 +666,8 @@ function renderTopNow({ ifChanged = false } = {}) {
       h('div', { class: 'top-info' },
         h('span', { class: 'small muted' }, `${shift.results.length}/${shift.encounters.length} atendidos`),
         h('span', { class: 'small xp' }, `Nv ${lvl.number} · ${state.xp} XP`),
+        // the streak of right cases in this shift (P2-17), from two in a row
+        streak >= 2 ? h('span', { class: 'chip streak', title: 'Casos certos seguidos neste plantão', 'aria-label': `${streak} casos certos seguidos` }, `🔥 ${streak}`) : null,
         // event effects (P1-09) stay on screen while they last
         ...shift.activeEffects().map((f) => h('span', { class: 'chip effect', title: f.detail }, f.label))),
       h('div', { class: 'top-ctl' },
@@ -1609,10 +1617,32 @@ function finishEncounter(enc) {
   } else earned = applyCase(state, enc.c, result);
   persist(); // the XP and the snapshot with this case done, in one write (P3-14)
   const leveled = levelOf(state.xp).number > prevLevel;
-  (result.dxOk && result.cdOk ? sfx.good : sfx.bad)();
-  if (earned.length) setTimeout(() => sfx.badge(), 700);
-  if (leveled) setTimeout(() => sfx.levelUp(), 1300);
+  if (leveled) menuLevelUp = true;
+  // a right answer plays the reveal (P2-17), whose sounds replace these unless motion is reduced; a wrong one stays quiet
+  if (!(result.dxOk && result.cdOk)) sfx.bad();
+  else if (reducedMotion()) {
+    sfx.good();
+    if (earned.length) setTimeout(() => sfx.badge(), 700);
+    if (leveled) setTimeout(() => sfx.levelUp(), 1300);
+  }
   showFeedback(enc, result, earned, leveled);
+}
+
+// ----------------------------------------------------------------------
+// Instant reward (P2-17): the reveal itself is in ui/reward.js; these mark what it shows, and when.
+// ----------------------------------------------------------------------
+const playSound = (s) => { const { name, arg } = parseSound(s); sfx[name]?.(arg); };
+// the attributes of a revealed item (its sound and the ms before it shows); `on` false leaves it static
+const rv = (on, sound, gap) => (on ? { 'data-sfx': sound, 'data-gap': String(gap) } : {});
+const rvClass = (on, cls = '') => `${cls}${on ? ' rv' : ''}`.trim();
+
+// "+40 XP" rising from the top bar's XP chip when the feedback of a right answer closes
+function floatXp(points) {
+  const chip = ui.top.querySelector('.top-info .xp');
+  if (!chip || !points || reducedMotion()) return;
+  const f = h('span', { class: 'xp-float', 'aria-hidden': 'true' }, `+${points} XP`);
+  f.addEventListener('animationend', () => f.remove());
+  chip.append(f);
 }
 
 function reportUrl(c, chosen) {
@@ -1674,12 +1704,22 @@ function showFeedback(enc, r, earned, leveled) {
   const c = enc.c;
   const correctDx = correctOption(c.diagnosis).label;
   const cdLabel = correctOption(c.conduct).label;
+  const right = r.dxOk && r.cdOk;
+  const paysXp = !tutorial || tutorial.firstRun;
+  const streak = right && !tutorial ? shift.streak() : 0;
+  const count = right ? { 'data-count': String(r.points) } : {};
   const m = modal(h('div', {},
-    h('div', { class: 'stars', 'aria-label': `${r.stars} de 3 estrelas` }, [1, 2, 3].map((i) => h('span', { class: i <= r.stars ? '' : 'off' }, '⭐'))),
-    h('h2', {}, r.dxOk && r.cdOk ? 'Muito bem!' : r.harmful ? 'Atenção: conduta com risco ao paciente' : 'Reveja este caso'),
-    h('p', { class: 'muted' }, tutorial && !tutorial.firstRun ? `${c.patient.name} · ${r.points} pontos (sem XP: tutorial já concluído)` : `${c.patient.name} · +${r.points} XP`),
+    h('div', { class: 'stars', 'aria-label': `${r.stars} de 3 estrelas` }, [1, 2, 3].map((i) => h('span', {
+      class: rvClass(right, i <= r.stars ? '' : 'off'), ...rv(right, i <= r.stars ? `star:${i}` : '', 260),
+    }, '⭐'))),
+    h('h2', {}, right ? 'Muito bem!' : r.harmful ? 'Atenção: conduta com risco ao paciente' : 'Reveja este caso'),
+    h('p', { class: 'muted' }, `${c.patient.name} · `, h('span', count, paysXp ? `+${r.points} XP` : `${r.points} pontos`), paysXp ? '' : ' (sem XP: tutorial já concluído)'),
     tutorial ? coachNote(tutorialPrompt('feedback-next', tutorial)) : null,
-    h('ul', { class: 'score-lines' }, r.lines.map((l) => h('li', {}, h('span', {}, l.label), h('span', { class: l.v > 0 ? 'pos' : l.v < 0 ? 'neg' : 'muted' }, l.v > 0 ? `+${l.v}` : String(l.v))))),
+    h('ul', { class: 'score-lines' }, r.lines.map((l) => h('li', { class: rvClass(right), ...rv(right, l.v > 0 ? 'gain' : l.v < 0 ? 'loss' : '', 160) },
+      h('span', {}, l.label), h('span', { class: l.v > 0 ? 'pos' : l.v < 0 ? 'neg' : 'muted' }, l.v > 0 ? `+${l.v}` : String(l.v))))),
+    right ? h('div', { class: 'reward-row' },
+      h('div', { class: 'stamp rv', ...rv(true, 'stamp', 300) }, 'Diagnóstico certeiro!'),
+      streak >= 2 ? h('div', { class: 'streak-note rv', ...rv(true, 'streak', 250) }, `🔥 ${streak} casos certos seguidos!`) : null) : null,
     timeBreakdown(enc, r),
     hypothesisNote(enc, r),
     h('p', {}, h('b', {}, 'Diagnóstico: '), correctDx),
@@ -1690,18 +1730,21 @@ function showFeedback(enc, r, earned, leveled) {
     r.deteriorated ? h('div', { class: 'teach' }, enc.base.deterioration.teaching) : null,
     h('details', {}, h('summary', { class: 'small' }, 'Referências'), h('ol', { class: 'refs' }, c.references.map((ref) => h('li', {}, ref)))),
     h('p', { class: 'small report-case' }, h('a', { href: reportUrl(c, r.chosen), target: '_blank', rel: 'noopener noreferrer' }, '⚠️ Relatar um problema neste caso'), ' (abre uma issue pública no GitHub; precisa de conta)'),
-    earned.length ? h('div', { style: { marginTop: '12px' } }, h('h3', { style: { marginBottom: '8px' } }, 'Nova conquista!'), h('div', { class: 'badges' }, earned.map((id) => h('div', { class: 'badge new' }, h('span', { class: 'ic' }, BADGES[id].icon), h('div', {}, h('b', {}, BADGES[id].name), h('div', { class: 'small muted' }, BADGES[id].desc)))))) : null,
-    leveled ? h('p', { class: 'level-up', style: { marginTop: '12px' } }, `🎉 Subiu para o nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}!`) : null,
+    earned.length ? h('div', { style: { marginTop: '12px' } }, h('h3', { style: { marginBottom: '8px' } }, 'Nova conquista!'), h('div', { class: 'badges' }, earned.map((id) => h('div', { class: rvClass(right, 'badge new'), ...rv(right, 'badge', 450) }, h('span', { class: 'ic' }, BADGES[id].icon), h('div', {}, h('b', {}, BADGES[id].name), h('div', { class: 'small muted' }, BADGES[id].desc)))))) : null,
+    leveled ? h('p', { class: rvClass(right, 'level-up'), style: { marginTop: '12px' }, ...rv(right, 'levelUp', 500) }, `🎉 Subiu para o nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}!`) : null,
     h('div', { class: 'menu-actions', style: { marginTop: '16px' } }, h('button', { class: 'btn primary', 'data-step': 'feedback-next', onclick: () => m.close() }, shift.done ? 'Encerrar plantão' : 'Próximo paciente')),
   ), {
     className: 'feedback',
     onClose: () => {
+      stopReveal();
       scene.exit();
       ui.talk.clear();
       renderAll();
+      if (right && paysXp) floatXp(r.points);
       if (shift.done) setTimeout(showShiftSummary, 400);
     },
   });
+  const stopReveal = playReveal(m.box, { reduced: reducedMotion(), play: playSound });
 }
 
 // The working hypothesis against the final diagnosis (P1-08): how it compared, and whether the player kept it.
@@ -1738,10 +1781,12 @@ function showShiftSummary() {
   const unseen = shift.unseen();
   persist(); // the closing bonus and the end of the saved shift, in one write (P3-14)
   const leveled = levelOf(state.xp).number > prev;
-  if (earned.length) sfx.badge();
+  if (leveled) menuLevelUp = true;
+  // badges and a level-up pop in turn with their fanfare (P2-17); with reduced motion they show at once
+  if (reducedMotion()) { if (earned.length) sfx.badge(); if (leveled) setTimeout(() => sfx.levelUp(), 700); }
   const total = shift.results.reduce((s, r) => s + r.result.points, 0) + bonus;
   const finished = shift;
-  modal(h('div', {},
+  const m = modal(h('div', {},
     h('h2', {}, '🏁 Fim de plantão'),
     h('p', { class: 'muted' }, `${finished.unit.name} · ${finished.unit.city}/${finished.unit.uf} · encerrado às ${finished.clockLabel}`),
     h('ul', { class: 'score-lines' },
@@ -1755,15 +1800,16 @@ function showShiftSummary() {
       h('li', { class: 'closing-bonus' }, h('span', {}, `Bônus de fechamento (${resolved}/${seen} caso${seen === 1 ? '' : 's'} resolvido${seen === 1 ? '' : 's'}${unseen.length || satisfactionBonus < 0 ? '; após descontos, mínimo 0' : ''})`), h('span', { class: bonus ? 'pos' : 'muted' }, `+${bonus}`)),
       h('li', {}, h('b', {}, 'Total'), h('b', {}, `+${total} XP`)),
     ),
-    earned.length ? h('div', {}, h('h3', { style: { marginBottom: '8px' } }, 'Conquistas'), h('div', { class: 'badges' }, earned.map((id) => h('div', { class: 'badge new' }, h('span', { class: 'ic' }, BADGES[id].icon), h('div', {}, h('b', {}, BADGES[id].name)))))) : null,
+    earned.length ? h('div', {}, h('h3', { style: { marginBottom: '8px' } }, 'Conquistas'), h('div', { class: 'badges' }, earned.map((id) => h('div', { class: 'badge new rv', ...rv(true, 'badge', 450) }, h('span', { class: 'ic' }, BADGES[id].icon), h('div', {}, h('b', {}, BADGES[id].name)))))) : null,
     // shift-wide badges withheld because patients went unseen (P1-15)
     blocked.length ? h('ul', { class: 'blocked-badges small muted' }, blocked.map((b) => h('li', {}, `${BADGES[b.id].icon} ${BADGES[b.id].name}: não liberada, ${b.unseen} paciente${b.unseen > 1 ? 's ficaram' : ' ficou'} sem atendimento.`))) : null,
-    leveled ? h('p', { class: 'level-up' }, `🎉 Nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}! Novas unidades podem ter sido desbloqueadas.`) : null,
+    leveled ? h('p', { class: 'level-up rv', ...rv(true, 'levelUp', 500) }, `🎉 Nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}! Novas unidades podem ter sido desbloqueadas.`) : null,
     h('div', { class: 'menu-actions', style: { marginTop: '14px' } },
-      h('button', { class: 'btn primary', 'data-step': 'summary-menu', onclick: () => { document.querySelector('.modal-back')?.remove(); shift = null; renderMenu(); } }, 'Voltar ao menu'),
-      h('button', { class: 'btn', onclick: () => { document.querySelector('.modal-back')?.remove(); startShift(finished.unit, finished.specialty); } }, 'Novo plantão aqui'),
+      h('button', { class: 'btn primary', 'data-step': 'summary-menu', onclick: () => { stopReveal(); document.querySelector('.modal-back')?.remove(); shift = null; renderMenu(); } }, 'Voltar ao menu'),
+      h('button', { class: 'btn', onclick: () => { stopReveal(); document.querySelector('.modal-back')?.remove(); startShift(finished.unit, finished.specialty); } }, 'Novo plantão aqui'),
     ),
   ), { closable: false, className: 'summary' });
+  const stopReveal = playReveal(m.box, { reduced: reducedMotion(), play: playSound });
 }
 
 // ----------------------------------------------------------------------
