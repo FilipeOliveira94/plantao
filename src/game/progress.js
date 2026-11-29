@@ -175,13 +175,14 @@ function normalize(raw, strict) {
     if (n === null || (Number.isInteger(n) && n >= 1 && n <= LEGACY_LEVELS.length)) out.careerNotice = n;
     else bad('careerNotice');
   }
-  // a stored shift in progress is kept only when it restores cleanly; an imported one is ignored (strict mode is import)
+  // a save from before P0-10 has no field: null, so the menu marks "Novidades" once
   out.seenChangelog = null;
   if (has('seenChangelog')) {
     const v = raw.seenChangelog;
     if (v === null || (typeof v === 'string' && VERSION_RE.test(v))) out.seenChangelog = v;
     else bad('seenChangelog');
   }
+  // a stored shift in progress is kept only when it restores cleanly; an imported one is ignored (strict mode is import)
   if (!strict && has('activeShift') && validSnapshot(raw.activeShift)) out.activeShift = raw.activeShift;
   return out;
 }
