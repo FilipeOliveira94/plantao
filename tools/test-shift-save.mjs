@@ -199,6 +199,7 @@ test('a snapshot that cannot be trusted is dropped', () => {
     'clock not finite': (x) => { x.clock = 1e400; },
     'random state not an integer': (x) => { x.rnd.wait = 0.5; },
     'unknown event': (x) => { x.pendingEvents.push({ id: 'alien_landing', at: 1, fired: false }); },
+    'complaint without its patient': (x) => { x.effects.find((f) => f.id === 'companion_complaint').enc = null; },
     'huge list': (x) => { x.messages = Array(10_000).fill('x'); },
     'long text': (x) => { x.messages.push('x'.repeat(10_000)); },
     'unknown log entry': (x) => { x.encounters[cur].log.push({ kind: 'z', id: 'x' }); },

@@ -323,6 +323,7 @@ function confirmImport(next) {
       h('li', {}, h('span', {}, 'Plantões'), h('span', {}, String(next.shifts))),
       h('li', {}, h('span', {}, 'Conquistas'), h('span', {}, `${next.badges.length}/${Object.keys(BADGES).length}`))),
     h('p', { class: 'small muted' }, 'O progresso atual deste navegador será apagado.'),
+    state.activeShift ? h('p', { class: 'small muted' }, 'O plantão em andamento salvo também será descartado.') : null,
     h('div', { class: 'menu-actions' },
       h('button', { class: 'btn warn', onclick: () => {
         state = next; sfx.setMuted(state.settings.muted); music.setMuted(state.settings.muted); music.setVolume(state.settings.musicVolume ?? 0.4); setReducedMotion(state.settings.reducedMotion); m.close(); renderMenu();
@@ -434,6 +435,9 @@ function confirmDropSavedShift(onConfirm) {
 
 /** Retomar plantão: the saved shift back on the board, at the minute it stopped. */
 function resumeShift() {
+  // the stored save, not this tab's copy: another tab may have played on, finished or discarded the shift since
+  state = load();
+  if (!state.activeShift) { renderMenu(); toast('Este plantão já não está salvo: ele foi encerrado ou descartado em outra aba.'); return; }
   const back = restoreShift(state.activeShift);
   if (!back) { dropSavedShift(); renderMenu(); toast('Não foi possível retomar o plantão salvo.'); return; }
   stopTutorial();
@@ -815,7 +819,8 @@ function confirmLeave() {
     h('h2', {}, 'Sair do plantão?'),
     h('p', {}, 'Os atendimentos já concluídos ficam salvos; o restante do plantão será perdido.'),
     h('div', { class: 'menu-actions' },
-      h('button', { class: 'btn warn', onclick: () => { m.close(); shift = null; dropSavedShift(); renderMenu(); } }, 'Sair'),
+      // leaving the guided first shift keeps a saved normal one (P3-14)
+      h('button', { class: 'btn warn', onclick: () => { m.close(); const drop = liveShift(); shift = null; if (drop) dropSavedShift(); renderMenu(); } }, 'Sair'),
       h('button', { class: 'btn', onclick: () => m.close() }, 'Continuar')),
   ));
 }

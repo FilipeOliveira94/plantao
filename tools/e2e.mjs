@@ -1763,6 +1763,21 @@ async function resumeAfterReload() {
   await p.waitForSelector('.game');
   await p.reload();
   if (!await p.locator('.resume-card').count()) fail('the tutorial dropped the saved shift');
+  // nor does leaving it with the top bar's back button
+  await p.locator('.menu').getByRole('button', { name: /Tutorial/ }).click();
+  await p.waitForSelector('.game');
+  await p.getByRole('button', { name: 'Sair do plantão' }).click();
+  await p.getByRole('button', { name: 'Sair', exact: true }).click();
+  await p.waitForSelector('.menu');
+  if (!await p.locator('.resume-card').count() || !(await stored()).activeShift) fail('leaving the tutorial dropped the saved shift');
+  // another tab finished the shift: this tab's card no longer resumes it
+  const key = await p.evaluate(() => window.__plantao.saveKey);
+  const kept = await p.evaluate((k) => localStorage.getItem(k), key);
+  await p.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.activeShift = null; localStorage.setItem(k, JSON.stringify(s)); }, key);
+  await p.locator('.resume-card').getByRole('button', { name: /Retomar plantão/ }).click();
+  if (await p.locator('.game').count() || await p.locator('.resume-card').count()) fail('a shift ended in another tab was resumed');
+  await p.evaluate(([k, v]) => localStorage.setItem(k, v), [key, kept]);
+  await p.reload();
   // Descartar e começar: a new shift, and the old one is gone
   await p.locator('.unit:not(.locked)').first().click();
   await p.getByRole('button', { name: /Começar plantão/ }).click();

@@ -135,6 +135,7 @@ function restore(snap) {
     const enc = encAt(f.enc);
     if (enc) out.enc = enc;
     if (f.resolved != null) out.resolved = bool(f.resolved);
+    if (out.id === 'companion_complaint' && !enc) fail(); // checkCompanions reads its patient
     return out;
   });
   shift.pendingEvents = [];
