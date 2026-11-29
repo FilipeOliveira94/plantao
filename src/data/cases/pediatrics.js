@@ -214,6 +214,52 @@ export default [
       'World Health Organization. The treatment of diarrhoea: a manual for physicians and other senior health workers. 4th rev. Geneva, 2005.',
       'Guarino A, et al. ESPGHAN/ESPID Evidence-based Guidelines for the Management of Acute Gastroenteritis in Children in Europe. JPGN. 2014;59:132–152.',
     ],
+    // P1-07: left without oral rehydration, some dehydration becomes severe dehydration (Plan C). Signs and plans from the
+    // Ministry of Health poster (2023 edition): hydration assessment table, Plan C and "Uso de medicamentos".
+    deterioration: {
+      priority: 'red',
+      vitals: { FC: '176 bpm', FR: '38 irpm', Tax: '37,8 °C', SpO2: '98%', Peso: '10,4 kg' },
+      note: 'Na sala de espera, evacuou mais duas vezes e vomitou tudo o que bebeu. Está largado no colo da avó e não pega mais o copo.',
+      opening: 'Doutor(a), ele ficou molinho demais lá fora! Não abre direito o olho, não quer nem o copo.',
+      questions: {
+        vomitos: 'Aqui na espera vomitou tudo o que eu dei, umas duas vezes.',
+        diurese: 'Desde de manhã a fralda tá seca, doutor(a).',
+        sede: 'Agora ele nem pega o copo. Encosto na boquinha e ele vira o rosto.',
+      },
+      physical: {
+        geral: 'Letárgico, hipotônico, desperta pouco ao estímulo. Choro fraco, sem lágrimas.',
+        olhos: 'Olhos fundos, boca e língua muito secas.',
+        prega: 'A prega cutânea desaparece muito lentamente (mais de 2 s).',
+        pulso: 'Pulso fraco e rápido, extremidades frias.',
+      },
+      reassess: 'pulso',
+      diagnosis: {
+        correct: 'gea_c',
+        options: [
+          { id: 'gea_c', label: 'Diarreia aguda com desidratação grave', kind: 'correct' },
+          { id: 'gea_b', label: 'Diarreia aguda com desidratação (algum grau)', kind: 'plausible' },
+          { id: 'disenteria', label: 'Disenteria bacteriana aguda (provável shigelose) com comprometimento do estado geral', kind: 'plausible' },
+          { id: 'gea_a', label: 'Diarreia aguda sem desidratação', kind: 'clearly-wrong' },
+          { id: 'invaginacao', label: 'Invaginação intestinal (intussuscepção)', kind: 'clearly-wrong' },
+        ],
+      },
+      conduct: {
+        correct: 'plano_c',
+        options: [
+          { id: 'plano_c', label: 'Plano C: soro fisiológico 0,9% EV, 30 mL/kg em 30 min e depois 70 mL/kg em 2 h 30 min, reavaliando sempre; depois manutenção e reposição, SRO quando beber e zinco. Suspender loperamida.', kind: 'correct' },
+          // TODO(medical review): flagged harmful because oral rehydration in a lethargic child who cannot drink delays the IV
+          // expansion that Plan C calls for; confirm.
+          { id: 'plano_b', label: 'Plano B: TRO com SRO na unidade (50–100 mL/kg em 4–6 h), reavaliando o estado de hidratação; sonda nasogástrica se continuar desidratado e zinco por 10–14 dias. Suspender loperamida.', kind: 'plausible', harmful: true },
+          { id: 'plano_c_atb', label: 'Plano C com soro fisiológico 0,9% EV em fases, reavaliando continuamente, e ceftriaxona IM pela gravidade do quadro; SRO quando conseguir beber e zinco por 10–14 dias. Suspender loperamida.', kind: 'plausible' },
+          { id: 'loperamida', label: 'Manter loperamida para conter as perdas e oferecer SRO em pequenos goles na unidade, reavaliando em 4 h; acesso venoso só se recusar o soro ou continuar vomitando.', kind: 'clearly-wrong', harmful: true },
+          { id: 'plano_a', label: 'Plano A: alta com SRO após cada evacuação e vômito, em pequenas quantidades e com frequência, zinco por 10–14 dias e retorno imediato se piorar ou surgir sangue nas fezes.', kind: 'clearly-wrong', harmful: true },
+        ],
+      },
+      teaching: 'Sem reidratação, a perda continua e o quadro muda de classificação. Pela avaliação do estado de hidratação do Ministério da Saúde, dois ou mais sinais com pelo menos um dos destacados (letargia, hipotonia ou inconsciência; não conseguir beber; pulso fraco ou ausente) indicam desidratação grave: Plano C, por via venosa, no estabelecimento de saúde. A partir de 1 ano, a expansão é feita com soro fisiológico 0,9% ou Ringer lactato, 30 mL/kg em 30 minutos e depois 70 mL/kg em 2 horas e meia (10 mL/kg para começar em recém-nascidos e cardiopatas graves), reavaliando continuamente e acelerando a infusão se não houver melhora. Seguem a manutenção e a reposição em 24 horas. A SRO entra junto assim que a criança consegue beber, em geral 2 a 3 horas depois, e a via venosa só é suspensa quando a SRO basta para manter a hidratação. Antibiótico só se usa na diarreia com sangue e comprometimento do estado geral ou na cólera grave, e antidiarreicos não devem ser usados.',
+      references: [
+        'Brasil. Ministério da Saúde. Manejo do paciente com diarreia (cartaz/fluxograma Planos A, B e C). Brasília, 2023.',
+      ],
+    },
   },
 
   {
@@ -298,6 +344,9 @@ export default [
     triage: {
       complaint: 'Falta de ar e chiado desde a madrugada.',
       priority: 'orange',
+      // TODO(medical review): GINA 2024 Box 9-4 (children 6–11) puts FC above 120 and FR above 30 under "severe" and
+      // says to grade by the worst feature, while the case teaches a moderate exacerbation (speech in phrases, SpO2 93%).
+      // Found while writing the P1-07 path; confirm these vitals or lower them.
       vitals: { FC: '128 bpm', FR: '34 irpm', Tax: '37,2 °C', SpO2: '93%', Peso: '23 kg' },
       note: 'Asmática conhecida. Fala frases curtas.',
     },
@@ -350,6 +399,48 @@ export default [
       'Global Initiative for Asthma (GINA). Global Strategy for Asthma Management and Prevention, 2024 update.',
       'Sociedade Brasileira de Pediatria. Asma: diagnóstico e tratamento na infância (Documento Científico). 2022.',
     ],
+    // P1-07: a moderate exacerbation left without treatment becomes severe. Criteria and treatment from GINA 2024, chapter 9
+    // (Box 9-4 severity for children 6–11 years; treatment in acute care settings).
+    deterioration: {
+      priority: 'red',
+      vitals: { FC: '148 bpm', FR: '44 irpm', Tax: '37,2 °C', SpO2: '88%', Peso: '23 kg' },
+      note: 'Na sala de espera, piorou da falta de ar mesmo com mais dois jatos da bombinha: está agitada, sentada inclinada para a frente e fala só palavras soltas.',
+      opening: '(mãe) Doutor(a), ela piorou aqui fora! Dei a bombinha de novo e nem fez efeito.',
+      questions: {
+        bombinha: '(mãe) A azulzinha. Dei umas quatro vezes desde as três da manhã, e mais duas aqui na espera. Não tá adiantando nada.',
+        fala: '(Ana Clara, entre uma respiração e outra) Não… consigo… (só diz palavras soltas)',
+      },
+      physical: {
+        geral: 'Agitada, sentada inclinada para a frente, fala só palavras soltas. Responde e está orientada, sem sonolência. Sem cianose.',
+        resp: 'Sibilos expiratórios difusos, tempo expiratório muito prolongado, tiragem intercostal e de fúrcula, com uso da musculatura acessória do pescoço. Murmúrio vesicular presente e simétrico.',
+        cardio: 'Taquicárdica, ritmo regular, sem sopros.',
+      },
+      reassess: 'geral',
+      diagnosis: {
+        correct: 'asma_grave',
+        options: [
+          { id: 'asma_grave', label: 'Exacerbação grave de asma', kind: 'correct' },
+          { id: 'asma_mod', label: 'Exacerbação moderada de asma (má adesão ao controle)', kind: 'plausible' },
+          { id: 'asma_risco', label: 'Asma com risco de vida (sonolência, confusão ou tórax silencioso)', kind: 'plausible' },
+          { id: 'pneumonia', label: 'Pneumonia bacteriana após quadro gripal', kind: 'clearly-wrong' },
+          { id: 'ce', label: 'Aspiração de corpo estranho em via aérea', kind: 'clearly-wrong' },
+        ],
+      },
+      conduct: {
+        correct: 'saba_ipra',
+        options: [
+          { id: 'saba_ipra', label: 'Salbutamol e ipratrópio a cada 20 min na 1ª hora, O2 para SpO2 94–98% e prednisolona oral 1–2 mg/kg (máx. 40 mg) já; reavaliar em 1 h: sem resposta, sulfato de magnésio EV e internar.', kind: 'correct' },
+          { id: 'saba_cort', label: 'Salbutamol spray com espaçador a cada 20 min na 1ª hora, O2 para SpO2 94–98% e prednisolona oral; reavaliar em 1 h e, melhorando, alta com corticoide inalatório, espaçador e plano de ação.', kind: 'plausible' },
+          { id: 'aminofilina', label: 'Aminofilina EV como primeira linha, hidrocortisona EV e O2 por cateter nasal; internar em enfermaria com salbutamol por nebulização a cada 4 h e reavaliar em 6 h.', kind: 'plausible' },
+          { id: 'sedacao', label: 'Midazolam para acalmar a agitação antes das inalações, salbutamol por nebulização a cada 4 h e prednisolona oral; reavaliar em 2 h.', kind: 'clearly-wrong', harmful: true },
+          { id: 'iot', label: 'Intubação orotraqueal imediata em sequência rápida, com sedação contínua e ventilação mecânica, sulfato de magnésio EV e transferência para a UTI pediátrica.', kind: 'clearly-wrong', harmful: true },
+        ],
+      },
+      teaching: 'Sem tratamento, a crise moderada pode se agravar na espera. Na criança de 6 a 11 anos, a GINA considera grave a crise com fala em palavras soltas, postura sentada inclinada para a frente, agitação, FR acima de 30, uso da musculatura acessória, FC acima de 120 e SpO2 abaixo de 90% em ar ambiente, valendo o pior achado; sonolência, confusão ou tórax silencioso indicam risco de vida e UTI. Na crise grave, ao beta-2 de curta ação repetido somam-se o brometo de ipratrópio (reservado às crises graves), oxigênio para SpO2 94–98% e corticoide sistêmico na primeira hora, por via oral sempre que possível. Sulfato de magnésio EV fica para quem não responde ao tratamento inicial. Aminofilina não é recomendada, pela baixa eficácia e pelos efeitos adversos graves, e sedativos devem ser evitados porque deprimem a respiração.',
+      references: [
+        'Global Initiative for Asthma (GINA). Global Strategy for Asthma Management and Prevention, 2024 update.',
+      ],
+    },
   },
 
   {

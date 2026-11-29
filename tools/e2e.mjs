@@ -886,48 +886,53 @@ try {
     await page.locator('.topbar .btn.ghost').first().click(); // ←: leave the shift
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
   }
-  // the first real path (P1-07): dengue with warning signs left without fluids is reclassified red, and after the
-  // reassessment the Group D answers are the right ones
-  {
+  // the real paths (P1-07): each case left waiting is reclassified red, and after the reassessment the path's answers
+  // are the right ones
+  const realPaths = [
+    { id: 'im-dengue-warning-signs', vital: '108/92', item: 'Estado geral e hidratação', finding: 'tempo de enchimento capilar 4 s', dx: 'dengue_d', cd: 'expansao', teach: '20 mL/kg em até 20 minutos' },
+    { id: 'peds-gastroenteritis-plan-b', vital: '176 bpm', item: 'Pulso e enchimento capilar', finding: 'Pulso fraco e rápido', dx: 'gea_c', cd: 'plano_c', teach: '30 mL/kg em 30 minutos' },
+    { id: 'peds-asthma', vital: '88%', item: 'Estado geral', finding: 'fala só palavras soltas', dx: 'asma_grave', cd: 'saba_ipra', teach: 'brometo de ipratrópio' },
+  ];
+  for (const rp of realPaths) {
     await page.locator('.unit').nth(1).click(); // UPA
     await page.locator('.spec').first().click();
     await page.getByRole('button', { name: /Começar plantão/ }).click();
     await page.waitForSelector('.game');
-    const dg = await page.evaluate(async () => {
+    const dg = await page.evaluate(async (id) => {
       const { CASES } = await import('./src/data/cases/index.js');
       const { Encounter } = await import('./src/game/encounter.js');
       const { deteriorateAt } = await import('./src/game/deterioration.js');
       const s = window.__plantao.shift;
       s.pendingEvents = []; // no random event on this run (lesson L69)
       for (const e of s.upcoming()) e.arrivedAt = s.endsAt - 1;
-      // a case with a path already in this shift (the dengue case among them) would worsen too: take them out
+      // a case with a path already in this shift would worsen too: take them out (lesson L72)
       s.encounters = s.encounters.filter((x) => !x.base.deterioration);
-      const e = new Encounter(CASES.find((c) => c.id === 'im-dengue-warning-signs'), s.unit.type);
+      const e = new Encounter(CASES.find((c) => c.id === id), s.unit.type);
       e.arrivedAt = s.clock;
       e._arrivalNotified = true;
       s.encounters.unshift(e);
       return { name: e.c.patient.name, steps: Math.floor(deteriorateAt(e.c.triage.priority)) + 1 };
-    });
+    }, rp.id);
     await page.evaluate((ms) => window.__plantao.clock.step(ms), dg.steps * 10000);
     await page.locator('.popup-wrap.blocking .popup.arrival').waitFor();
-    if (!(await arrivalCard.innerText()).includes(`Piorou na espera: Emergência`)) throw new Error('dengue left waiting was not reclassified as Emergência');
+    if (!(await arrivalCard.innerText()).includes('Piorou na espera: Emergência')) throw new Error(`${rp.id} left waiting was not reclassified as Emergência`);
     await arrivalCard.getByRole('button', { name: 'Atender agora' }).click();
     await page.locator('.popup-wrap').waitFor({ state: 'detached' });
-    if (!(await page.locator('.pane .vitals').innerText()).includes('108/92')) throw new Error('the triage tab does not show the vital signs of shock');
+    if (!(await page.locator('.pane .vitals').innerText()).includes(rp.vital)) throw new Error(`${rp.id}: the triage tab does not show the worsened vital signs`);
     await page.getByRole('tab', { name: /Decisão/ }).click();
-    if (!(await page.locator('.pane .reassess-lock').innerText()).includes('Estado geral e hidratação')) throw new Error('the lock does not name the dengue reassessment item');
+    if (!(await page.locator('.pane .reassess-lock').innerText()).includes(rp.item)) throw new Error(`${rp.id}: the lock does not name the reassessment item`);
     await page.getByRole('tab', { name: /Exame físico/ }).click();
     await page.locator('[data-step=reassess]').click();
-    if (!(await page.locator('.pane .finding', { hasText: 'tempo de enchimento capilar 4 s' }).count())) throw new Error('the reassessment does not show the signs of shock');
+    if (!(await page.locator('.pane .finding', { hasText: rp.finding }).count())) throw new Error(`${rp.id}: the reassessment does not show the worsened finding`);
     await page.getByRole('tab', { name: /Decisão/ }).click();
-    await page.locator('input[name=dx][value="dengue_d"]').check();
-    await page.locator('input[name=cd][value="expansao"]').check();
+    await page.locator(`input[name=dx][value="${rp.dx}"]`).check();
+    await page.locator(`input[name=cd][value="${rp.cd}"]`).check();
     await page.locator('[data-step=finish]').click();
     await page.locator('.modal-back.confirm-finish').getByRole('button', { name: /Confirmar/ }).click();
     const fb = await page.locator('.modal-back.feedback').innerText();
-    if (!['Diagnóstico correto', 'Conduta adequada', 'Piorou na espera', '20 mL/kg em até 20 minutos'].every((t) => fb.includes(t))) throw new Error(`the dengue feedback does not score or teach the Group D answers: ${fb}`);
+    if (!['Diagnóstico correto', 'Conduta adequada', 'Piorou na espera', rp.teach].every((t) => fb.includes(t))) throw new Error(`${rp.id}: the feedback does not score or teach the worsened answers: ${fb}`);
     await page.locator('[data-step=feedback-next]').click();
-    console.log(`✔ deterioration (dengue): ${dg.name} reclassified red, reassessed, Group D answers scored right`);
+    console.log(`✔ deterioration (${rp.id}): ${dg.name} reclassified red, reassessed, the path's answers scored right`);
     await page.locator('.topbar .btn.ghost').first().click(); // ←: leave the shift
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
   }
