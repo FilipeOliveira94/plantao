@@ -168,7 +168,7 @@ export default [
       { id: 'diurese', cat: 'Sinais de alarme', q: 'Quantas fraldas molhou hoje?', a: 'Hoje só uma, bem amarelinha, de manhã.', key: true },
       { id: 'sede', cat: 'Sinais de alarme', q: 'Ele está com sede? Aceita líquido?', a: 'Quando dou água ele pega o copo com as duas mãos, bebe tudo. Aí às vezes vomita.', key: true },
       { id: 'meds', cat: 'Medicações', q: 'Deu algum remédio ou chá?', a: 'Dei chá de folha de goiabeira e um remédio de farmácia pra prender, que o moço indicou. Não sei o nome.' },
-      { id: 'meds_nome', cat: 'Medicações', q: 'Consegue ver o nome do remédio da farmácia?', a: '(liga para a filha) Ela disse que é “Imosec”… loperamida, tá escrito.', requires: 'meds', key: true },
+      { id: 'meds_nome', cat: 'Medicações', q: 'Consegue ver o nome do remédio da farmácia?', a: '(liga para a filha) Ela disse que é loperamida, tá escrito na caixa.', requires: 'meds', key: true },
       { id: 'alimentacao', cat: 'HDA', q: 'Está mamando ou comendo?', a: 'Comer, quase nada. Mama no peito da mãe à noite.' },
       { id: 'creche', cat: 'Epidemiologia', q: 'Outras crianças com diarreia? Água de onde?', a: 'Na creche teve outros. Água da torneira, a gente ferve… às vezes.' },
       { id: 'vacina', cat: 'Antecedentes', q: 'Tomou a vacina do rotavírus?', a: 'A caderneta tá com minha filha… acho que tomou tudo.' },
