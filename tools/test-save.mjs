@@ -13,12 +13,38 @@ const exported = (over = {}) => JSON.stringify({ ...JSON.parse(exportSave(fromSt
 test('a v1 save (no version) migrates and keeps every field', () => {
   const s = fromStored(JSON.stringify(V1));
   assert.equal(s.version, SAVE_VERSION);
-  // v3 (P2-04): someone who already played a shift is not offered the guided first shift
-  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', version: undefined });
+  // v3 (P2-04): someone who already played a shift is not offered the guided first shift;
+  // v4 (P3-12): 1234 XP was Residente R2 (level 3) on the old ladder, so the career notice is due
+  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', careerNotice: 3, version: undefined });
+});
+
+test('v3 → v4 keeps the XP and records the old level for the career notice (P3-12)', () => {
+  assert.equal(SAVE_VERSION, 4);
+  const at = (xp) => fromStored(JSON.stringify({ ...V1, version: 3, xp }));
+  assert.equal(at(1234).xp, 1234);
+  assert.equal(at(1234).careerNotice, 3);
+  assert.equal(at(299).careerNotice, 1);
+  assert.equal(at(9000).careerNotice, 8);
+  assert.equal(at(50000).careerNotice, 8);
+  // nothing to tell on a fresh career or an XP the save cannot vouch for
+  assert.equal(at(0).careerNotice, null);
+  assert.equal(at(-5).careerNotice, null);
+  assert.equal(fromStored(null).careerNotice, null);
+  // a v4 save is not migrated again
+  assert.equal(fromStored(JSON.stringify({ ...V1, version: 4, careerNotice: null })).careerNotice, null);
+});
+
+test('the career notice round-trips; a bad one falls back on load and is rejected on import', () => {
+  const s = fromStored(JSON.stringify({ ...V1, version: 4, careerNotice: 5 }));
+  assert.equal(s.careerNotice, 5);
+  assert.equal(parseImport(exportSave(s)).state.careerNotice, 5);
+  for (const bad of [0, 9, 2.5, '3', {}]) {
+    assert.equal(fromStored(JSON.stringify({ ...V1, version: 4, careerNotice: bad })).careerNotice, null);
+    assert.equal(parseImport(exported({ careerNotice: bad })).ok, false);
+  }
 });
 
 test('v2 → v3 adds the tutorial state: done after a shift, null on a fresh career', () => {
-  assert.equal(SAVE_VERSION, 3);
   assert.equal(fromStored(JSON.stringify({ ...V1, version: 2 })).tutorial, 'done');
   assert.equal(fromStored(JSON.stringify({ ...V1, version: 2, shifts: 0 })).tutorial, null);
   assert.equal(fromStored(JSON.stringify({ xp: 50 })).tutorial, null);
