@@ -3,6 +3,7 @@
 import { TRIAGE } from '../src/data/catalog.js';
 import { actionTarget, focusedMinutes, THINKING_ALLOWANCE } from '../src/game/encounter.js';
 import { worsenedCase } from '../src/game/deterioration.js';
+import { correctOption } from '../src/game/answers.js';
 import { distractorMix } from './distractor-mix.mjs';
 
 const FIELDS = ['priority', 'vitals', 'note', 'complaint', 'opening', 'questions', 'physical', 'exams', 'reassess', 'diagnosis', 'conduct', 'teaching', 'references'];
@@ -10,14 +11,12 @@ const EXAM_FIELDS = ['result', 'note'];
 const text = (v) => typeof v === 'string' && v.trim().length > 0;
 const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
-/** Checks one option list of the path: ids, correct and acceptable present, labels, and the P1-10 kind mix. */
+/** Checks one option list of the path: ids, labels, and the kinds (one correct option, the P1-10 mix). */
 function listIssues(k, block) {
   if (!block?.options?.length) return [`deterioration ${k} has no options`];
   const out = [];
   const oids = block.options.map((o) => o.id);
   if (new Set(oids).size !== oids.length) out.push(`deterioration ${k}: duplicate option ids`);
-  if (!oids.includes(block.correct)) out.push(`deterioration ${k}.correct (${block.correct}) is not among the options`);
-  for (const a of block.acceptable || []) if (!oids.includes(a)) out.push(`deterioration ${k}.acceptable ${a} does not exist`);
   if (block.options.some((o) => !text(o.label))) out.push(`deterioration ${k}: option without a label`);
   const { schema, mix } = distractorMix(block);
   for (const m of schema) out.push(`deterioration ${k}: ${m}`);
@@ -77,7 +76,7 @@ export function deteriorationIssues(c) {
 
   // the worsened lists, like any list
   for (const k of ['diagnosis', 'conduct']) out.push(...listIssues(k, d[k]));
-  if (d.conduct?.options?.find((o) => o.id === d.conduct.correct)?.harmful) out.push('deterioration correct conduct is marked harmful');
+  if (d.conduct?.options?.length && correctOption(d.conduct)?.harmful) out.push('deterioration correct conduct is marked harmful');
 
   // time fit of the worsened case (game balance, like the case itself in validate-cases)
   if (!out.length) {

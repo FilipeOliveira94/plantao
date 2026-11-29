@@ -9,6 +9,7 @@ import { Encounter, consultTarget } from '../src/game/encounter.js';
 import { Shift, SHIFT_MINUTES, impatienceAt } from '../src/game/shift.js';
 import { ShiftClock, MAX_UPDATE_MS } from '../src/game/clock.js';
 import { REAL_SECONDS_PER_MINUTE, TIME_SCALE } from '../src/game/time.js';
+import { correctId } from '../src/game/answers.js';
 
 // orders a test for the patient in the room, recording a working hypothesis first (P1-08 gates lab and imaging)
 const order = (s, id) => { s.recordHypothesis(s.current.c.diagnosis.options[0].id); return s.requestExam(id); };
@@ -17,7 +18,7 @@ const MINUTE_MS = REAL_SECONDS_PER_MINUTE * 1000;
 const fakeCase = (id, priority) => ({
   id, triage: { priority }, patient: { name: id, look: {} },
   questions: [{ id: 'q1', q: 'q1', a: 'a1', key: true }], physical: [], exams: {},
-  diagnosis: { options: [{ id: 'd' }], correct: 'd' }, conduct: { options: [{ id: 'c' }], correct: 'c' },
+  diagnosis: { options: [{ id: 'd', kind: 'correct' }] }, conduct: { options: [{ id: 'c', kind: 'correct' }] },
 });
 function shiftWith(patients) {
   const unit = UNITS.find((u) => u.type === 'hospital');
@@ -134,7 +135,7 @@ function play({ unit, specialty, seed, actionS, decideS }) {
       if (actions[i]() !== false) done++;
     }
     pass(decideS);
-    const r = next.score({ diagnosisId: next.c.diagnosis.correct, conductId: next.c.conduct.correct });
+    const r = next.score({ diagnosisId: correctId(next.c.diagnosis), conductId: correctId(next.c.conduct) });
     percent.push(Math.round((r.minutesSpent / consultTarget(next.c)) * 100));
     if (s.over) finishedLate++;
     s.finish(next, r);
@@ -231,7 +232,7 @@ test('a focused moderate player makes every time-critical window with minutes to
     for (const id of keyE) e.request(id, 0);
     const actions = e.asked.size + e.examined.size + keyE.length;
     e.think(Math.round((actions * 8 + 30) / REAL_SECONDS_PER_MINUTE));
-    const r = e.score({ diagnosisId: c.diagnosis.correct, conductId: c.conduct.correct });
+    const r = e.score({ diagnosisId: correctId(c.diagnosis), conductId: correctId(c.conduct) });
     assert.equal(r.timeCriticalOk, true, `${c.id}: ${e.minutesSpent} of a ${c.timeCritical.minutes}-min window`);
     assert.ok(e.minutesSpent + SPARE <= c.timeCritical.minutes, `${c.id}: ${e.minutesSpent} min leaves less than ${SPARE} of ${c.timeCritical.minutes}`);
   }

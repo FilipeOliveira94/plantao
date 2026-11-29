@@ -19,6 +19,7 @@ import { TUTORIAL, tutorialPrompt } from './game/tutorial.js';
 import { createCoach, coachNote } from './ui/tutorial.js';
 import { createHotspots } from './ui/hotspots.js';
 import { hotspotView, hotspotHint } from './game/hotspots.js';
+import { correctOption } from './game/answers.js';
 import { regionsFor } from './game/regions.js';
 
 const app = document.getElementById('app');
@@ -1453,8 +1454,8 @@ function timeBreakdown(enc, r) {
 
 function showFeedback(enc, r, earned, leveled) {
   const c = enc.c;
-  const correctDx = c.diagnosis.options.find((o) => o.id === c.diagnosis.correct).label;
-  const cdLabel = c.conduct.options.find((o) => o.id === c.conduct.correct).label;
+  const correctDx = correctOption(c.diagnosis).label;
+  const cdLabel = correctOption(c.conduct).label;
   const m = modal(h('div', {},
     h('div', { class: 'stars', 'aria-label': `${r.stars} de 3 estrelas` }, [1, 2, 3].map((i) => h('span', { class: i <= r.stars ? '' : 'off' }, '⭐'))),
     h('h2', {}, r.dxOk && r.cdOk ? 'Muito bem!' : r.harmful ? 'Atenção: conduta com risco ao paciente' : 'Reveja este caso'),

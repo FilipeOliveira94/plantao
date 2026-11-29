@@ -56,12 +56,13 @@ test('reassessment names a physical exam item', () => {
 });
 
 test('the worsened lists follow the same rules as any list (P1-10 mix, correct present, harmless correct conduct)', () => {
-  has(issuesAfter((c) => { c.deterioration.diagnosis.correct = 'dx_z'; }), /diagnosis.*correct/);
+  has(issuesAfter((c) => { c.deterioration.diagnosis.options[1].kind = 'plausible'; }), /diagnosis.*no option has kind correct/);
+  has(issuesAfter((c) => { c.deterioration.diagnosis.correct = 'dx_b'; }), /diagnosis.*`correct` field is retired/);
   has(issuesAfter((c) => { c.deterioration.conduct.options = []; }), /conduct.*no options/);
   has(issuesAfter((c) => { c.deterioration.diagnosis.options[2].kind = 'clearly-wrong'; }), /diagnosis.*mix/);
   has(issuesAfter((c) => { delete c.deterioration.conduct.options[3].kind; }), /conduct.*no kind/);
   has(issuesAfter((c) => { c.deterioration.conduct.options[1].harmful = true; }), /harmful/);
-  has(issuesAfter((c) => { c.deterioration.diagnosis.acceptable = ['dx_q']; }), /acceptable/);
+  has(issuesAfter((c) => { c.deterioration.diagnosis.acceptable = ['dx_a']; }), /diagnosis.*`acceptable` field is retired/);
 });
 
 test('the worsened case still fits its consultation target', () => {

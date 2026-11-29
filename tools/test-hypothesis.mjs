@@ -7,6 +7,7 @@ import { Shift } from '../src/game/shift.js';
 import { Encounter, dxMatch, gatedExam, DX_POINTS, HYPOTHESIS_SHARE } from '../src/game/encounter.js';
 import { UNITS, EXAMS } from '../src/data/catalog.js';
 import { CASES } from '../src/data/cases/index.js';
+import { correctId, acceptableIds } from '../src/game/answers.js';
 
 const unit = (type) => UNITS.find((u) => u.type === type);
 const caseById = (id) => CASES.find((c) => c.id === id);
@@ -22,7 +23,7 @@ function inRoom(caseId = CASE, type = 'upa') {
   return { s, e };
 }
 
-const decide = (e, dx, s) => e.score({ diagnosisId: dx, conductId: e.c.conduct.correct, now: s.clock });
+const decide = (e, dx, s) => e.score({ diagnosisId: dx, conductId: correctId(e.c.conduct), now: s.clock });
 const wrongDx = (c) => c.diagnosis.options.find((o) => dxMatch(c, o.id) === 'different').id;
 
 test('the gate covers lab and imaging, never bedside tests', () => {
@@ -67,11 +68,11 @@ test('hypothesis points: 20% of the diagnosis points, a line of their own, and k
   const pts = (match) => (match === 'different' ? 0 : Math.round(DX_POINTS[match] * HYPOTHESIS_SHARE));
   assert.equal(pts('correct'), 20);
   assert.equal(pts('acceptable'), 10);
-  for (const [hx, match] of [[c.diagnosis.correct, 'correct'], [c.diagnosis.acceptable[0], 'acceptable'], [wrongDx(c), 'different']]) {
+  for (const [hx, match] of [[correctId(c.diagnosis), 'correct'], [acceptableIds(c.diagnosis)[0], 'acceptable'], [wrongDx(c), 'different']]) {
     const { s, e } = inRoom();
     s.recordHypothesis(hx);
-    const r = decide(e, c.diagnosis.correct, s);
-    assert.deepEqual(r.hypothesis, { dx: hx, at: e.hypothesis.at, match, kept: hx === c.diagnosis.correct, points: pts(match) });
+    const r = decide(e, correctId(c.diagnosis), s);
+    assert.deepEqual(r.hypothesis, { dx: hx, at: e.hypothesis.at, match, kept: hx === correctId(c.diagnosis), points: pts(match) });
     const line = r.lines.find((l) => /^Hipótese de trabalho/.test(l.label));
     assert.equal(line.v, pts(match));
     assert.match(line.label, { correct: /correta/, acceptable: /aceitável/, different: /incorreta/ }[match]);
@@ -81,33 +82,33 @@ test('hypothesis points: 20% of the diagnosis points, a line of their own, and k
 test('the hypothesis counts in the maximum only when recorded: no hypothesis scores as before', () => {
   const c = caseById(CASE);
   const plain = inRoom();
-  const r0 = decide(plain.e, c.diagnosis.correct, plain.s);
+  const r0 = decide(plain.e, correctId(c.diagnosis), plain.s);
   assert.equal(r0.hypothesis, null);
   assert.ok(!r0.lines.some((l) => /Hipótese de trabalho/.test(l.label)));
   // a wrong hypothesis with the same final decision earns nothing for it and never more stars
   const wrong = inRoom();
   wrong.s.recordHypothesis(wrongDx(c));
-  const r1 = decide(wrong.e, c.diagnosis.correct, wrong.s);
+  const r1 = decide(wrong.e, correctId(c.diagnosis), wrong.s);
   assert.equal(r1.points, r0.points);
   assert.ok(r1.stars <= r0.stars);
   // a correct one adds its points
   const right = inRoom();
-  right.s.recordHypothesis(c.diagnosis.correct);
-  assert.equal(decide(right.e, c.diagnosis.correct, right.s).points, r0.points + 20);
+  right.s.recordHypothesis(correctId(c.diagnosis));
+  assert.equal(decide(right.e, correctId(c.diagnosis), right.s).points, r0.points + 20);
 });
 
 test('UBS labs (results on return) are gated too', () => {
   const { s, e } = inRoom('im-hypertensive-pseudocrisis', 'ubs');
   assert.equal(s.requestExam('cbc').blocked, 'hypothesis');
-  s.recordHypothesis(e.c.diagnosis.correct);
+  s.recordHypothesis(correctId(e.c.diagnosis));
   assert.ok(s.requestExam('cbc').rec.deferred);
 });
 
 test('pausing for another patient keeps the hypothesis', () => {
   const { s, e } = inRoom();
-  s.recordHypothesis(e.c.diagnosis.correct);
+  s.recordHypothesis(correctId(e.c.diagnosis));
   assert.equal(s.pause(), e);
   assert.ok(s.call(e));
-  assert.equal(e.hypothesis.dx, e.c.diagnosis.correct);
+  assert.equal(e.hypothesis.dx, correctId(e.c.diagnosis));
   assert.equal(e.needsHypothesis('cbc'), false);
 });

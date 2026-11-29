@@ -12,8 +12,8 @@ const LABEL = 'Espera acima do alvo da classificação';
 const fakeCase = (priority) => ({
   id: priority, triage: { priority }, patient: { name: priority, look: {} },
   questions: [], physical: [], exams: {},
-  diagnosis: { options: [{ id: 'd' }], correct: 'd' },
-  conduct: { options: [{ id: 'c' }], correct: 'c' },
+  diagnosis: { options: [{ id: 'd', kind: 'correct' }] },
+  conduct: { options: [{ id: 'c', kind: 'correct' }] },
 });
 // the waiting line's points for a patient first seen after `wait` internal minutes, or 0 without one
 function waitPoints(priority, wait, excusedWait = 0) {

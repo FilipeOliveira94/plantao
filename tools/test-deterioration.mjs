@@ -11,6 +11,7 @@ import { SHIFT_MINUTES, REAL_SECONDS_PER_MINUTE, clockLabelAt } from '../src/gam
 import { UNITS, TRIAGE, ACTION_COST } from '../src/data/catalog.js';
 import { CASES } from '../src/data/cases/index.js';
 import { fixtureCase } from './fixtures/deterioration-case.mjs';
+import { correctId } from '../src/game/answers.js';
 
 const UPA = UNITS.find((u) => u.type === 'upa');
 // the first whole internal minute past the deterioration point, for a patient who arrived at minute 0
@@ -69,8 +70,8 @@ test('below the point nothing changes; one minute past it the case in play becom
   assert.equal(c.physical.find((p) => p.id === 'pele').key, true, 'the reassessment item is key');
   assert.equal(c.exams.cbc.result, base.deterioration.exams.cbc.result);
   assert.equal(c.exams.cbc.relevance, 'key', 'an exam override keeps the relevance');
-  assert.equal(c.diagnosis.correct, 'dx_b');
-  assert.equal(c.conduct.correct, 'cd_b');
+  assert.equal(correctId(c.diagnosis), 'dx_b');
+  assert.equal(correctId(c.conduct), 'cd_b');
   assert.deepEqual(c.references, ['Referência de teste A.', 'Referência de teste B.'], 'references merged without repeats');
   // the written case is untouched
   assert.equal(base.triage.priority, 'orange');

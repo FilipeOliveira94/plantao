@@ -45,7 +45,6 @@ export default [
       rapid_covid: { result: 'Não reagente.', relevance: 'neutral' },
     },
     diagnosis: {
-      correct: 'bva',
       options: [
         { id: 'bva', label: 'Bronquiolite viral aguda', kind: 'correct' },
         { id: 'asma', label: 'Lactente sibilante / asma', kind: 'plausible' },
@@ -55,7 +54,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'suporte',
       options: [
         { id: 'suporte', label: 'Suporte em domicílio: lavagem nasal com SF, manter aleitamento, orientar sinais de alarme e reavaliar em 24–48 h.', kind: 'correct' },
         { id: 'salbu_cort', label: 'Salbutamol inalatório com espaçador a cada 4 h e prednisolona oral por 3 dias pelos sibilos; manter o aleitamento e reavaliar na unidade em 24–48 h.', kind: 'plausible' },
@@ -117,7 +115,6 @@ export default [
       urine_dipstick: { result: 'Negativa.', relevance: 'neutral' },
     },
     diagnosis: {
-      correct: 'oma',
       options: [
         { id: 'oma', label: 'Otite média aguda (direita)', kind: 'correct' },
         { id: 'ome', label: 'Otite média com efusão (direita)', kind: 'plausible' },
@@ -127,7 +124,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'amoxi',
       options: [
         { id: 'amoxi', label: 'Amoxicilina em dose alta (80–90 mg/kg/dia) por 7–10 dias + analgesia; reavaliar se não melhorar em 48–72 h.', kind: 'correct' },
         { id: 'gotas', label: 'Gotas otológicas com antibiótico e corticoide por 7 dias + analgesia; reavaliar se não melhorar em 48–72 h.', kind: 'clearly-wrong' },
@@ -189,7 +185,6 @@ export default [
       urine_dipstick: { result: 'Densidade elevada, sem leucócitos ou nitrito.', relevance: 'neutral' },
     },
     diagnosis: {
-      correct: 'gea_b',
       options: [
         { id: 'gea_a', label: 'Diarreia aguda sem desidratação', kind: 'plausible' },
         { id: 'gea_b', label: 'Diarreia aguda com desidratação (algum grau)', kind: 'correct' },
@@ -199,7 +194,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'plano_b',
       options: [
         { id: 'plano_b', label: 'Plano B: TRO com SRO na unidade (50–100 mL/kg em 4–6 h), reavaliar; depois Plano A em casa com zinco por 10–14 dias. Suspender loperamida.', kind: 'correct' },
         { id: 'plano_c', label: 'Plano C: hidratação venosa rápida em fases na unidade, reavaliando a cada hora; depois Plano A em casa com zinco por 10–14 dias. Suspender loperamida.', kind: 'plausible' },
@@ -234,7 +228,6 @@ export default [
       },
       reassess: 'pulso',
       diagnosis: {
-        correct: 'gea_c',
         options: [
           { id: 'gea_c', label: 'Diarreia aguda com desidratação grave', kind: 'correct' },
           { id: 'gea_b', label: 'Diarreia aguda com desidratação (algum grau)', kind: 'plausible' },
@@ -244,7 +237,6 @@ export default [
         ],
       },
       conduct: {
-        correct: 'plano_c',
         options: [
           { id: 'plano_c', label: 'Plano C: soro fisiológico 0,9% EV, 30 mL/kg em 30 min e depois 70 mL/kg em 2 h 30 min, reavaliando sempre; depois manutenção e reposição, SRO quando beber e zinco. Suspender loperamida.', kind: 'correct' },
           // TODO(medical review): flagged harmful because oral rehydration in a lethargic child who cannot drink delays the IV
@@ -304,7 +296,6 @@ export default [
       rapid_covid: { result: 'Não reagente.', relevance: 'neutral' },
     },
     diagnosis: {
-      correct: 'strep',
       options: [
         { id: 'strep', label: 'Faringoamigdalite estreptocócica (EBGA)', kind: 'correct' },
         { id: 'viral', label: 'Faringoamigdalite viral (adenovírus)', kind: 'plausible' },
@@ -314,7 +305,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'amoxi10',
       options: [
         { id: 'amoxi10', label: 'Amoxicilina por 10 dias (ou penicilina G benzatina IM dose única) + analgesia.', kind: 'correct' },
         { id: 'azitro', label: 'Azitromicina por 5 dias, pela história de manchas com xarope, + analgesia.', kind: 'plausible' },
@@ -375,7 +365,6 @@ export default [
       rapid_covid: { result: 'Não reagente.', relevance: 'neutral' },
     },
     diagnosis: {
-      correct: 'asma_mod',
       options: [
         { id: 'asma_leve', label: 'Exacerbação leve de asma (gatilho: infecção viral recente)', kind: 'plausible' },
         { id: 'asma_mod', label: 'Exacerbação moderada de asma (má adesão ao controle)', kind: 'correct' },
@@ -385,7 +374,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'saba_cort',
       options: [
         { id: 'saba_cort', label: 'Salbutamol spray com espaçador a cada 20 min na 1ª hora, O2 para SpO2 94–98%, prednisolona oral; na alta, reiniciar corticoide inalatório, espaçador e plano de ação.', kind: 'correct' },
         { id: 'aminofilina', label: 'Aminofilina EV como primeira linha, hidrocortisona EV e O2 por cateter nasal; internar em enfermaria com salbutamol por nebulização a cada 4 h e reavaliar em 6 h.', kind: 'plausible' },
@@ -417,7 +405,6 @@ export default [
       },
       reassess: 'geral',
       diagnosis: {
-        correct: 'asma_grave',
         options: [
           { id: 'asma_grave', label: 'Exacerbação grave de asma', kind: 'correct' },
           { id: 'asma_mod', label: 'Exacerbação moderada de asma (má adesão ao controle)', kind: 'plausible' },
@@ -427,7 +414,6 @@ export default [
         ],
       },
       conduct: {
-        correct: 'saba_ipra',
         options: [
           { id: 'saba_ipra', label: 'Salbutamol a cada 20 min na 1ª hora associado a ipratrópio, O2 para SpO2 94–98% e prednisolona oral 1–2 mg/kg (máx. 40 mg) já; reavaliar em 1 h: sem resposta, sulfato de magnésio EV e internar.', kind: 'correct' },
           { id: 'saba_cort', label: 'Salbutamol spray com espaçador a cada 20 min na 1ª hora, O2 para SpO2 94–98% e prednisolona oral; reavaliar em 1 h e, melhorando, alta com corticoide inalatório, espaçador e plano de ação.', kind: 'plausible' },
@@ -497,7 +483,6 @@ export default [
       rapid_strep: { result: 'Negativo.', relevance: 'unnecessary' },
     },
     diagnosis: {
-      correct: 'itu_febril',
       options: [
         { id: 'itu_febril', label: 'Infecção do trato urinário febril (pielonefrite) do lactente', kind: 'correct' },
         { id: 'virose', label: 'Febre sem sinais localizatórios de provável origem viral', kind: 'plausible' },
@@ -507,7 +492,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'cultura_atb_vo',
       options: [
         { id: 'cultura_atb_vo', label: 'Sedimento e urocultura por cateterismo vesical antes do antibiótico; antibiótico oral com cobertura para E. coli (por exemplo, cefuroxima 30 mg/kg/dia) por 10 dias; reavaliar em 48–72 h com o antibiograma; ultrassonografia de rins e bexiga.', kind: 'correct' },
         { id: 'trata_saquinho', label: 'Antibiótico oral com cobertura para E. coli por 10 dias com base na urina do saco coletor, sem colher urocultura para não traumatizar a lactente; reavaliar em 48–72 h pela evolução clínica; ultrassonografia de rins e bexiga.', kind: 'plausible' },
@@ -572,7 +556,6 @@ export default [
       blood_gas: { result: 'Gasometria venosa: pH 7,36 · pCO2 38 mmHg · HCO3 21 mEq/L.', relevance: 'unnecessary' },
     },
     diagnosis: {
-      correct: 'anafilaxia',
       options: [
         { id: 'anafilaxia', label: 'Anafilaxia (provável desencadeante alimentar: camarão)', kind: 'correct' },
         { id: 'urticaria', label: 'Urticária aguda generalizada com angioedema (camarão)', kind: 'plausible' },
@@ -585,7 +568,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'adrenalina_im',
       options: [
         { id: 'adrenalina_im', label: 'Adrenalina 1:1000 0,01 mg/kg IM na face anterolateral da coxa (máx. 0,3 mg), repetindo a cada 5–15 min se necessário; decúbito dorsal com membros inferiores elevados, oxigênio, acesso venoso, salbutamol inalatório; observação por 24–48 h.', kind: 'correct' },
         { id: 'antih1_corticoide', label: 'Anti-histamínico H1 e corticosteroide EV agora, oxigênio, acesso venoso e salbutamol inalatório; reavaliar em 1 hora e reservar a adrenalina IM para queda da pressão arterial; observação por 6–8 h e alta com anti-histamínico oral.', kind: 'plausible', harmful: true },
@@ -646,7 +628,6 @@ export default [
       capillary_glucose: { result: '92 mg/dL.', relevance: 'unnecessary' },
     },
     diagnosis: {
-      correct: 'tce_baixo_risco',
       options: [
         { id: 'tce_baixo_risco', label: 'Traumatismo cranioencefálico leve, de muito baixo risco para lesão intracraniana clinicamente importante (regra PECARN)', kind: 'correct' },
         { id: 'fratura_base', label: 'TCE leve com suspeita de fratura de base de crânio pelo hematoma frontal, com indicação de tomografia', kind: 'plausible' },
@@ -656,7 +637,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'alta_orientada',
       options: [
         { id: 'alta_orientada', label: 'Não solicitar tomografia; alta com um adulto responsável observando nas primeiras 24–48 h e orientação por escrito dos sinais de retorno, como vômitos repetidos, sonolência excessiva, confusão, convulsão ou sangue pelo nariz ou ouvido.', kind: 'correct' },
         { id: 'tc', label: 'Tomografia de crânio sem contraste agora, para tranquilizar a família e documentar a ausência de lesão; se normal, alta com um adulto responsável observando nas primeiras 24–48 h e orientação por escrito dos sinais de retorno.', kind: 'plausible', harmful: true },

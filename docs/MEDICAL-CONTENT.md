@@ -40,9 +40,9 @@ These come from the legal review in [`LEGAL-REVIEW.md`](LEGAL-REVIEW.md) (P0-06)
 
 - Both kinds are real medicine, with the length and detail of the correct option (P1-03). No joke options and no invented diseases or drugs.
 - The kind is not shown to the player.
-- The correct option carries `kind: 'correct'` and each `acceptable` option `kind: 'acceptable'`, matching the list's `correct` and `acceptable` fields (the game reads the fields; P0-05 makes the kind the only record). They sit outside the count of two plausible and one or two clearly wrong.
+- The kind is the only record of the answer (P0-05). Exactly one option per list carries `kind: 'correct'`; a diagnosis the game also accepts, for half the points, carries `kind: 'acceptable'`. Both sit outside the count of two plausible and one or two clearly wrong. The game reads them through `src/game/answers.js`.
 - If the case does not show why a plausible option is wrong, change the option or its kind. Do not add a finding only to justify the tag.
-- `npm run validate` fails when a list is off the mix or an option has no kind (`tools/distractor-mix.mjs`). An unknown `kind`, or a `kind` that disagrees with `correct` or `acceptable`, is an error.
+- `npm run validate` fails when a list is off the mix or an option has no kind (`tools/distractor-mix.mjs`). An unknown `kind`, a list with no option or several options of kind `correct`, or a leftover list-level `correct` or `acceptable` field (the format before P0-05) is an error.
 
 ## Language
 
@@ -75,9 +75,9 @@ All player-facing text (patient speech, findings, options, teaching notes) is in
   physical: [{ id, label, finding, key? }],
   exams: { <catalog examId>: { result, relevance: 'key' | 'useful' | 'neutral' | 'unnecessary', note?, harmful?, brought? } },
   // tests not listed return "Sem alterações significativas." and count as unnecessary
-  diagnosis: { correct, acceptable?: [ids], options: [{ id, label, kind? }] },
-  conduct:   { correct, options: [{ id, label, kind?, harmful? }] },
-  // kind: 'correct' | 'acceptable' | 'plausible' | 'clearly-wrong' on every option, matching correct and acceptable;
+  diagnosis: { options: [{ id, label, kind }] },
+  conduct:   { options: [{ id, label, kind, harmful? }] },
+  // kind: 'correct' (exactly one) | 'acceptable' | 'plausible' | 'clearly-wrong' on every option, the only record of the answer;
   // 2 plausible, 1 or 2 clearly wrong, at most 5 options per list (rule 6, "Distractor kinds")
   teaching: '3–6 sentences explaining the reasoning',
   references: ['…'],
@@ -104,8 +104,8 @@ deterioration: {
   physical?: { <item id>: 'new finding' },
   exams?: { <exam id>: { result, note? } }, // the relevance stays; not for a test the patient brought
   reassess: '<physical item id>',   // the item the player must examine before the decision; it becomes key
-  diagnosis: { correct, acceptable?, options: [{ id, label, kind }] }, // the worsened case's own lists,
-  conduct:   { correct, options: [{ id, label, kind, harmful? }] },   // same rules as any list (rule 6)
+  diagnosis: { options: [{ id, label, kind }] },           // the worsened case's own lists,
+  conduct:   { options: [{ id, label, kind, harmful? }] }, // same rules as any list (rule 6)
   teaching: 'why the patient worsened and what changes',  // shown after the case's teaching
   references: ['…'],                // added to the case's references in docs/REFERENCES.md
 }

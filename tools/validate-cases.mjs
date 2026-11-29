@@ -4,6 +4,7 @@ import { EXAMS, EXAM_CATS, UNIT_TYPES, UNITS, SPECIALTIES, TRIAGE } from '../src
 import { LEVELS } from '../src/game/progress.js';
 import { actionTarget, focusedMinutes, THINKING_ALLOWANCE } from '../src/game/encounter.js';
 import { distractorMix } from './distractor-mix.mjs';
+import { correctOption } from '../src/game/answers.js';
 import { deteriorationIssues } from './deterioration-rules.mjs';
 import { contentIssues } from './content-rules.mjs';
 
@@ -26,7 +27,7 @@ const mixed = { off: 0 };
 const mixIssue = (id, msg) => (MIX_IS_ERROR ? err(id, msg) : warn.push(`[${id}] ${msg}`));
 
 function optionBalance(block) {
-  const correct = block.options.find((o) => o.id === block.correct);
+  const correct = correctOption(block);
   const others = block.options.filter((o) => o !== correct);
   if (!correct || !others.length) return [];
   const len = correct.label.length;
@@ -95,8 +96,6 @@ for (const c of CASES) {
     if (!block?.options?.length) { err(id, `${k} has no options`); continue; }
     const oids = block.options.map((o) => o.id);
     if (new Set(oids).size !== oids.length) err(id, `${k}: duplicate option ids`);
-    if (!oids.includes(block.correct)) err(id, `${k}.correct (${block.correct}) is not among the options`);
-    for (const a of block.acceptable || []) if (!oids.includes(a)) err(id, `${k}.acceptable ${a} does not exist`);
     if (block.options.length < 4) warn.push(`[${id}] ${k} has fewer than 4 options`);
     if (block.options.some((o) => typeof o.label !== 'string' || !o.label)) { err(id, `${k}: option without a label`); continue; }
     const unbalanced = optionBalance(block);
@@ -106,7 +105,7 @@ for (const c of CASES) {
     for (const m of schema) err(id, `${k}: ${m}`);
     if (mix.length) { mixed.off++; mixIssue(id, `${k} distractor mix: ${mix.join('; ')}`); }
   }
-  if (c.conduct?.options?.find((o) => o.id === c.conduct.correct)?.harmful) err(id, 'correct conduct is marked harmful');
+  if (c.conduct?.options?.length && correctOption(c.conduct)?.harmful) err(id, 'correct conduct is marked harmful');
 
   // deterioration while waiting (P1-07, tools/deterioration-rules.mjs); its lists get the same balance warning
   for (const m of deteriorationIssues(c)) err(id, m);

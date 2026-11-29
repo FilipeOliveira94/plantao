@@ -3,6 +3,7 @@ import { EXAMS, ACTION_COST } from '../data/catalog.js';
 import { impatienceAt } from './waiting.js';
 import { worsenedCase } from './deterioration.js';
 import { clockLabelAt } from './time.js';
+import { correctId, acceptableIds } from './answers.js';
 
 export const DEFAULT_EXAM_RESULT = 'Sem alterações significativas.';
 
@@ -46,8 +47,8 @@ export function focusedMinutes(c) {
 /** How a diagnosis option compares with the case: 'correct', 'acceptable' or 'different'. Used for the final
  *  diagnosis and for the working hypothesis, so both always agree. */
 export function dxMatch(c, dxId) {
-  if (dxId === c.diagnosis.correct) return 'correct';
-  return (c.diagnosis.acceptable || []).includes(dxId) ? 'acceptable' : 'different';
+  if (dxId != null && dxId === correctId(c.diagnosis)) return 'correct';
+  return acceptableIds(c.diagnosis).includes(dxId) ? 'acceptable' : 'different';
 }
 
 /** A test that needs a working hypothesis first (P1-08): anything not done at the bedside (lab, imaging). */
@@ -240,7 +241,7 @@ export class Encounter {
     }
 
     const cdOpt = c.conduct.options.find((o) => o.id === conductId);
-    const cdOk = conductId === c.conduct.correct;
+    const cdOk = conductId != null && conductId === correctId(c.conduct);
     if (cdOk) add(60, 'Conduta adequada');
     else if (cdOpt?.harmful) add(-60, 'Conduta potencialmente danosa ao paciente');
     else add(0, 'Conduta inadequada');

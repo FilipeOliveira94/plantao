@@ -50,7 +50,6 @@ export default [
       head_ct: { result: 'Transporte para tomografia em paciente instável — exame adiado pela equipe.', relevance: 'unnecessary', harmful: true },
     },
     diagnosis: {
-      correct: 'choque_meningo',
       options: [
         { id: 'choque_meningo', label: 'Choque séptico — provável doença meningocócica (púrpura fulminante)', kind: 'correct' },
         { id: 'hsp', label: 'Púrpura de Henoch-Schönlein (vasculite por IgA com púrpura palpável)', kind: 'clearly-wrong' },
@@ -60,7 +59,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'ssc',
       options: [
         { id: 'ssc', label: 'O2, 2º acesso (IO se necessário), bolus de cristaloide 10–20 mL/kg com reavaliação a cada bolus, corrigir glicemia, ceftriaxona EV na 1ª hora; epinefrina ou norepinefrina se refratário a volume. Precaução para gotículas.', kind: 'correct' },
         { id: 'aguarda_lcr', label: 'Hemocultura e punção lombar antes do antibiótico, para não negativar a cultura; ceftriaxona EV logo após a coleta do líquor; bolus de cristaloide 10–20 mL/kg com reavaliação a cada bolus e precaução para gotículas.', kind: 'plausible', harmful: true },
@@ -124,7 +122,6 @@ export default [
       head_ct: { result: 'Sem alterações.', relevance: 'unnecessary', note: 'TC não deve atrasar o tratamento de suspeita de edema cerebral.' },
     },
     diagnosis: {
-      correct: 'cad_grave',
       options: [
         { id: 'cad_grave', label: 'Cetoacidose diabética grave — abertura de DM1', kind: 'correct' },
         { id: 'cad_leve', label: 'Cetoacidose diabética leve — abertura de DM1', kind: 'plausible' },
@@ -134,7 +131,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'ispad',
       options: [
         { id: 'ispad', label: 'Completar expansão (SF 0,9% 10–20 mL/kg), repor déficit em 24–48 h; insulina regular EV 0,05–0,1 U/kg/h após a expansão inicial, sem bolus; potássio no soro conforme K e diurese; glicemia horária e vigilância de edema cerebral.', kind: 'correct' },
         { id: 'bic', label: 'Bicarbonato de sódio EV para corrigir o pH abaixo de 7,1, junto com a expansão de SF 0,9% 10–20 mL/kg e a insulina regular EV contínua; potássio no soro conforme K e diurese; glicemia horária.', kind: 'plausible', harmful: true },
@@ -197,7 +193,6 @@ export default [
       blood_culture: { result: 'Coletada. Resultado em 24–72 h.', relevance: 'neutral' },
     },
     diagnosis: {
-      correct: 'bva_grave',
       options: [
         { id: 'bva_grave', label: 'Bronquiolite viral aguda grave com insuficiência respiratória e apneia', kind: 'correct' },
         { id: 'coqueluche', label: 'Coqueluche grave do lactente jovem com apneia e hipoxemia', kind: 'plausible' },
@@ -207,7 +202,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'vni',
       options: [
         { id: 'vni', label: 'Suporte não invasivo (cânula nasal de alto fluxo ou CPAP), O2 para SpO2 ≥ 90–92%, aspiração de VAS, hidratação por SNG/EV, monitorização de apneia; IOT se falha.', kind: 'correct' },
         { id: 'nebs', label: 'Adrenalina e salbutamol nebulizados de horário, corticoide sistêmico (prednisolona VO ou metilprednisolona EV) e reavaliação do esforço respiratório após cada nebulização; hidratação EV.', kind: 'plausible' },
@@ -273,7 +267,6 @@ export default [
       cbc: { result: 'Leucócitos 12.000/mm³.', relevance: 'neutral' },
     },
     diagnosis: {
-      correct: 'eme',
       options: [
         { id: 'eme', label: 'Estado de mal epiléptico convulsivo (provável status febril)', kind: 'correct' },
         { id: 'cf_simples', label: 'Crise febril simples (generalizada, em criança de 6 meses a 5 anos)', kind: 'plausible' },
@@ -285,7 +278,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'benzo',
       options: [
         { id: 'benzo', label: 'ABC, O2, glicemia; benzodiazepínico já (midazolam IM/IN/bucal ou diazepam/lorazepam EV), repetir uma vez em 5 min; se persistir, 2ª linha EV: fosfenitoína/fenitoína, levetiracetam ou valproato.', kind: 'correct' },
         { id: 'esperar', label: 'Proteger a via aérea, O2, glicemia e decúbito lateral; aguardar a crise ceder espontaneamente e só medicar se passar de 30 min, quando se define o estado de mal.', kind: 'plausible', harmful: true },
@@ -361,7 +353,6 @@ export default [
       abdominal_us: { result: 'Hepatomegalia. Sem outras alterações.', relevance: 'unnecessary' },
     },
     diagnosis: {
-      correct: 'cc_sistemico',
       options: [
         { id: 'cc_sistemico', label: 'Cardiopatia congênita crítica com fluxo sistêmico dependente do canal arterial (coarctação crítica/interrupção do arco aórtico ou hipoplasia do coração esquerdo)', kind: 'correct' },
         { id: 'sepse', label: 'Sepse neonatal tardia com choque séptico refratário a fluidos, disfunção miocárdica séptica e acidose metabólica grave, ainda sem foco definido', kind: 'plausible' },
@@ -371,7 +362,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'pge1',
       options: [
         { id: 'pge1', label: 'Prostaglandina E1 EV contínua já, sem aguardar o ecocardiograma (0,01 mcg/kg/min, aumentando até 0,05 conforme a resposta), por acesso venoso profundo; evitar oxigênio suplementar (alvo de SpO2 85–95%); suporte ventilatório, vigiando apneia e hipotensão; ecocardiograma e contato com centro de cardiologia neonatal para transferência.', kind: 'correct' },
         // TODO(medical review): `o2_volume` and `furosemida` are tagged clearly wrong (P1-10): more volume after two expansions
@@ -449,7 +439,6 @@ export default [
       abdominal_xray: { result: 'Distribuição gasosa normal. Sem corpo estranho radiopaco.', relevance: 'unnecessary' },
     },
     diagnosis: {
-      correct: 'colinergica',
       options: [
         { id: 'colinergica', label: 'Síndrome colinérgica aguda grave por inibidor de colinesterase (organofosforado ou carbamato — “chumbinho”)', kind: 'correct' },
         { id: 'opioide', label: 'Intoxicação por opioide com depressão respiratória e miose (ingestão acidental de medicamento)', kind: 'plausible' },
@@ -461,7 +450,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'atropina',
       options: [
         { id: 'atropina', label: 'Proteger a via aérea e ventilar, aspirar secreções; dois acessos venosos (um exclusivo para atropina); atropina EV 0,01–0,06 mg/kg/dose já, repetida a cada 5–15 min até a atropinização (ausculta limpa, FC e PA adequadas), seguida de infusão contínua; reposição de fluidos; sem oximas e sem lavagem gástrica de rotina; ligar para o CIATox (0800 722 6001) e notificar no Sinan.', kind: 'correct' },
         { id: 'aguardar_colinesterase', label: 'Proteger a via aérea e aspirar secreções; colher colinesterase plasmática e eritrocitária e aguardar o resultado para confirmar a intoxicação antes de iniciar a atropina; enquanto isso, oxigênio, dois acessos venosos, reposição de fluidos e monitorização contínua; ligar para o CIATox (0800 722 6001) e notificar no Sinan.', kind: 'plausible', harmful: true },
@@ -532,8 +520,6 @@ export default [
       csf: { result: 'Punção não realizada: sem indicação, paciente em insuficiência respiratória.', relevance: 'unnecessary', harmful: true },
     },
     diagnosis: {
-      correct: 'asma_risco_vida',
-      acceptable: ['asma_grave'],
       options: [
         { id: 'asma_risco_vida', label: 'Exacerbação de asma com risco de vida (sonolência, tórax silencioso): insuficiência respiratória iminente', kind: 'correct' },
         { id: 'asma_grave', label: 'Exacerbação grave de asma, sem critérios de risco de vida (fala em palavras, sentada inclinada para a frente)', kind: 'acceptable' },
@@ -543,7 +529,6 @@ export default [
       ],
     },
     conduct: {
-      correct: 'intensivo',
       options: [
         { id: 'intensivo', label: 'Oxigênio titulado para SpO2 de 94–98%; salbutamol inalatório repetido com ipratrópio; corticosteroide EV; sulfato de magnésio EV em dose única, infundido em 20 min; nenhum sedativo; reavaliação clínica e gasométrica frequente, com material de via aérea avançada pronto.', kind: 'correct' },
         { id: 'sedar', label: 'Nova dose de benzodiazepínico EV para mantê-la calma e adaptada à máscara; salbutamol inalatório com ipratrópio de 20/20 min, corticosteroide EV e oxigênio titulado para SpO2 de 94–98%; reavaliação clínica e gasométrica frequente, com material de via aérea avançada pronto.', kind: 'plausible', harmful: true },
