@@ -494,29 +494,32 @@ function sceneLabel() {
 }
 const clockText = () => `Relógio do plantão: ${shift.clockLabel}, termina às ${shift.endLabel}`;
 
+// a timer is not read out on every tick; its name carries the time when the player reaches it
+const shiftClock = () => h('span', { class: `clock${shift.over ? ' over' : ''}`, role: 'timer', 'aria-label': clockText(), title: `Relógio do plantão (termina às ${shift.endLabel})` }, shift.clockLabel, h('span', { class: 'clock-end' }, ` · fim ${shift.endLabel}`));
+
 function renderTop(opts) { keepFocus(ui.top, () => renderTopNow(opts)); }
 
 function renderTopNow({ ifChanged = false } = {}) {
   const lvl = levelOf(state.xp);
   // a clock tick swaps only the clock face, so the volume slider and the buttons keep focus and drags
   const face = ui.top.querySelector('.clock');
-  if (ifChanged && face && ui.topSig === JSON.stringify([shift.results.length, shift.over, shift.done, state.xp, state.settings.muted])) {
+  const sig = JSON.stringify([shift.results.length, shift.over, shift.done, state.xp, state.settings.muted, shift.current?.c.id ?? null]);
+  if (ifChanged && face && ui.topSig === sig) {
     face.firstChild.textContent = shift.clockLabel;
     face.setAttribute('aria-label', clockText());
+    if (shift.current) ui.top.querySelector('.consult-chip')?.replaceWith(consultChip(shift.current));
     return;
   }
-  ui.topSig = JSON.stringify([shift.results.length, shift.over, shift.done, state.xp, state.settings.muted]);
-  // three cells (P2-15): the unit on the left, the clock in the middle of the screen, status and controls on the right
+  ui.topSig = sig;
+  // three cells (P2-15): the unit on the left, the clocks in the middle of the screen, status and controls on the right.
+  // With a patient in the room the consultation timer takes the middle and the shift clock moves, smaller, to the right.
   mount(ui.top,
     h('div', { class: 'top-left' },
       h('button', { class: 'btn ghost', 'data-focus': 'leave', onclick: confirmLeave, title: 'Sair do plantão', 'aria-label': 'Sair do plantão' }, '←'),
       h('span', { class: 'unitname' }, shift.unit.name),
       h('span', { class: 'chip city' }, `${shift.unit.city}/${shift.unit.uf}`),
       h('span', { class: 'chip', title: SPECIALTIES[shift.specialty].label }, SPECIALTIES[shift.specialty].icon, h('span', { class: 'spec-label' }, ' ', SPECIALTIES[shift.specialty].label))),
-    h('div', { class: 'clock-wrap' },
-      // a timer is not read out on every tick; its name carries the time when the player reaches it
-      h('span', { class: `clock${shift.over ? ' over' : ''}`, role: 'timer', 'aria-label': clockText(), title: `Relógio do plantão (termina às ${shift.endLabel})` }, shift.clockLabel, h('span', { class: 'clock-end' }, ` · fim ${shift.endLabel}`)),
-      jumpChip()),
+    h('div', { class: `clock-wrap${shift.current ? ' in-room' : ''}` }, shift.current ? consultChip(shift.current) : shiftClock(), jumpChip()),
     h('div', { class: 'top-right' },
       h('div', { class: 'top-info' },
         h('span', { class: 'small muted' }, `${shift.results.length}/${shift.encounters.length} atendidos`),
@@ -524,6 +527,7 @@ function renderTopNow({ ifChanged = false } = {}) {
         // event effects (P1-09) stay on screen while they last
         ...shift.activeEffects().map((f) => h('span', { class: 'chip effect', title: f.detail }, f.label))),
       h('div', { class: 'top-ctl' },
+        shift.current ? shiftClock() : null,
         h('button', { class: 'btn ghost pause-btn', 'data-focus': 'pause', onclick: showPause, disabled: shift.done, title: 'Pausar o relógio do plantão', 'aria-label': 'Pausar' }, '⏸', h('span', { class: 'lbl' }, ' Pausar')),
         h('button', { class: 'btn ghost', 'data-focus': 'mute', onclick: toggleMute, 'aria-label': state.settings.muted ? 'Ligar o som' : 'Desligar o som' }, state.settings.muted ? '🔇' : '🔊'),
         musicSlider())),
@@ -1036,10 +1040,13 @@ function say(enc, text, who = 'pt') {
 // ----------------------------------------------------------------------
 // Consultation chips in the chart head; a clock tick swaps them in place so the chart keeps its state.
 // "Tempo de consulta" (P2-02): the bar drains as the consultation uses its target; hovering an action shows the
-// share it would cut (ui.hoverCost, in consultation minutes), and picking it takes that share.
+// share it would cut (ui.hoverCost, in consultation minutes), and picking it takes that share. It sits in the middle
+// of the top bar (P2-15): calm, then amber from CONSULT_WARN of the target, then red past it.
+const CONSULT_WARN = 75;
 function consultChip(enc) {
   const b = consultBar(enc, ui.hoverCost ?? 0);
-  return h('div', { class: `consult-chip${b.over ? ' over' : ''}`, title: 'Tempo de consulta usado, contando o tempo pensando com o paciente na sala. Acima de 100% do alvo perde pontos.' },
+  const stage = b.over ? 'over' : b.pct >= CONSULT_WARN ? 'warn' : 'calm';
+  return h('div', { class: `consult-chip ${stage}`, title: 'Tempo de consulta usado, contando o tempo pensando com o paciente na sala. Acima de 100% do alvo perde pontos.' },
     h('div', { class: 'consult-label' }, h('span', {}, 'Tempo de consulta'), h('b', {}, `${b.pct}% do alvo`)),
     h('div', { class: 'tbar consult', role: 'meter', 'aria-label': 'Tempo de consulta restante', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(b.left * 100),
       // the target as a clock time (P2-11): where it ends if the consultation goes on without a pause
@@ -1053,7 +1060,7 @@ function previewCost(cost) {
   const set = (v) => () => {
     if ((ui.hoverCost ?? 0) === v || !shift?.current) return;
     ui.hoverCost = v;
-    ui.chart.querySelector('.consult-chip')?.replaceWith(consultChip(shift.current));
+    ui.top.querySelector('.consult-chip')?.replaceWith(consultChip(shift.current));
   };
   return { onmouseenter: set(cost), onfocus: set(cost), onmouseleave: set(0), onblur: set(0) };
 }
@@ -1071,7 +1078,6 @@ function refreshChart() {
   const enc = shift.current;
   if (chartSig() !== ui.chartSig) { renderChart(); return; }
   if (!enc) return;
-  ui.chart.querySelector('.consult-chip')?.replaceWith(consultChip(enc));
   const tc = criticalChip(enc);
   if (tc) ui.chart.querySelector('.critical-chip')?.replaceWith(tc);
 }
@@ -1130,7 +1136,6 @@ function renderChartNow() {
         h('div', { class: 'small muted' }, c.patient.companion ? `Acompanhante: ${c.patient.companion.name}` : 'Desacompanhado(a)', c.type === 'follow_up' ? ' · Consulta de retorno' : ''),
       ),
       tc,
-      consultChip(enc),
     ),
     h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Ficha do paciente', onkeydown: onTabKey }, CHART_TABS.map((t) => {
       const state = t.id === 'tests' && newResults && tab !== 'tests' ? 'new' : seen.opened.has(t.id) ? 'done' : 'unopened';

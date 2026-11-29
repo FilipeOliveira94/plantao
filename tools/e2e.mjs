@@ -489,7 +489,7 @@ try {
           await page.locator('.test-cat[open] .opt').first().click();
           const after = await page.evaluate(() => { const s = window.__plantao.shift; const r = s.current.requested.get('capillary_glucose'); return { spent: s.current.minutesSpent, wait: r.readyAt - s.clock }; });
           if (after.spent !== before + 1 || after.wait <= 0) throw new Error(`test order cost: ${JSON.stringify({ before, ...after })}`);
-          if (!/Tempo de consulta\s*\d+% do alvo/.test(await page.locator('.chart .consult-chip').textContent())) throw new Error('chart does not show consultation time against its target');
+          if (!/Tempo de consulta\s*\d+% do alvo/.test(await page.locator('.topbar .clock-wrap .consult-chip').textContent())) throw new Error('chart does not show consultation time against its target');
           await page.getByRole('button', { name: /Aguardar aqui/ }).click();
           if (await page.evaluate(() => window.__plantao.shift.current.minutesSpent) !== after.spent) throw new Error('waiting in the room counted as consultation time');
           if (!(await page.locator('.exam-row', { hasText: 'Glicemia capilar' }).getByText('Liberado').count())) throw new Error('point-of-care result not ready after waiting in the room');
@@ -768,6 +768,26 @@ try {
     await step(10000);
     if (!(await width(exam) > e0)) throw new Error('the test bar did not fill as the clock ran');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/06b-tempo-na-tela.png` });
+    // the consultation timer (P2-15) sits in the middle of the top bar and turns amber, then red, as the target runs out
+    const consultStage = () => page.locator('.topbar .consult-chip').evaluate((el) => ['calm', 'warn', 'over'].find((c) => el.classList.contains(c)));
+    const centered = await page.locator('.topbar .clock-wrap').evaluate((el) => { const r = el.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2; });
+    if (!centered) throw new Error('the consultation timer is not in the middle of the top bar');
+    if (await consultStage() !== 'calm') throw new Error(`consultation timer stage at the start: ${await consultStage()}`);
+    const setSpent = (f) => page.evaluate(async (frac) => {
+      const { consultTarget } = await import('./src/game/encounter.js');
+      const e = window.__plantao.shift.current;
+      const d = Math.ceil(consultTarget(e.c) * frac) - e.minutesSpent;
+      e.minutesSpent += d; e.time.thinking += d;
+      window.__plantao.clock.step(0);
+    }, f);
+    await setSpent(0.8);
+    await page.getByRole('tab', { name: /Anamnese/ }).click(); // any render picks the new time up
+    await step(10000);
+    if (await consultStage() !== 'warn') throw new Error(`consultation timer at 80% of the target: ${await consultStage()}`);
+    await setSpent(1.2);
+    await step(10000);
+    if (await consultStage() !== 'over') throw new Error(`consultation timer past the target: ${await consultStage()}`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/06c-consulta-estourada.png` });
     console.log('✔ time on screen: patience and consultation bars drain, hover previews the cut, the action takes it and shows the clock jump');
     await page.getByRole('button', { name: 'Sair do plantão' }).click();
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
@@ -795,13 +815,13 @@ try {
     const to = await page.evaluate(() => window.__plantao.shift.clockLabel);
     if (!new RegExp(`^\\d\\d:\\d\\d → ${to}$`).test(jump) || jump.startsWith(to)) throw new Error(`no clock jump after the fast-forward: "${jump}" (clock ${to})`);
     await page.waitForSelector('.popup.arrival');
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/06c-aguardar-proximo.png` });
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/06e-aguardar-proximo.png` });
     await page.waitForTimeout(5000); // longer than the label lasts on an uncovered screen
     if (!(await page.locator('.clock-jump').count())) throw new Error('the fast-forward label expired under the arrival card');
     await dismissArrival();
     await page.addLocatorHandler(arrivalCard, dismissArrival, { noWaitAfter: true });
     if (!(await page.locator('.clock-jump').count())) throw new Error('the fast-forward label went with the arrival card');
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/06d-salto-do-relogio.png` });
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/06f-salto-do-relogio.png` });
     console.log('✔ fast-forward: the clock jump shows under the clock and outlasts the arrival card; pause stops the music');
     await page.getByRole('button', { name: 'Sair do plantão' }).click();
     await page.getByRole('button', { name: 'Sair', exact: true }).click();

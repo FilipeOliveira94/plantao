@@ -378,6 +378,11 @@ body:has(.game) #toasts { top: calc(var(--top-h, 56px) + var(--sp-2)); }
   .top-info { grid-area: info; gap: var(--sp-1) var(--sp-2); }
   .top-ctl { grid-area: ctl; justify-self: end; flex-wrap: nowrap; }
   .clock-wrap { grid-area: clock; }
+  /* in the room the timer and the shift clock take the whole second row; the count waits, effects stay under it */
+  body .topbar:has(.in-room) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "left ctl" "clock clock" "info info"; }
+  .topbar:has(.in-room) .clock-wrap { width: 100%; max-width: 520px; justify-self: center; }
+  .topbar:has(.in-room) .consult-chip { width: auto; flex: 1; }
+  .topbar:has(.in-room) .top-info:not(:has(.effect)) { display: none; }
   .main { grid-template-columns: 1fr; grid-template-rows: minmax(0, var(--stage-share)) minmax(0, var(--sheet-half)); }
   .main.room-free { grid-template-rows: minmax(0, 1fr) auto; }
   .main.sheet-full { grid-template-rows: 0 minmax(0, 1fr); }
@@ -398,6 +403,9 @@ body:has(.game) #toasts { top: calc(var(--top-h, 56px) + var(--sp-2)); }
   .top-left { gap: var(--sp-2); }
   .top-ctl { gap: var(--sp-1); }
   .clock { font-size: var(--fs-lg); padding: 2px var(--sp-3); }
+  .topbar .consult-chip { width: auto; flex: 1; min-width: 0; padding: 2px var(--sp-2) var(--sp-1); }
+  .topbar .consult-chip .consult-label b { font-size: var(--fs-md); }
+  .topbar .consult-chip .consult-label span { font-size: var(--fs-2xs); }
   .topbar .unitname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .waiting { display: none; }
   .wait-btn { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: var(--touch); padding: var(--sp-1) var(--sp-3); border: none; border-top: 2px solid var(--ink); background: var(--unit-ground); color: var(--ink); font-size: var(--fs-sm); font-weight: var(--fw-semi); text-align: left; }
@@ -493,13 +501,32 @@ body:has(.game) #toasts { top: calc(var(--top-h, 56px) + var(--sp-2)); }
 .tbar.patience.impatient .fill, .tbar.patience.left .fill { background: var(--t-impatient); }
 .tbar.exam .fill { background: var(--t-exam); }
 .exam-row .tbar.exam { grid-column: 1 / -1; }
-.consult-chip { min-width: 170px; display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-xs); }
-.consult-chip .consult-label { display: flex; justify-content: space-between; gap: var(--sp-2); }
-.consult-chip .consult-label b { font-family: var(--mono); font-weight: var(--fw-bold); }
-.consult-chip .tbar { height: 8px; background: color-mix(in srgb, var(--surface-sunken) 80%, var(--ink)); }
-.consult-chip .tbar .fill { background: var(--accent); }
+/* the consultation timer (P2-15): the middle of the top bar while a patient is in the room, the shift clock small
+   on the right; calm, amber from 75% of the target, red and pulsing past it */
+/* the level waits during a consultation, and narrower desktops drop the city and specialty name, so the bar stays one row */
+.topbar:has(.in-room) .xp { display: none; }
+@media (max-width: 1200px) { .topbar:has(.in-room) .chip.city, .topbar:has(.in-room) .spec-label, .topbar:has(.in-room) .pause-btn .lbl { display: none; } }
+@media (max-width: 1000px) { .topbar:has(.in-room) .music-vol { display: none; } }
+/* landscape phones: one line, the share and a short bar */
+@media (max-width: 900px) and (height <= 500px) {
+  .topbar .consult-chip { flex-direction: row; align-items: center; gap: var(--sp-2); padding: 2px var(--sp-2); }
+  .topbar .consult-chip .consult-label span { display: none; }
+  .topbar .consult-chip .tbar { width: 90px; flex: none; }
+}
+.top-ctl .clock { font-size: var(--fs-md); padding: 2px var(--sp-2); border-radius: var(--r-sm); }
+.top-ctl .clock .clock-end { display: none; }
+.consult-chip { min-width: 300px; display: flex; flex-direction: column; gap: 3px; padding: 3px var(--sp-3) 6px; background: var(--ink); color: var(--clock-ink); border-radius: var(--r-md); border: 2px solid var(--ink); }
+.consult-chip .consult-label { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2); white-space: nowrap; }
+.consult-chip .consult-label span { font-size: var(--fs-xs); font-weight: var(--fw-heavy); letter-spacing: .06em; text-transform: uppercase; color: var(--clock-sub); }
+.consult-chip .consult-label b { font-family: var(--mono); font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: 1.1; }
+.consult-chip .tbar { height: 12px; background: color-mix(in srgb, var(--clock-ink) 18%, var(--ink)); }
+.consult-chip .tbar .fill { background: var(--clock-ink); }
+.consult-chip.warn .consult-label b { color: var(--warning-mid); }
+.consult-chip.warn .tbar .fill { background: var(--warning-mid); }
+.consult-chip.over { background: var(--danger); border-color: var(--ink); animation: consult-over 1.2s ease-in-out infinite; }
+.consult-chip.over .consult-label span, .consult-chip.over .consult-label b { color: #fff; }
+@keyframes consult-over { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--danger) 35%, transparent); } }
 .consult-chip .tbar .cut { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, var(--t-cut-a) 0 3px, var(--t-cut-b) 3px 6px); transition: left .2s, width .2s; }
-.consult-chip.over .consult-label b { color: var(--danger); }
 .clock-wrap .clock-jump { position: absolute; top: calc(100% + var(--sp-2)); left: 50%; translate: -50% 0; width: max-content; max-width: min(520px, calc(100vw - 32px)); text-align: center; box-shadow: var(--lift-1); border: 1px solid var(--ink); }
 .clock-jump { font-family: var(--mono); font-size: var(--fs-sm); font-weight: var(--fw-bold); background: var(--clock-jump); color: var(--ink); padding: 2px var(--sp-2); border-radius: var(--r-sm); animation: jump-in .3s ease-out; }
 .clock-jump .jump-hit { font-family: var(--font); color: var(--danger-ink); }
