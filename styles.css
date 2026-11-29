@@ -56,7 +56,7 @@
   --splin-pav-r: #ab97e3;
   --splin-shine: #ffffff;
   --splin-edge: #6f63a8;
-  --splin-empty: #c7cbd1;
+  --splin-empty: #8a929c;     /* a spent gem's outline: 3:1 or more on the top bar */
   /* the coordinator, Claudio (P2-20, src/ui/coordinator.js) */
   --claudio-skin: #e2b48f;
   --claudio-hair: #4a3a30;
