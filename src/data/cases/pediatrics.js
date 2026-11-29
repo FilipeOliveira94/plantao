@@ -10,8 +10,8 @@ export default [
     difficulty: 1,
     patient: {
       name: 'Enzo Gabriel', age: '4 meses', sex: 'M',
-      look: { skin: '#e2b896', hair: '#4a3020', shirt: '#9fd3e6', build: 'infant' },
-      companion: { name: 'Jéssica (mãe)', look: { skin: '#d9a77f', hair: '#2b1b12', shirt: '#e85d75', build: 'adult' } },
+      look: { skin: '#e2b896', hair: '#4a3020', shirt: '#9fd3e6', figure: 'm', build: 'infant' },
+      companion: { name: 'Jéssica (mãe)', look: { skin: '#d9a77f', hair: '#2b1b12', shirt: '#e85d75', figure: 'f', build: 'adult' } },
     },
     triage: {
       complaint: 'Coriza e “chiado no peito” há 3 dias.',
@@ -79,8 +79,8 @@ export default [
     difficulty: 1,
     patient: {
       name: 'Sofia Lima', age: '2 anos e 3 meses', sex: 'F',
-      look: { skin: '#f0c9a6', hair: '#c98a3e', shirt: '#f4a6c6', build: 'child' },
-      companion: { name: 'Marcos (pai)', look: { skin: '#e0b48f', hair: '#2a1a12', shirt: '#3d5a80', build: 'adult' } },
+      look: { skin: '#f0c9a6', hair: '#c98a3e', shirt: '#f4a6c6', figure: 'f', build: 'child' },
+      companion: { name: 'Marcos (pai)', look: { skin: '#e0b48f', hair: '#2a1a12', shirt: '#3d5a80', figure: 'm', build: 'adult' } },
     },
     triage: {
       complaint: 'Febre e choro intenso à noite.',
@@ -147,8 +147,8 @@ export default [
     difficulty: 2,
     patient: {
       name: 'Pedro Henrique', age: '1 ano e 6 meses', sex: 'M',
-      look: { skin: '#9a6644', hair: '#1c120c', shirt: '#ffd166', build: 'child' },
-      companion: { name: 'Dona Lúcia (avó)', look: { skin: '#8a5a3c', hair: '#cfcfcf', shirt: '#6a994e', build: 'elder' } },
+      look: { skin: '#9a6644', hair: '#1c120c', shirt: '#ffd166', figure: 'm', build: 'child' },
+      companion: { name: 'Dona Lúcia (avó)', look: { skin: '#8a5a3c', hair: '#cfcfcf', shirt: '#6a994e', figure: 'f', build: 'elder' } },
     },
     triage: {
       complaint: 'Diarreia e vômitos há 2 dias.',
@@ -262,8 +262,8 @@ export default [
     difficulty: 1,
     patient: {
       name: 'Lucas Araújo', age: '8 anos', sex: 'M',
-      look: { skin: '#c48c64', hair: '#2a1a12', shirt: '#ef476f', build: 'child' },
-      companion: { name: 'Cláudia (mãe)', look: { skin: '#c48c64', hair: '#3b2416', shirt: '#118ab2', build: 'adult' } },
+      look: { skin: '#c48c64', hair: '#2a1a12', shirt: '#ef476f', figure: 'm', build: 'child' },
+      companion: { name: 'Cláudia (mãe)', look: { skin: '#c48c64', hair: '#3b2416', shirt: '#118ab2', figure: 'f', build: 'adult' } },
     },
     triage: {
       complaint: 'Dor de garganta e febre desde ontem.',
@@ -328,8 +328,8 @@ export default [
     difficulty: 2,
     patient: {
       name: 'Ana Clara Rocha', age: '7 anos', sex: 'F',
-      look: { skin: '#6f4630', hair: '#140d08', shirt: '#8ecae6', build: 'child' },
-      companion: { name: 'Patrícia (mãe)', look: { skin: '#6f4630', hair: '#140d08', shirt: '#fb8500', build: 'adult' } },
+      look: { skin: '#6f4630', hair: '#140d08', shirt: '#8ecae6', figure: 'f', build: 'child' },
+      companion: { name: 'Patrícia (mãe)', look: { skin: '#6f4630', hair: '#140d08', shirt: '#fb8500', figure: 'f', build: 'adult' } },
     },
     triage: {
       complaint: 'Falta de ar e chiado desde a madrugada.',
@@ -439,8 +439,8 @@ export default [
     difficulty: 2,
     patient: {
       name: 'Helena Vitória', age: '8 meses', sex: 'F',
-      look: { skin: '#d9a77f', hair: '#2b1b12', shirt: '#f2c14e', build: 'infant' },
-      companion: { name: 'Tainá (mãe)', look: { skin: '#d9a77f', hair: '#2b1b12', shirt: '#5aa9a3', build: 'adult' } },
+      look: { skin: '#d9a77f', hair: '#2b1b12', shirt: '#f2c14e', figure: 'f', build: 'infant' },
+      companion: { name: 'Tainá (mãe)', look: { skin: '#d9a77f', hair: '#2b1b12', shirt: '#5aa9a3', figure: 'f', build: 'adult' } },
     },
     triage: {
       complaint: 'Febre há 2 dias, “sem gripe, sem nada”.',
@@ -520,8 +520,8 @@ export default [
     timeCritical: { minutes: 25, reason: 'Na anafilaxia, a adrenalina intramuscular é a droga de primeira linha e deve ser aplicada imediatamente: a prescrição precoce é essencial para reverter o quadro.' },
     patient: {
       name: 'Miguel Santos', age: '6 anos', sex: 'M',
-      look: { skin: '#a8714f', hair: '#1d1410', shirt: '#e85d75', build: 'child' },
-      companion: { name: 'Patrícia (mãe)', look: { skin: '#a8714f', hair: '#1d1410', shirt: '#f2c14e', build: 'adult' } },
+      look: { skin: '#a8714f', hair: '#1d1410', shirt: '#e85d75', figure: 'm', build: 'child' },
+      companion: { name: 'Patrícia (mãe)', look: { skin: '#a8714f', hair: '#1d1410', shirt: '#f2c14e', figure: 'f', build: 'adult' } },
     },
     triage: {
       complaint: '“Empolou todo”, boca inchada e tosse depois do almoço.',
@@ -592,8 +592,8 @@ export default [
     difficulty: 2,
     patient: {
       name: 'Pedro Henrique', age: '4 anos', sex: 'M',
-      look: { skin: '#e9c3a0', hair: '#7a4a24', shirt: '#3fa34d', build: 'child' },
-      companion: { name: 'Camila (mãe)', look: { skin: '#e9c3a0', hair: '#7a4a24', shirt: '#8d6cab', build: 'adult' } },
+      look: { skin: '#e9c3a0', hair: '#7a4a24', shirt: '#3fa34d', figure: 'm', build: 'child' },
+      companion: { name: 'Camila (mãe)', look: { skin: '#e9c3a0', hair: '#7a4a24', shirt: '#8d6cab', figure: 'f', build: 'adult' } },
     },
     triage: {
       complaint: 'Caiu no parquinho e bateu a cabeça há 1 hora. “Galo” na testa.',
