@@ -4,17 +4,53 @@ let ctx = null;
 let muted = false;
 let master = null;
 
+// iOS mutes Web Audio on the silent switch unless the page asks for playback audio (Safari 17+). A muted game
+// asks for ambient audio instead, so it does not stop the player's podcast or music.
+function audioSession() {
+  try { if (navigator.audioSession) navigator.audioSession.type = muted ? 'ambient' : 'playback'; } catch { /* not supported */ }
+}
+
 function ac() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
+    audioSession();
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = 0.35;
     master.connect(ctx.destination);
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  // iOS may also leave it 'interrupted' (a call, the lock screen); resume() needs a user gesture to work there
+  if (ctx.state !== 'running' && ctx.state !== 'closed') Promise.resolve(ctx.resume()).catch(() => {});
   return ctx;
+}
+
+/**
+ * Creates and resumes the AudioContext inside a user gesture, where iOS allows it (P2-23): a resume from a timer
+ * or after an await stays muted. Also plays one silent sample, which older iOS needs to unlock the output.
+ */
+function unlock() {
+  const c = ac();
+  if (!c || unlocked) return;
+  try {
+    const src = c.createBufferSource();
+    src.buffer = c.createBuffer(1, 1, c.sampleRate);
+    src.connect(c.destination);
+    src.start(0);
+    unlocked = true;
+  } catch { /* try again on the next gesture */ }
+}
+let unlocked = false;
+
+/** The gestures that count as user activation on iOS; pointerdown and touchstart do not. */
+export const UNLOCK_EVENTS = ['touchend', 'click', 'keydown'];
+
+/**
+ * Unlocks audio on every user gesture anywhere in `target` (capture phase, before the game's own handlers), so
+ * the first tap starts the sound and a later one brings it back after iOS interrupts it.
+ */
+export function installAudioUnlock(target = document) {
+  for (const type of UNLOCK_EVENTS) target.addEventListener(type, unlock, { capture: true, passive: true });
 }
 
 function tone(freq, { at = 0, dur = 0.15, type = 'sine', vol = 0.6, slide = 0 } = {}) {
@@ -38,9 +74,9 @@ function tone(freq, { at = 0, dur = 0.15, type = 'sine', vol = 0.6, slide = 0 } 
 export function audioContext() { return ac(); }
 
 export const sfx = {
-  setMuted(v) { muted = v; },
+  setMuted(v) { muted = v; audioSession(); },
   get muted() { return muted; },
-  unlock() { ac(); },
+  unlock,
   click() { tone(880, { dur: 0.04, type: 'square', vol: 0.15 }); },
   // two-tone "ding-dong" queue call
   call() { tone(784, { dur: 0.35, vol: 0.5 }); tone(587, { at: 0.3, dur: 0.5, vol: 0.5 }); },
