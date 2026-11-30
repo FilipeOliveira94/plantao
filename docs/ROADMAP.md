@@ -136,7 +136,7 @@ Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94
 | --- | --- | --- |
 | [v0.2.0](https://github.com/FilipeOliveira94/plantao/milestone/1) | 2026-11-29 playtest fixes | P0-08, P1-15, P2-13, P2-14, P2-15, P2-16, P3-12, P3-14 |
 | [v0.2.1](https://github.com/FilipeOliveira94/plantao/milestone/2) | Phone, rewards, lives and small fixes | P0-10, P2-17, P2-18, P2-20, P2-21, P2-22, P2-23, P2-24, P2-25, P2-26, P3-20, P4-07 |
-| [v0.3.0](https://github.com/FilipeOliveira94/plantao/milestone/3) | Keep the player | P1-14, P3-03, P3-04, P3-05, P3-07, P3-09, P3-10, P3-11, P3-17, P3-18, P3-21 |
+| [v0.3.0](https://github.com/FilipeOliveira94/plantao/milestone/3) | Keep the player | P0-12, P1-14, P3-03, P3-04, P3-05, P3-07, P3-09, P3-10, P3-11, P3-17, P3-18, P3-21 |
 | [v0.4.0](https://github.com/FilipeOliveira94/plantao/milestone/4) | New look and place | P2-19, P4-02, P4-03, P4-04 |
 | [v0.5.0](https://github.com/FilipeOliveira94/plantao/milestone/5) | Varied cases | P3-16, P6-01, P6-09 |
 | [v0.6.0](https://github.com/FilipeOliveira94/plantao/milestone/6) | Fair feedback and content | P1-16, P3-06, P3-19, P6-08 |
@@ -167,6 +167,7 @@ Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94
 | [P0-09](https://github.com/FilipeOliveira94/plantao/issues/168) | Release schedules | Each planned release is a `vX.Y.Z` milestone, mirrored in "Releases" above. When a milestone's last issue closes, a workflow opens a "Release vX.Y.Z ready" issue with its issues and the tag commands; Filipe still pushes the tag. No due dates. | Med/- | Md/- | P0-08 |
 | [P0-10](https://github.com/FilipeOliveira94/plantao/issues/174) | Changelog and visible version | The game shows its version (home screen, "Sobre o jogo", the dev badge names the release it builds on), stamped by the build from the tag. One changelog in `src/data/changelog.js` feeds a "Novidades" screen and a generated `CHANGELOG.md`; the home screen marks "Novidades" as new once after an update. The release-ready notice carries a draft entry; a test keeps the changelog ahead of `package.json`. | Med/- | Md/- | P0-08, P0-09 |
 | [P0-11](https://github.com/FilipeOliveira94/plantao/issues/180) | Lawyer review before v1.0 | A lawyer's view, recorded in `docs/LEGAL-REVIEW.md`, on each ⚖ item of "Release scopes": the legal representative (Decreto 8.771 art. 16-A), "acesso provável" by minors (ECA Digital, Lei 14.852/2024) and the CFM rules once reviewers are named. Each change it asks for becomes an issue in v1.0.0. | Hi/- | Sm/- | P0-03 |
+| [P0-12](https://github.com/FilipeOliveira94/plantao/issues/197) | A release tag on the deployed commit goes live | Pages skips a tag's deploy when the tag points at the commit `main` already deployed (found in v0.2.1): make the release reach production, and have the smoke check fail when the live version is not the tag. | Hi/- | Sm/- | P0-08, P0-10 |
 
 ## P1: A fair core loop with consequences
 
