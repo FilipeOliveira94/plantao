@@ -29,6 +29,9 @@ jobs:
     timeout-minutes: 30
     outputs:
       dev_commit: ${{ steps.dev.outputs.commit }}
+      release_tag: ${{ steps.release.outputs.tag }}
+      release_versioned: ${{ steps.versioned.outputs.versioned }}
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
     steps:
       # always main with its tags, whatever ref started the run: dev is main, production is a tag on it
       - uses: actions/checkout@v7
@@ -100,6 +103,17 @@ jobs:
           RELEASE: ${{ runner.temp }}/release
         run: |
           node "$RELEASE/tools/build-site.mjs" _site
+      - name: Does the release record its version (P0-10)?
+        id: versioned
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          if grep -q "version: '$TAG'" _site/src/build-info.js; then
+            echo "versioned=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::$TAG predates P0-10: its build info has no version, so the smoke check cannot confirm it by version."
+            echo "versioned=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: End-to-end test (production, the staged folder under /plantao/, with the release's own tests)
         env:
           RELEASE: ${{ runner.temp }}/release
@@ -112,6 +126,8 @@ jobs:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
           digest=$(cd _site && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
+          # the run's own marker, under dev so production's files change only with a release (P0-12)
+          echo "${{ github.run_id }}-${{ github.run_attempt }}" > _dev/deploy-run.txt
           mv _dev _site/dev
           {
             echo "### Pages build"
@@ -119,6 +135,7 @@ jobs:
             echo "- Dev (\`/plantao/dev/\`): main at \`$(git rev-parse --short HEAD)\`"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v5
+        id: upload
         with:
           path: _site
 
@@ -134,26 +151,54 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Not actions/deploy-pages: it names the deployment by the commit (GITHUB_SHA, which a step cannot override),
+      # and Pages keeps the deployment it already has under that name, so a release tag on the commit main just
+      # deployed published nothing (P0-12). The same API calls, with a build version of its own for each run.
       - id: deployment
-        uses: actions/deploy-pages@v5
-      - name: Smoke check the published pages
+        uses: actions/github-script@v9
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+          BUILD_VERSION: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const oidc_token = await core.getIDToken();
+            const { data: created } = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
+              owner, repo, oidc_token,
+              artifact_id: Number(process.env.ARTIFACT_ID),
+              pages_build_version: process.env.BUILD_VERSION,
+            });
+            const id = created.id ?? created.status_url.split('/').pop();
+            core.info(`Pages deployment ${id} for build ${process.env.BUILD_VERSION}`);
+            core.setOutput('page_url', created.page_url);
+            const failed = ['deployment_failed', 'deployment_content_failed', 'deployment_cancelled', 'deployment_lost'];
+            const deadline = Date.now() + 10 * 60 * 1000;
+            let errors = 0;
+            while (Date.now() < deadline) {
+              await new Promise((r) => setTimeout(r, 5000));
+              try {
+                const { data } = await github.request('GET /repos/{owner}/{repo}/pages/deployments/{id}', { owner, repo, id });
+                if (data.status === 'succeed') { core.info('Pages reports the deployment live.'); return; }
+                if (failed.includes(data.status)) { core.setFailed(`Pages deployment ${id}: ${data.status}`); return; }
+                core.info(`Status: ${data.status}`);
+              } catch (e) {
+                if (++errors >= 10) { core.setFailed(`Pages deployment ${id}: status check failed (${e.message})`); return; }
+                core.warning(`Status check failed: ${e.message}`);
+              }
+            }
+            await github.request('POST /repos/{owner}/{repo}/pages/deployments/{id}/cancel', { owner, repo, id }).catch(() => {});
+            core.setFailed(`Pages deployment ${id}: no final status after 10 minutes, cancelled`);
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.dev_commit }}
+          sparse-checkout: tools/smoke-pages.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Smoke check the published pages (this run's deploy, read past the Pages cache)
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          DEPLOY_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
           DEV_COMMIT: ${{ needs.build.outputs.dev_commit }}
-        run: |
-          page_ok() { # $1: the page's URL, ending in /
-            curl -fsS "$1" -o page.html && grep -q '<meta name="robots" content="noindex"' page.html \
-              && curl -fsS "${1}src/main.js" -o /dev/null && curl -fsS "${1}styles.css" -o /dev/null
-          }
-          root="${PAGE_URL%/}/"
-          dev="${PAGE_URL%/}/dev/"
-          for try in 1 2 3 4 5 6; do
-            if page_ok "$root" && curl -fsS "${root}src/build-info.js" | grep -q "channel: 'release'" \
-              && page_ok "$dev" && curl -fsS "${dev}src/build-info.js" | grep -q "\"commit\":\"$DEV_COMMIT\""; then
-              echo "Published: $root (release) and $dev (main at $DEV_COMMIT) answer with robots noindex, and their script and stylesheet load."
-              exit 0
-            fi
-            sleep 10
-          done
-          echo "::error::$root or $dev did not answer with the expected game page (robots noindex, src/main.js, styles.css, build info)."
-          exit 1
+          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          RELEASE_VERSIONED: ${{ needs.build.outputs.release_versioned }}
+        run: node tools/smoke-pages.mjs
