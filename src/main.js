@@ -12,7 +12,7 @@ import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerC
 import { BUILD } from './build-info.js';
 import { shownVersion, devBadgeText, hasNews, latestVersion, dateLabel } from './game/changelog.js';
 import { IsoScene, WaitingRoom } from './render/iso.js';
-import { sfx } from './audio/sfx.js';
+import { sfx, installAudioUnlock } from './audio/sfx.js';
 import { music } from './audio/music.js';
 import { h, mount, toast, modal, modalOpen, keepFocus, focusFallback } from './ui/dom.js';
 import { reducedMotion, systemReducedMotion, setReducedMotion, onReducedMotion } from './ui/motion.js';
@@ -35,6 +35,7 @@ const app = document.getElementById('app');
 if (BUILD.channel === 'dev') {
   document.body.append(h('div', { class: 'build-badge' }, devBadgeText(BUILD)));
 }
+installAudioUnlock(document); // iOS: the first tap anywhere starts the sound (P2-23)
 let state = load();
 sfx.setMuted(state.settings.muted);
 music.setMuted(state.settings.muted);
