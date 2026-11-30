@@ -84,7 +84,8 @@ function renderMenu() {
   menuShown = true;
 }
 
-/** After a unit tap, the start button (below the cards on a phone, P2-18) comes into view; no scroll when it is on screen. */
+/** After a unit pick, the start button comes into view when it sits below the fold, on a phone (P2-18) and on
+ * desktop (P2-22); no scroll when it is on screen, and no smooth scroll under reduced motion. */
 function revealStart() {
   app.querySelector('[data-focus="start"]')?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
