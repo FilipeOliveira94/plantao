@@ -113,22 +113,40 @@ Feedback from a playtest of the published v0.1, on desktop and phone. Notes were
 | Cases by unit, with little or no overlap | P6-01, through new cases only. Today UBS and UPA share 10 of UBS's 11 cases. |
 | The scroll to the start button after a unit pick should happen on desktop too | New: P2-22, after P2-18. |
 
+## User feedback, 2026-11-30
+
+Playtest on an iPhone, and Filipe's release planning. Each item was checked against the code.
+
+| Feedback | What it became |
+| --- | --- |
+| No sound on iPhone | New: P2-23. `src/audio/sfx.js` resumes audio outside the tap, and the silent switch mutes Web Audio. |
+| Text shows blue on iPhone | New: P2-24. `button` has no `color` in `styles.css`, so iOS paints it blue; the page has no format-detection meta. |
+| "Expandir ficha" invites a drag but only takes a tap | New: P2-25. |
+| Randomized cases built from the same cases, before v1.0 | New: P6-09. AI-generated cases (P7-05) move after v1.0. |
+| Age rating, lawyer and physician checks in v1.0 | P0-07 moves to v1.0.0; new: P0-11 (lawyer) and P6-10 (physician review). |
+
 ## Releases
 
-Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94/plantao/milestones) named `vX.Y.Z` (P0-09). The milestone decides what a release holds; this table mirrors it, and when the two disagree the milestone wins. When the last issue of a milestone closes, `.github/workflows/release-ready.yml` opens a "Release vX.Y.Z ready" issue and Filipe tags the release (README, "Release schedule"). There are no due dates: a release is ready when its issues are done.
+Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94/plantao/milestones) named `vX.Y.Z` (P0-09). The milestone decides what a release holds; this table mirrors it, and when the two disagree the milestone wins. When the last issue of a milestone closes, `.github/workflows/release-ready.yml` opens a "Release vX.Y.Z ready" issue and Filipe tags the release (README, "Release schedule"). There are no due dates: a release is ready when its issues are done. The order of this table replaces the "Suggested order" list at the end of this file.
 
 | Release | Theme | Issues |
 | --- | --- | --- |
 | [v0.2.0](https://github.com/FilipeOliveira94/plantao/milestone/1) | 2026-11-29 playtest fixes | P0-08, P1-14, P1-15, P2-13, P2-14, P2-15, P2-16, P3-12, P3-14 |
-| [v0.2.1](https://github.com/FilipeOliveira94/plantao/milestone/2) | Phone, rewards, lives and small fixes | [P0-10](https://github.com/FilipeOliveira94/plantao/issues/174), P2-17, P2-18, [P2-20](https://github.com/FilipeOliveira94/plantao/issues/164), P2-21, P2-22, P3-20, P4-07 |
-| [v0.3.0](https://github.com/FilipeOliveira94/plantao/milestone/3) | Keep the player | P3-03, P3-04, P3-05, P3-09, P3-10, P3-17, P3-18 |
+| [v0.2.1](https://github.com/FilipeOliveira94/plantao/milestone/2) | Phone, rewards, lives and small fixes | P0-10, P2-17, P2-18, P2-20, P2-21, P2-22, P2-23, P2-24, P2-25, P3-20, P4-07 |
+| [v0.3.0](https://github.com/FilipeOliveira94/plantao/milestone/3) | Keep the player | P3-03, P3-04, P3-05, P3-07, P3-09, P3-10, P3-11, P3-17, P3-18 |
 | [v0.4.0](https://github.com/FilipeOliveira94/plantao/milestone/4) | New look and place | P2-19, P4-02, P4-03, P4-04 |
-| [v0.5.0](https://github.com/FilipeOliveira94/plantao/milestone/5) | Endless cases | P3-11, P3-15, P7-05 |
+| [v0.5.0](https://github.com/FilipeOliveira94/plantao/milestone/5) | Varied cases | P3-16, P6-01, P6-09 |
+| [v0.6.0](https://github.com/FilipeOliveira94/plantao/milestone/6) | Fair feedback and content | P1-16, P3-06, P3-19, P6-08 |
+| [v0.7.0](https://github.com/FilipeOliveira94/plantao/milestone/7) | Clinical course | P6-02, P6-03, P6-04, P6-05, P7-01, P7-02 |
+| [v0.8.0](https://github.com/FilipeOliveira94/plantao/milestone/8) | Online | P3-13, P5-01, P5-02, P5-03, P5-04, P5-05, P5-06 |
+| [v1.0.0](https://github.com/FilipeOliveira94/plantao/milestone/9) | First final release | P0-07, P0-11, P6-10 |
+| [v1.1.0](https://github.com/FilipeOliveira94/plantao/milestone/10) | Endless cases | P3-15, P7-05 |
+| [v1.2.0](https://github.com/FilipeOliveira94/plantao/milestone/11) | Emergencies and specialties | P6-06, P6-07, P7-03, P7-04 |
+| [Later](https://github.com/FilipeOliveira94/plantao/milestone/12) | Not scheduled | P7-06, P7-07 |
 
-- Content that moves at review pace (P3-06, P3-19, P6-01, P6-08, and [P1-16](https://github.com/FilipeOliveira94/plantao/issues/165)) has no milestone: it ships in the first release tagged after it merges and never holds one back.
-- v0.5.0 waits on P7-05, which needs P6-01 and P7-01.
-- The public release is a change of scope, not a version: it waits for P0-07 and the lawyer items in `docs/LEGAL-REVIEW.md`. v1.0.0 needs every case reviewed by a physician (`docs/REVIEW-STATUS.md`).
-- Not scheduled: P3-07, P3-13, P3-16, P5, P6-02 to P6-07, P7-01 to P7-04, P7-06 and P7-07.
+- Filipe's rule (2026-11-30): every issue comes before v1.0.0 except endless mode, AI-generated cases, new specialties, cardiac arrest, intercurrences, per-case times, the AI live consultation and lay mode. Before v1.0, P6-09 varies the existing cases instead of generating new ones.
+- v1.0.0 holds the release checks: the age rating (P0-07), the lawyer's view on the ⚖ items of `docs/LEGAL-REVIEW.md` (P0-11), and the physician review of every case (P6-10).
+- "Later" is not a version, so the release check ignores it.
 - A new issue joins a milestone only when Filipe picks one.
 
 ## P0: Foundations
@@ -145,6 +163,7 @@ Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94
 | [P0-08](https://github.com/FilipeOliveira94/plantao/issues/139) | Separate dev and production deploys | Production on GitHub Pages serves the latest release only, built from a version tag that only Filipe pushes; a merge to `main` updates a dev build at its own URL (sub-path or second target, settled in the plan) with a "dev" badge and the commit, and saves that do not collide. README documents cutting a release and rolling back. P5-02 replaces it on Cloudflare. | Hi/Hi | Md/Md | none |
 | [P0-09](https://github.com/FilipeOliveira94/plantao/issues/168) | Release schedules | Each planned release is a `vX.Y.Z` milestone, mirrored in "Releases" above. When a milestone's last issue closes, a workflow opens a "Release vX.Y.Z ready" issue with its issues and the tag commands; Filipe still pushes the tag. No due dates. | Med/- | Md/- | P0-08 |
 | [P0-10](https://github.com/FilipeOliveira94/plantao/issues/174) | Changelog and visible version | The game shows its version (home screen, "Sobre o jogo", the dev badge names the release it builds on), stamped by the build from the tag. One changelog in `src/data/changelog.js` feeds a "Novidades" screen and a generated `CHANGELOG.md`; the home screen marks "Novidades" as new once after an update. The release-ready notice carries a draft entry; a test keeps the changelog ahead of `package.json`. | Med/- | Md/- | P0-08, P0-09 |
+| [P0-11](https://github.com/FilipeOliveira94/plantao/issues/180) | Lawyer review before v1.0 | A lawyer's view, recorded in `docs/LEGAL-REVIEW.md`, on each ⚖ item of "Release scopes": the legal representative (Decreto 8.771 art. 16-A), "acesso provável" by minors (ECA Digital, Lei 14.852/2024) and the CFM rules once reviewers are named. Each change it asks for becomes an issue in v1.0.0. | Hi/- | Sm/- | P0-03 |
 
 ## P1: A fair core loop with consequences
 
@@ -165,6 +184,7 @@ Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94
 | [P1-13](https://github.com/FilipeOliveira94/plantao/issues/96) | Waiting penalty in scaled minutes | The case score's waiting penalty compares the first-contact wait, in internal minutes and net of P1-09's `excusedWait`, with P1-06's `impatienceAt` instead of the shown Manchester target. A moderate player who sees patients in priority order is not penalized; a patient left well past target is. Unit tests cover each priority at, just past and well past the scaled target. | Med/Med | Sm/Sm | P1-06 |
 | [P1-14](https://github.com/FilipeOliveira94/plantao/issues/140) | Waiting and test-time rule gaps | A fast-forward is always offered when the room is free and nothing can be done; patients whose results are ready lose patience and can leave, with their own threshold; quick (point-of-care) tests no longer eat most of a consultation target. Filipe's rule (2026-11-29): a quick test counts on the consultation, with game times short enough that one test doesn't push a typical consultation past its target; a long test suggests sending the patient out, and a wait in the room for it counts as if they had gone (shift time passes, consultation time doesn't). | Med/- | Md/- | P1-06, P1-11 |
 | [P1-15](https://github.com/FilipeOliveira94/plantao/issues/141) | Scores and achievements that reflect mistakes | A case with wrong diagnosis and management earns little (the plan brings a table of example cases and their XP for approval); the closing bonus follows the shift's results; satisfaction is renamed and explained as being about waiting; shift-wide badges unlock only with no unseen patients. Saves keep their XP. | Med/- | Md/- | none |
+| [P1-16](https://github.com/FilipeOliveira94/plantao/issues/165) | Patient death from bad management or long waits | A patient can die when the management is badly wrong or the wait too long, mostly in PICU and other critical cases. The plan defines, per case and with references, which choices or waits can kill; a death costs Splins (P2-20) and is shown with care. | Hi/- | Lg/- | P2-20, P1-07 |
 
 ## P2: A clear shift screen
 
@@ -192,6 +212,9 @@ Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94
 | [P2-20](https://github.com/FilipeOliveira94/plantao/issues/164) | Splins, lives per shift and the coordinator's walk-out | A shift starts with max(3, round(patients × 3/5)) Splins on the top bar: −1 for a wrong case or a patient who leaves unseen (not when an event caused it), +1 back for a right case. At 0 the coordinator Claudio takes over: no closing bonus or shift-wide badges, case XP kept. The tutorial explains them without spending any. | Med/- | Md/- | P2-17 |
 | [P2-21](https://github.com/FilipeOliveira94/plantao/issues/169) | The latest answer where the player is looking | The latest question and its answer show in the chart next to the question list, on every layout, not only in the stage balloons on the left. Reuses P2-18's element on phones. | Lo/- | Sm/- | none |
 | [P2-22](https://github.com/FilipeOliveira94/plantao/issues/170) | Scroll to the start button on desktop too | After a unit pick, the start button scrolls into view on every layout when it is below the fold, as P2-18 does on phones. | Lo/- | Sm/- | P2-18 |
+| [P2-23](https://github.com/FilipeOliveira94/plantao/issues/176) | No sound on iPhone | Effects and music play on iPhone after the first tap: the audio context is created and resumed inside the gesture, and the silent switch is handled where Safari allows it. | Lo/- | Sm/- | none |
+| [P2-24](https://github.com/FilipeOliveira94/plantao/issues/177) | Blue text on iPhone | `button` inherits its color and the page turns off format detection, so iOS keeps the design colors. | Lo/- | Sm/- | none |
+| [P2-25](https://github.com/FilipeOliveira94/plantao/issues/178) | "Expandir ficha" reads as a tap, and a swipe works too | The sheet handle looks like a button to tap, and a swipe up or down on it also expands or collapses the sheet. | Lo/- | Sm/- | none |
 
 ## P3: Progress and reasons to come back
 
@@ -253,6 +276,8 @@ Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94
 | [P6-06](https://github.com/FilipeOliveira94/plantao/issues/53) | New specialties | Family medicine, adult emergency, neonatology, OB/GYN, psychiatry. One issue per specialty when it starts. | Hi/- | Lg/- | P6-01 |
 | [P6-07](https://github.com/FilipeOliveira94/plantao/issues/86) | Per-case consultation time budgets | Set `consultMinutes` on each case whose triage default does not fit it, and document the field in `docs/MEDICAL-CONTENT.md`. Cases stay "pending" in `REVIEW-STATUS.md`. | Hi/- | Sm/- | P1-05 |
 | [P6-08](https://github.com/FilipeOliveira94/plantao/issues/111) | Unrelated complaints that mislead | Some cases carry a complaint from an unrelated condition (for example long-standing tension headaches), tagged in the data with its own reference and named in feedback. `docs/MEDICAL-CONTENT.md` rules: plausible for the patient, not part of the real diagnosis, never a red flag that changes the right management. Pilot of 2 or 3 cases per specialty, one PR each, cases stay "pending". | Hi/- | Md/- | none |
+| [P6-09](https://github.com/FilipeOliveira94/plantao/issues/179) | Case variants | Each case may declare what varies and within what range (name, look, age, sex where allowed, vitals within its triage color, complaint wording, arrival time); a seeded shift draws a variant. Findings, results, diagnosis, management and `harmful` flags stay fixed unless a referenced range is declared; the validator checks every variant. | Hi/- | Md/- | none |
+| [P6-10](https://github.com/FilipeOliveira94/plantao/issues/181) | Physician review of every case (v1.0 gate) | A physician of each specialty reviews every case; corrections go in as content PRs; only Filipe or the reviewer marks a row reviewed; no `TODO(medical review)` remains, and a check fails while a row is pending. | Hi/- | Lg/- | P0-11 |
 
 ## P7: Clinical course
 
