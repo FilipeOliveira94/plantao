@@ -30,6 +30,8 @@ import { hotspotView, hotspotHint } from './game/hotspots.js';
 import { correctOption } from './game/answers.js';
 import { CASES } from './data/cases/index.js';
 import { regionsFor } from './game/regions.js';
+import { playTrailer, trailerOpen } from './ui/trailer.js';
+import { trailerSound } from './audio/trailer.js';
 
 const app = document.getElementById('app');
 // the dev build of main (P0-08) says so on every screen, with its commit and the release it builds on (P0-10)
@@ -141,6 +143,7 @@ function renderMenuNow() {
         h('button', { class: 'btn', onclick: showBadges }, '🏅 Conquistas'),
         h('button', { class: 'btn', onclick: showHelp }, '❓ Como jogar'),
         h('button', { class: 'btn', 'data-focus': 'news', onclick: showChangelog }, '📰 Novidades', newMark()),
+        h('button', { class: 'btn', 'data-focus': 'trailer', onclick: () => showTrailer() }, '🎬 Ver trailer'),
         h('button', { class: 'btn ghost', 'data-focus': 'mute', onclick: toggleMute, title: 'Som', 'aria-label': state.settings.muted ? 'Ligar o som' : 'Desligar o som' }, state.settings.muted ? '🔇' : '🔊'),
         musicSlider(),
         motionToggle(),
@@ -171,6 +174,28 @@ function renderMenuNow() {
         h('button', { type: 'button', class: 'link-btn version-label', 'data-focus': 'version', onclick: showChangelog, 'aria-label': `Versão ${shownVersion(BUILD)}: ver novidades` }, shownVersion(BUILD)),
         newMark())),
   ));
+}
+
+// The intro trailer (P4-07) plays once on the first visit, then again on "Ver trailer". Whether it was seen lives in
+// its own key beside the save, not in the save: export, import and "Zerar progresso" leave it alone. Blocked
+// storage reads as not seen, so the trailer plays on each visit and nothing else changes.
+const TRAILER_KEY = `${saveKey(BUILD.channel)}.trailer`;
+function trailerSeen() {
+  try { return localStorage.getItem(TRAILER_KEY) === '1'; } catch { return false; }
+}
+function showTrailer({ first = false } = {}) {
+  try { localStorage.setItem(TRAILER_KEY, '1'); } catch { /* plays again next visit */ }
+  playTrailer({
+    behind: app,
+    still: reducedMotion(),
+    // the first visit opens on a start screen: its button is the gesture browsers need to play the sound
+    start: first,
+    onClose: () => {
+      const btn = app.querySelector('[data-focus="trailer"]');
+      if (!first && btn) btn.focus({ preventScroll: true });
+      else focusFallback();
+    },
+  });
 }
 
 /** A shift saved in progress (P3-14): where it stopped, with Retomar and Descartar. The snapshot passed the load check. */
@@ -2167,6 +2192,7 @@ new MutationObserver(() => {
 }).observe(document.body, { childList: true, subtree: true });
 
 renderMenu();
+if (!trailerSeen()) showTrailer({ first: true });
 
 // exposed for automated tests
 window.__plantao = {
@@ -2174,6 +2200,8 @@ window.__plantao = {
   // exposed so the stronger highlight of the guided first shift (P2-04) can be checked
   setNextStepEmphasis,
   get tutorial() { return tutorial && { firstRun: tutorial.firstRun }; },
+  // the intro trailer (P4-07): on screen, and whether its sound bus is still connected
+  get trailer() { return { open: trailerOpen(), sounding: trailerSound.on }; },
   saveKey: saveKey(BUILD.channel),
 };
 // with ?clock=manual the test drives real time: step(ms) passes it on unless something holds the clock.

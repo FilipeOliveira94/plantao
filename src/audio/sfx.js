@@ -53,7 +53,7 @@ export function installAudioUnlock(target = document) {
   for (const type of UNLOCK_EVENTS) target.addEventListener(type, unlock, { capture: true, passive: true });
 }
 
-function tone(freq, { at = 0, dur = 0.15, type = 'sine', vol = 0.6, slide = 0 } = {}) {
+function tone(freq, { at = 0, dur = 0.15, type = 'sine', vol = 0.6, slide = 0, out = null } = {}) {
   const c = ac();
   if (!c || muted) return;
   const t0 = c.currentTime + at;
@@ -65,9 +65,27 @@ function tone(freq, { at = 0, dur = 0.15, type = 'sine', vol = 0.6, slide = 0 } 
   g.gain.setValueAtTime(0.0001, t0);
   g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(master);
+  o.connect(g).connect(out ?? master);
   o.start(t0);
   o.stop(t0 + dur + 0.02);
+}
+
+/**
+ * A sound bus on the master output, for a sequence that must go silent at once (the intro trailer, P4-07):
+ * `tone(freq, opts)` schedules on it (muted: nothing), `stop()` disconnects it, cutting what is already scheduled.
+ * Null without WebAudio.
+ */
+export function soundBus() {
+  const c = ac();
+  if (!c) return null;
+  const bus = c.createGain();
+  bus.connect(master);
+  let on = true;
+  return {
+    tone: (freq, opts = {}) => { if (on) tone(freq, { ...opts, out: bus }); },
+    stop() { if (on) { on = false; bus.disconnect(); } },
+    get on() { return on; },
+  };
 }
 
 /** The shared AudioContext (created on first use), or null without WebAudio. */
