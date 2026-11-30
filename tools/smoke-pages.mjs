@@ -14,7 +14,7 @@ async function problemsOf({ url, run, devCommit, tag, checkVersion, attempt, fet
     const u = new URL(path, url);
     u.searchParams.set('smoke', `${run}-${attempt}`);
     try {
-      const res = await fetchImpl(u, { headers: { 'Cache-Control': 'no-cache' } });
+      const res = await fetchImpl(u, { headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(15_000) });
       return res.ok ? await res.text() : (problems.push(`${path || '/'}: HTTP ${res.status}`), null);
     } catch (e) {
       problems.push(`${path || '/'}: ${e.message}`);

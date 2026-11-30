@@ -77,7 +77,7 @@ test('dev is main under /dev/, with its channel and commit, tested where it is p
   assert.match(wf, /mv _dev _site\/dev/);
   // the release digest is taken before dev joins the artifact
   assert.ok(wf.indexOf('sha256sum') > -1 && wf.indexOf('sha256sum') < wf.indexOf('mv _dev _site/dev'), 'digest before the dev copy');
-  assert.match(wf, /echo "\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}" > _dev\/deploy-run\.txt\n\s+mv _dev _site\/dev/, 'the run marker joins dev, after the digest');
+  assert.match(wf, /echo "\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}" > _dev\/deploy-run\.txt\n.*\n\s+mv _dev _site\/dev/, 'the run marker joins dev, after the digest');
 });
 
 const buildInfo = async (dir) => (await import(`${pathToFileURL(join(dir, 'src/build-info.js'))}?${Math.random()}`)).BUILD;
@@ -180,7 +180,9 @@ test('a dev build records the highest release merged into HEAD as its base', asy
 
 test('the deploy smoke check still matches what each build writes', async () => {
   const wf = read('.github/workflows/pages.yml');
-  assert.match(wf, /DEPLOY_RUN: \$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}\n/);
+  // the check expects the marker the build wrote, so re-running only the deploy job still matches it
+  assert.match(wf, /DEPLOY_RUN: \$\{\{ needs\.build\.outputs\.deploy_run \}\}\n/);
+  assert.match(wf, /echo "deploy_run=\$\(cat _dev\/deploy-run\.txt\)" >> "\$GITHUB_OUTPUT"/);
   assert.match(wf, /run: node tools\/smoke-pages\.mjs\n/);
   assert.ok(wf.indexOf('run: node tools/smoke-pages.mjs') > wf.indexOf('- id: deployment'), 'the check runs after the deploy');
   // the strings tools/smoke-pages.mjs looks for are the ones tools/build-site.mjs writes

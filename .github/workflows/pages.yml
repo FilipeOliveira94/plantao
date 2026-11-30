@@ -32,6 +32,8 @@ jobs:
       release_tag: ${{ steps.release.outputs.tag }}
       release_versioned: ${{ steps.versioned.outputs.versioned }}
       artifact_id: ${{ steps.upload.outputs.artifact_id }}
+      # the marker in dev/deploy-run.txt, fixed when the artifact is built: "Re-run failed jobs" reuses the artifact
+      deploy_run: ${{ steps.join.outputs.deploy_run }}
     steps:
       # always main with its tags, whatever ref started the run: dev is main, production is a tag on it
       - uses: actions/checkout@v7
@@ -122,12 +124,14 @@ jobs:
         run: node "$RELEASE/tools/e2e.mjs"
 
       - name: Join dev to the artifact
+        id: join
         env:
           TAG: ${{ steps.release.outputs.tag }}
         run: |
           digest=$(cd _site && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
           # the run's own marker, under dev so production's files change only with a release (P0-12)
           echo "${{ github.run_id }}-${{ github.run_attempt }}" > _dev/deploy-run.txt
+          echo "deploy_run=$(cat _dev/deploy-run.txt)" >> "$GITHUB_OUTPUT"
           mv _dev _site/dev
           {
             echo "### Pages build"
@@ -143,8 +147,9 @@ jobs:
     name: deploy
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
@@ -197,7 +202,7 @@ jobs:
       - name: Smoke check the published pages (this run's deploy, read past the Pages cache)
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
-          DEPLOY_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+          DEPLOY_RUN: ${{ needs.build.outputs.deploy_run }}
           DEV_COMMIT: ${{ needs.build.outputs.dev_commit }}
           RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
           RELEASE_VERSIONED: ${{ needs.build.outputs.release_versioned }}
