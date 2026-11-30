@@ -1923,7 +1923,7 @@ function showSplins() {
     h('h2', {}, 'Splins'),
     h('p', { class: 'splins-now' }, splinMeter(s.splins, s.maxSplins), ` ${s.splins} de ${s.maxSplins}`),
     s.splinsOn ? null : h('p', { class: 'small muted' }, 'No plantão guiado, os Splins não mudam.'),
-    h('p', {}, `Os Splins são as suas vidas no plantão. Você começa com ${s.maxSplins}: 3/5 do número de pacientes, no mínimo 3.`),
+    h('p', {}, `Os Splins são as suas vidas no plantão. Você começa com ${s.maxSplins}: sempre 60% do total de pacientes; no plantão padrão de 5 pacientes, são 3.`),
     h('ul', { class: 'splins-rules' },
       h('li', {}, h('b', {}, '−1'), ' por caso errado: diagnóstico nem correto nem aceitável, ou conduta errada. Uma conduta danosa é destacada.'),
       h('li', {}, h('b', {}, '−1'), ' por paciente que vai embora sem atendimento. Se um imprevisto causou a espera, você não perde Splin.'),
@@ -1938,14 +1938,15 @@ function showSplins() {
 function splinNote(r) {
   const s = r.splin;
   if (!s) return null;
-  const left = ` · ${shift.splins} de ${shift.maxSplins}`;
+  // the meter sits in the note (P2-26), so the report shows what is left next to the change
+  const left = h('span', { class: 'splin-left' }, splinMeter(shift.splins, shift.maxSplins), ` ${shift.splins} de ${shift.maxSplins}`);
   if (s.delta > 0) return h('p', { class: 'splin-note gain rv', ...rv(true, 'splin', 300) }, splinGem(), h('b', {}, ' +1 Splin'), left);
   if (s.delta < 0) {
     return h('p', { class: `splin-note loss${s.harmful ? ' harmful' : ''}` }, splinGem({ empty: true }),
       h('b', {}, s.harmful ? ' −1 Splin: conduta danosa' : ' −1 Splin'), left,
       shift.walkedOut ? h('span', { class: 'splin-out' }, ' · Seus Splins acabaram.') : null);
   }
-  return h('p', { class: 'splin-note small muted' }, splinGem(), s.full ? ` Splins já no máximo${left}` : ` Acerto parcial: Splins sem mudança${left}`);
+  return h('p', { class: 'splin-note same small muted' }, splinGem(), s.full ? ' Splins já no máximo' : ' Acerto parcial: Splins sem mudança', left);
 }
 
 // The working hypothesis against the final diagnosis (P1-08): how it compared, and whether the player kept it.

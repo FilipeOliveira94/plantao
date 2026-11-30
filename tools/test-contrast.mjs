@@ -57,6 +57,10 @@ const PAIRS = [
   ['white on warn button', 'var(--ink-inverse)', 'var(--warn)', TEXT],
   ['white on danger', 'var(--ink-inverse)', 'var(--danger)', TEXT],
   ['danger ink on raised surface', 'var(--danger-ink)', 'var(--surface-raised)', TEXT],
+  // the case report's Splin note (P2-26): its text and borders
+  ['Splin gain text on its box', 'var(--success)', 'var(--success-soft)', TEXT],
+  ['Splin gain border on raised surface', 'var(--success)', 'var(--surface-raised)', UI],
+  ['Splin loss border on raised surface', 'var(--danger)', 'var(--surface-raised)', UI],
   ['warning ink on warning surface', 'var(--warning-ink)', 'var(--warning-soft)', TEXT],
   ['success on its surface', 'var(--success)', 'var(--success-soft)', TEXT],
   ['clock digits on the clock face', 'var(--clock-ink)', 'var(--ink)', TEXT],
