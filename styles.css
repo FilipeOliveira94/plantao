@@ -512,9 +512,10 @@ body:has(.game) #toasts { top: calc(var(--top-h, 56px) + var(--sp-2)); }
   .stage { border-right: none; }
   .sheet { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; background: var(--surface-raised); border-top: 2px solid var(--ink); border-radius: var(--r-xl) var(--r-xl) 0 0; position: relative; z-index: 1; }
   .main.sheet-full .sheet { border-radius: 0; }
-  .sheet-handle { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); width: 100%; min-height: var(--touch); padding: var(--sp-1) var(--sp-3); border: none; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink-muted); font-size: var(--fs-xs); font-weight: var(--fw-bold); border-radius: var(--r-xl) var(--r-xl) 0 0; }
+  /* the handle reads as a button to tap (P2-25): a bordered pill with the label and arrow, no drag grip; the whole row is the target, and a swipe on it works too */
+  .sheet-handle { display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--touch); padding: var(--sp-1) var(--sp-3); border: none; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font-size: var(--fs-xs); font-weight: var(--fw-bold); border-radius: var(--r-xl) var(--r-xl) 0 0; touch-action: none; }
   .sheet-handle[hidden] { display: none; }
-  .sheet-handle .grip { width: var(--touch); height: var(--sp-1); border-radius: var(--r-pill); background: var(--line-strong); }
+  .sheet-handle .sheet-btn { padding: var(--sp-1) var(--sp-3); border: 1px solid var(--line-control); border-radius: var(--r-pill); background: var(--surface); }
 }
 .sheet-handle:focus-visible, .wait-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
 /* phones, upright or landscape: a compact top bar, and the waiting room drawing becomes a button that shows or hides the queue */

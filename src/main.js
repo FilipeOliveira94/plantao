@@ -631,7 +631,24 @@ function renderGame() {
   // phones (P2-10): the waiting-room drawing gives way to a button with the queue's count; it shows or hides the queue
   ui.waitBtn = h('button', { type: 'button', class: 'wait-btn', 'aria-controls': 'queue', onclick: () => { queueOpen = !queueOpen; syncLayout(); } });
   // phones and tablets (P2-10): the chart is a bottom sheet; its handle switches it between half and full height
-  ui.handle = h('button', { type: 'button', class: 'sheet-handle', 'aria-controls': 'chart-sheet', onclick: () => { sheet = sheet === 'full' ? 'half' : 'full'; syncLayout(); } });
+  ui.handle = h('button', { type: 'button', class: 'sheet-handle', 'aria-controls': 'chart-sheet', onclick: () => { if (swiped) { swiped = false; return; } sheet = sheet === 'full' ? 'half' : 'full'; syncLayout(); } });
+  // a swipe on the handle works too (P2-25): up expands, down collapses, for players who drag it
+  let swipeFrom = null, swiped = false;
+  ui.handle.addEventListener('pointerdown', (e) => {
+    swiped = false; swipeFrom = e.isPrimary ? { id: e.pointerId, y: e.clientY } : null;
+    if (swipeFrom) ui.handle.setPointerCapture?.(e.pointerId); // a mouse drag released past the handle still ends here
+  });
+  ui.handle.addEventListener('pointercancel', () => { swipeFrom = null; });
+  ui.handle.addEventListener('pointerup', (e) => {
+    const from = swipeFrom; swipeFrom = null;
+    if (!from || from.id !== e.pointerId) return;
+    const dy = e.clientY - from.y;
+    if (Math.abs(dy) < 24) return; // a tap: the click handles it
+    // a click may follow the swipe; it must not toggle the sheet back (cleared by the next touch, or soon after when none comes)
+    swiped = true; setTimeout(() => { swiped = false; }, 400);
+    const want = dy < 0 ? 'full' : 'half';
+    if (sheet !== want) { sheet = want; syncLayout(); }
+  });
   sheet = 'half';
   queueOpen = true;
   // per-unit theme (P2-09): the CSS derives the game screen's tints from the unit's palette
@@ -2063,7 +2080,7 @@ function syncLayout() {
   ui.stage.classList.toggle('queue-open', queueOpen);
   ui.handle.hidden = free;
   ui.handle.setAttribute('aria-expanded', String(sheet === 'full'));
-  ui.handle.replaceChildren(h('span', { class: 'grip', 'aria-hidden': 'true' }), sheet === 'full' ? 'Recolher ficha ▾' : 'Expandir ficha ▴');
+  ui.handle.replaceChildren(h('span', { class: 'sheet-btn' }, sheet === 'full' ? 'Recolher ficha ▾' : 'Expandir ficha ▴'));
   ui.waitBtn.setAttribute('aria-expanded', String(queueOpen));
   ui.waitBtn.querySelector('.wait-toggle')?.replaceChildren(queueOpen ? 'Ocultar fila ▾' : 'Ver fila ▴');
   // a control hidden with the stage must not keep focus
