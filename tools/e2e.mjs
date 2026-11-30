@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { buildSite } from './build-site.mjs';
 import { clockLabelAt } from '../src/game/time.js';
 import { consultTarget } from '../src/game/encounter.js';
-import { ACTION_COST } from '../src/data/catalog.js';
+import { ACTION_COST, UNITS } from '../src/data/catalog.js';
 
 const require = createRequire(import.meta.url);
 let chromium, devices;
@@ -467,7 +467,7 @@ try {
 
   // save: the menu says progress lives in this browser; the v1 seed above was migrated
   if (!/só neste navegador/.test(await page.locator('.save-notice').textContent())) throw new Error('menu misses the browser-only save notice');
-  if (await page.evaluate(() => window.__plantao.state.version) !== 5) throw new Error('v1 save was not migrated to version 5');
+  if (await page.evaluate(() => window.__plantao.state.version) !== 6) throw new Error('v1 save was not migrated to version 6');
   // export as a code, reset, import the code back
   await page.getByRole('button', { name: /Exportar progresso/ }).click();
   const code = await page.locator('.modal .save-code').inputValue();
@@ -1443,6 +1443,7 @@ try {
   if (look.calm !== '2px' || look.anim !== 'none' || look.strong !== '3px') throw new Error(`next-step highlight: ${JSON.stringify(look)}`);
   console.log('✔ next step: one highlight per state (call, triage, anamnese, physical, decide, hypothesis, finish, finish-confirm, wait, feedback, paused, pause, arrival, summary); result toast opens the results');
   await page.locator('[data-step=summary-menu]').click();
+  await shiftHistory(page);
   await phoneAndTablet();
   await phoneFixes();
   await desktopStart();
@@ -2123,6 +2124,37 @@ async function accessibility() {
 // A shift in progress survives a reload (P3-14): the menu offers it, Retomar brings it back where it stopped, a
 // finished case's XP is not counted twice, starting another shift over it asks first, the end of the shift clears it,
 // the guided first shift leaves it alone, and a broken snapshot shows no card and keeps the progress.
+// Shift history (P3-20): the shift just played is in "Histórico" after a reload, and opens to its cases and teaching.
+async function shiftHistory(page) {
+  const fail = (msg) => { throw new Error(`history: ${msg}`); };
+  const top = await page.evaluate(() => window.__plantao.state.history[0]);
+  if (!top) fail('the finished shift was not recorded');
+  // earlier runs in this page played shifts too: the newest entry, in the save, is the one just finished
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)).history ?? []);
+  if (!stored.length || JSON.stringify(stored[0]) !== JSON.stringify(top)) fail('the finished shift is not the newest entry in the save');
+  await page.reload();
+  await page.getByRole('button', { name: /Histórico/ }).click();
+  const rows = page.locator('.history-row');
+  if (await rows.count() !== stored.length) fail(`${await rows.count()} rows after a reload, expected ${stored.length}`);
+  const unit = UNITS.find((u) => u.id === top.unit);
+  const row = await rows.first().textContent();
+  if (!row.includes(unit.name) || !row.includes(`${top.seen} atendido`) || !row.includes(`+${top.xp} XP`) || !row.includes(`Satisfação ${top.sat}/100`)) fail(`row text: ${row}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/30a-history.png` });
+  await rows.first().click();
+  const cases = page.locator('.history-case');
+  if (await cases.count() !== top.cases.length || !top.cases.length) fail(`${await cases.count()} cases listed, expected ${top.cases.length}`);
+  const first = await cases.first().textContent();
+  if (!/Diagnóstico: /.test(first) || !/Conduta: /.test(first) || /Diagnóstico: —/.test(first)) fail(`case text: ${first}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/30b-history-shift.png` });
+  await cases.first().getByRole('button', { name: /Ver ensino/ }).click();
+  const teach = page.locator('.modal-back.history-modal').last().locator('.teach').first();
+  await teach.waitFor();
+  if ((await teach.textContent()).trim().length < 20) fail('the teaching text is empty');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
+  await page.locator('.modal-back').first().waitFor({ state: 'detached' });
+  console.log('✔ shift history: the finished shift is listed after a reload, opens to its cases and their teaching');
+}
+
 async function resumeAfterReload() {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
   const p = await ctx.newPage();
@@ -2149,7 +2181,7 @@ async function resumeAfterReload() {
   await p.evaluate(() => window.__plantao.seedNextShift(314));
   await p.getByRole('button', { name: /Começar plantão/ }).click();
   await p.waitForSelector('.game');
-  if ((await stored()).version !== 5) fail('the save was not migrated to v5');
+  if ((await stored()).version !== 6) fail('the save was not migrated to v6');
   await p.locator('.qcard button:not([disabled])').first().click();
   await p.getByRole('tab', { name: /Anamnese/ }).click();
   await p.locator('.pane .opt').first().click();

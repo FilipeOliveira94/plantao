@@ -8,7 +8,7 @@ import { ShiftClock } from './game/clock.js';
 import { clockLabelAt } from './game/time.js';
 import { consultTarget } from './game/encounter.js';
 import { consultBar, patienceBar, examProgress, waitSnapshot, jumpImpact, queueSummary } from './game/timebars.js';
-import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyShift, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
+import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyShift, recordShift, historyCaseData, HISTORY_MAX, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
 import { BUILD } from './build-info.js';
 import { shownVersion, devBadgeText, hasNews, latestVersion, dateLabel } from './game/changelog.js';
 import { IsoScene, WaitingRoom } from './render/iso.js';
@@ -28,6 +28,7 @@ import { splinGem, splinMeter } from './ui/splin.js';
 import { showCoordinator } from './ui/coordinator.js';
 import { hotspotView, hotspotHint } from './game/hotspots.js';
 import { correctOption } from './game/answers.js';
+import { CASES } from './data/cases/index.js';
 import { regionsFor } from './game/regions.js';
 import { playTrailer, trailerOpen } from './ui/trailer.js';
 import { trailerSound } from './audio/trailer.js';
@@ -138,6 +139,7 @@ function renderMenuNow() {
       h('div', { class: 'menu-actions' },
         h('button', { class: 'btn', onclick: startTutorial }, '🧭 Tutorial'),
         h('button', { class: 'btn', onclick: showCareer }, '🎓 Carreira'),
+        h('button', { class: 'btn', 'data-focus': 'history', onclick: showHistory }, '📜 Histórico'),
         h('button', { class: 'btn', onclick: showBadges }, '🏅 Conquistas'),
         h('button', { class: 'btn', onclick: showHelp }, '❓ Como jogar'),
         h('button', { class: 'btn', 'data-focus': 'news', onclick: showChangelog }, '📰 Novidades', newMark()),
@@ -325,7 +327,73 @@ function showCareer() {
         ? `Desbloqueia: ${l.unlocks.map((u) => `${u.name} (${u.city}/${u.uf})`).join(', ')}`
         : 'Nenhum desbloqueio por enquanto'),
     ))),
+    h('div', { class: 'menu-actions', style: { marginTop: '14px' } }, h('button', { class: 'btn', onclick: showHistory }, '📜 Ver histórico de plantões')),
   ), { back: true });
+}
+
+// ----------------------------------------------------------------------
+// Shift history (P3-20): the last HISTORY_MAX finished shifts from the save. Entries hold ids; labels come from the data.
+// ----------------------------------------------------------------------
+const CASE_BY_ID = new Map(CASES.map((c) => [c.id, c]));
+const historyDate = (iso) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function showHistory() {
+  const list = state.history;
+  modal(h('div', {},
+    h('h2', {}, '📜 Histórico de plantões'),
+    h('p', { class: 'small muted' }, `Os últimos ${HISTORY_MAX} plantões concluídos ficam guardados neste navegador. Toque em um plantão para rever os casos.`),
+    list.length
+      ? h('ol', { class: 'history' }, list.map((e) => {
+        const unit = UNITS.find((u) => u.id === e.unit);
+        const stars = e.cases.reduce((s, c) => s + c.stars, 0);
+        return h('li', {}, h('button', { type: 'button', class: 'history-row', onclick: () => showHistoryShift(e) },
+          h('div', { class: 'history-head' }, h('b', {}, unit.name), h('span', { class: 'small muted' }, historyDate(e.at))),
+          h('div', { class: 'small muted' }, `${unit.city}/${unit.uf} · ${SPECIALTIES[e.spec]?.label ?? e.spec}`),
+          h('div', { class: 'small history-stats' },
+            h('span', {}, `${plural(e.seen, 'atendido', 'atendidos')} · ${e.unseen} sem atendimento`),
+            h('span', {}, `⭐ ${stars}/${e.seen * 3}`),
+            h('span', {}, `+${e.xp} XP`),
+            h('span', {}, `Satisfação ${e.sat}/100`)),
+          e.out ? h('div', { class: 'small history-out' }, '🚨 Coordenação assumiu o plantão') : null));
+      }))
+      : h('p', { class: 'history-empty' }, 'Nenhum plantão concluído ainda. Os plantões aparecem aqui ao terminar.'),
+  ), { back: true, className: 'history-modal' });
+}
+
+function showHistoryShift(e) {
+  const unit = UNITS.find((u) => u.id === e.unit);
+  const label = (block, id) => block.options.find((o) => o.id === id)?.label ?? '—';
+  modal(h('div', {},
+    h('h2', {}, `${unit.name} · ${historyDate(e.at)}`),
+    h('p', { class: 'small muted' }, `${unit.city}/${unit.uf} · ${plural(e.seen, 'atendido', 'atendidos')} · ${e.unseen} sem atendimento${e.left ? ` (${e.left} foi embora)` : ''} · Satisfação ${e.sat}/100 · +${e.xp} XP${e.bonus ? ` (bônus de fechamento +${e.bonus})` : ''}`),
+    e.out ? h('p', { class: 'small history-out' }, '🚨 A coordenação assumiu o plantão quando os Splins acabaram.') : null,
+    e.cases.length
+      ? h('ol', { class: 'history-cases' }, e.cases.map((hc) => {
+        const c = historyCaseData(hc);
+        return h('li', { class: 'history-case' },
+          h('div', { class: 'history-head' }, h('b', {}, c.patient.name), h('span', {}, '⭐'.repeat(hc.stars) || '—', ` · ${hc.pts} pts`)),
+          hc.det ? h('p', { class: 'small muted' }, '🔁 Piorou na espera') : null,
+          h('p', { class: 'small' }, `${hc.dxOk ? '✅' : '❌'} Diagnóstico: ${label(c.diagnosis, hc.dx)}`),
+          h('p', { class: 'small' }, `${hc.cdOk ? '✅' : '❌'} Conduta: ${label(c.conduct, hc.cd)}`),
+          h('button', { type: 'button', class: 'btn', onclick: () => showHistoryTeaching(hc) }, '📖 Ver ensino'));
+      }))
+      : h('p', { class: 'muted' }, 'Nenhum paciente atendido neste plantão.'),
+  ), { back: true, className: 'history-modal' });
+}
+
+function showHistoryTeaching(hc) {
+  const c = historyCaseData(hc);
+  // a stored `det` on a case with no worsened version shows only the base teaching
+  const worse = hc.det ? CASE_BY_ID.get(hc.id).deterioration?.teaching : null;
+  modal(h('div', {},
+    h('h2', {}, `📖 ${c.patient.name}`),
+    h('p', {}, h('b', {}, 'Diagnóstico: '), correctOption(c.diagnosis).label),
+    h('p', {}, h('b', {}, 'Conduta esperada: '), correctOption(c.conduct).label),
+    h('div', { class: 'teach' }, c.teaching),
+    worse ? h('div', { class: 'teach' }, worse) : null,
+    h('details', {}, h('summary', { class: 'small' }, 'Referências'), h('ol', { class: 'refs' }, c.references.map((ref) => h('li', {}, ref)))),
+  ), { back: true, className: 'history-modal' });
 }
 
 function toggleMute() {
@@ -1955,7 +2023,9 @@ function showSummaryNow() {
   shift._summaryShown = true;
   if (tutorial) { showTutorialSummary(); return; }
   const prev = levelOf(state.xp).number;
-  const { earned, blocked, bonus, walkedOut, seen, resolved, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus } = applyShift(state, shift);
+  const closing = applyShift(state, shift);
+  const { earned, blocked, bonus, walkedOut, seen, resolved, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus } = closing;
+  recordShift(state, shift, closing); // the shift history (P3-20), saved in the same write
   if (state.tutorial == null) state.tutorial = 'skipped'; // played a shift without it: stop offering it, as the v3 migration does
   const unseen = shift.unseen();
   persist(); // the closing bonus and the end of the saved shift, in one write (P3-14)
