@@ -6,7 +6,6 @@
 import { h } from './dom.js';
 import { Trailer } from '../render/trailer.js';
 import { trailerSound } from '../audio/trailer.js';
-import { sfx } from '../audio/sfx.js';
 
 const CAPTIONS = {
   arrival: '07h. Começa o plantão.',
@@ -39,7 +38,7 @@ export function playTrailer({ behind, still, start, onClose }) {
   const watch = h('button', { type: 'button', class: 'btn primary trailer-play', onclick: () => begin() }, '▶ Assistir ao trailer');
   const startCard = waiting ? h('div', { class: 'trailer-start' },
     h('div', { class: 'trailer-title' }, h('span', { 'aria-hidden': 'true' }, '🩺 '), 'Plantão'),
-    h('p', { class: 'trailer-lead' }, sfx.muted ? 'Um plantão em poucos segundos.' : 'Um plantão em poucos segundos. Com som.'),
+    h('p', { class: 'trailer-lead' }, 'Um plantão em poucos segundos.'),
     watch) : null;
   const root = h('div', { class: `trailer${still ? ' still' : ''}${waiting ? ' is-waiting' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Trailer do Plantão' },
     canvas, h('div', { class: 'trailer-text' }, title, caption), startCard, skip);
