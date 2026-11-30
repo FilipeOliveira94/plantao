@@ -37,16 +37,20 @@ export function splinGem({ empty = false, cls = '' } = {}) {
 /**
  * The top bar's Splins: `left` full gems of `max`. `fx` animates the gems that just changed:
  * { kind: 'lost' | 'harmful' | 'gained', from, to } marks gems from index `from` up to `to` (exclusive).
+ * With `onclick` the meter is a button that opens the Splins details (click, tap, or Tab and Enter).
  */
-export function splinMeter(left, max, fx = null) {
+export function splinMeter(left, max, fx = null, onclick = null) {
   const gems = Array.from({ length: max }, (_, i) => {
     const changed = fx && i >= fx.from && i < fx.to;
     return splinGem({ empty: i >= left, cls: changed ? `fx-${fx.kind === 'gained' ? 'gain' : 'loss'}` : '' });
   });
-  return h('span', {
-    class: `chip splins${left <= 1 ? ' low' : ''}${fx?.kind === 'harmful' ? ' fx-harmful' : ''}`,
-    role: 'img',
-    'aria-label': `Splins: ${left} de ${max}`,
-    title: 'Splins: um caso errado ou um paciente que vai embora sem atendimento custa um; um caso certo devolve um. Em 0, a coordenação assume o plantão.',
+  const cls = `chip splins${left <= 1 ? ' low' : ''}${fx?.kind === 'harmful' ? ' fx-harmful' : ''}`;
+  const label = `Splins: ${left} de ${max}`;
+  if (!onclick) return h('span', { class: cls, role: 'img', 'aria-label': label, title: SPLIN_HINT }, gems);
+  return h('button', {
+    type: 'button', class: cls, 'data-focus': 'splins', 'aria-haspopup': 'dialog',
+    'aria-label': label, title: `${SPLIN_HINT} Clique para ver os detalhes.`, onclick,
   }, gems);
 }
+
+export const SPLIN_HINT = 'Splins: um caso errado ou um paciente que vai embora sem atendimento custa um; um caso certo devolve um. Em 0, a coordenação assume o plantão.';

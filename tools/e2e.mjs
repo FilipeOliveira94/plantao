@@ -2199,6 +2199,24 @@ async function splinsRun() {
   await next();
   if (await meter() !== 'Splins: 2 de 3') fail(`after a wrong case: ${await meter()}`);
   if (!await p.locator('.topbar .chip.splins .splin.fx-loss').count()) fail('the lost gem does not animate');
+  // the meter opens the details: by click, then by keyboard; the clock holds while they are open
+  const clockAt = () => p.evaluate(() => window.__plantao.shift.clock);
+  await p.locator('.topbar button.chip.splins').click();
+  const info = p.locator('.modal-back.splins-modal');
+  await info.waitFor({ timeout: 3000 });
+  const it = await info.textContent();
+  if (!/2 de 3/.test(it) || !/Neste plantão/.test(it) || !/−1 · Caso errado/.test(it) || !/coordenador assume/.test(it)) fail(`details: ${it}`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/39-splins-details.png` });
+  const held = await clockAt();
+  await p.evaluate(() => window.__plantao.clock.step?.(5_000));
+  if (await clockAt() !== held) fail('the clock ran under the Splins details');
+  await p.keyboard.press('Escape');
+  await info.waitFor({ state: 'detached' });
+  if (!await p.evaluate(() => document.activeElement?.matches('.topbar button.chip.splins'))) fail('the focus did not return to the Splins meter');
+  await p.keyboard.press('Enter');
+  await info.waitFor({ timeout: 3000 });
+  await p.keyboard.press('Escape');
+  await info.waitFor({ state: 'detached' });
   r = await finish(true);
   if (!/\+1 Splin/.test(r.note) || !await p.locator('.modal-back.feedback .splin-note.gain.rv').count()) fail(`right case note: ${r.note}`);
   await next();

@@ -718,7 +718,7 @@ function renderTopNow({ ifChanged = false } = {}) {
     h('div', { class: 'top-right' },
       h('div', { class: 'top-info' },
         h('span', { class: 'small muted' }, `${shift.results.length}/${shift.encounters.length} atendidos`),
-        splinMeter(shift.splins, shift.maxSplins, fx),
+        splinMeter(shift.splins, shift.maxSplins, fx, showSplins),
         h('span', { class: 'small xp' }, `Nv ${lvl.number} · ${state.xp} XP`),
         // the streak of right cases in this shift (P2-17), from two in a row
         streak >= 2 ? h('span', { class: 'chip streak', title: 'Casos certos seguidos neste plantão', 'aria-label': `${streak} casos certos seguidos` }, `🔥 ${streak}`) : null,
@@ -1817,6 +1817,34 @@ function showFeedback(enc, r, earned, leveled) {
     },
   });
   const stopReveal = playReveal(m.box, { reduced: reducedMotion(), play: playSound });
+}
+
+// The Splins details (P2-20 feedback), opened from the top bar's meter: the rules and what changed them in this shift.
+// It is a modal, so the shift clock holds while it is open.
+function showSplins() {
+  if (!shift) return;
+  const s = shift;
+  const resultOf = (enc) => s.results.find((r) => r.enc === enc);
+  const line = (l) => {
+    const name = l.enc?.c.patient.name ?? 'Paciente';
+    const what = l.reason === 'left' ? `${name} foi embora sem atendimento`
+      : l.delta > 0 ? `Caso certo: ${name}` : `Caso errado: ${name}${resultOf(l.enc)?.harmful ? ' (conduta danosa)' : ''}`;
+    return h('li', { class: l.delta > 0 ? 'gain' : 'loss' },
+      h('span', { class: 'small muted' }, clockLabelAt(l.at)), ' ', h('b', {}, l.delta > 0 ? `+${l.delta}` : `−${-l.delta}`), ` · ${what}`);
+  };
+  modal(h('div', { class: 'splins-info' },
+    h('h2', {}, 'Splins'),
+    h('p', { class: 'splins-now' }, splinMeter(s.splins, s.maxSplins), ` ${s.splins} de ${s.maxSplins}`),
+    s.splinsOn ? null : h('p', { class: 'small muted' }, 'No plantão guiado, os Splins não mudam.'),
+    h('p', {}, `Os Splins são as suas vidas no plantão. Você começa com ${s.maxSplins}: 3/5 do número de pacientes, no mínimo 3.`),
+    h('ul', { class: 'splins-rules' },
+      h('li', {}, h('b', {}, '−1'), ' por caso errado: diagnóstico nem correto nem aceitável, ou conduta errada. Uma conduta danosa é destacada.'),
+      h('li', {}, h('b', {}, '−1'), ' por paciente que vai embora sem atendimento. Se um imprevisto causou a espera, você não perde Splin.'),
+      h('li', {}, h('b', {}, '+1'), ' por caso certo, até o máximo. Um acerto parcial não muda nada.'),
+      h('li', {}, h('b', {}, 'Em 0'), ', o coordenador assume o plantão: os casos finalizados mantêm o XP, mas não há bônus de encerramento nem conquistas do plantão inteiro.')),
+    s.splinsOn ? h('h3', {}, 'Neste plantão') : null,
+    s.splinsOn ? (s.splinLog.length ? h('ul', { class: 'splins-log' }, s.splinLog.map(line)) : h('p', { class: 'small muted' }, 'Nenhuma mudança até agora.')) : null,
+  ), { back: true, className: 'splins-modal' });
 }
 
 // What the case did to the shift's Splins (P2-20): a refill is part of the right answer's reveal (P2-17).
