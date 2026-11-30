@@ -186,8 +186,8 @@ function showTrailer({ first = false } = {}) {
   playTrailer({
     behind: app,
     still: reducedMotion(),
-    // browsers keep audio off until the page gets a gesture, so the first visit runs silent; a replay has sound
-    sound: navigator.userActivation ? navigator.userActivation.hasBeenActive : !first,
+    // the first visit opens on a start screen: its button is the gesture browsers need to play the sound
+    start: first,
     onClose: () => {
       const btn = app.querySelector('[data-focus="trailer"]');
       if (!first && btn) btn.focus({ preventScroll: true });

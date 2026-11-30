@@ -737,3 +737,7 @@ kbd { font-family: var(--mono); font-size: var(--fs-xs); background: var(--surfa
 .trailer-title[hidden] { display: none; }
 @keyframes trailer-title-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .trailer-skip { position: absolute; top: var(--sp-4); right: var(--sp-4); }
+.trailer.is-waiting { cursor: default; }
+.trailer-start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-4); padding: var(--sp-4); background: var(--scrim); text-align: center; }
+.trailer-lead { margin: 0; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-pill); background: var(--label-scrim); color: var(--ink-inverse); font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.trailer-play { font-size: var(--fs-md); }

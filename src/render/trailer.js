@@ -16,7 +16,6 @@ export const END = 14.6;
 export const CPR_RATE = 110;
 
 const UPA = { floor: '#dcd6cf', wall: '#e9a15b', accent: '#b5561d' }; // the UPA palette in src/data/catalog.js
-const PANTS = '#2f3a4f';
 const DOCTOR = { skin: '#d7a27a', hair: '#3a2a1e', shirt: '#ffffff', build: 'adult', coat: true };
 const SEATED = [
   { look: { skin: '#e0b48f', hair: '#2a1a12', figure: 'm', build: 'adult' }, triage: 'yellow' },
@@ -41,9 +40,11 @@ export class Trailer extends IsoScene {
    * @param {{ still?: boolean, onShot?: (id: string) => void, onTitle?: () => void, onEnd?: () => void }} opts
    * still: one frame of the CPR shot with the title, painted again only on resize (reduced motion).
    */
-  constructor(canvas, { still = false, onShot, onTitle, onEnd } = {}) {
+  constructor(canvas, { still = false, paused = false, onShot, onTitle, onEnd } = {}) {
     super(canvas);
     this.still = still;
+    // paused: the first frame of the arrival waits behind the start screen until play()
+    this.paused = paused;
     this.handlers = { onShot, onTitle, onEnd };
     this.t0 = null;
     this.shot = null;
@@ -68,7 +69,18 @@ export class Trailer extends IsoScene {
     this.ox = this.w / 2 - px; this.oy = this.h / 2 - py;
   }
 
+  /** Starts the animation from its first shot (after the start screen). */
+  play() { this.paused = false; this.t0 = null; this.shot = null; }
+
   frame(t) {
+    if (this.paused) {
+      if (this.painted) return;
+      this.painted = true;
+      this.setUnit(null);
+      this.g.clearRect(0, 0, this.w, this.h);
+      this.paintArrival(0);
+      return;
+    }
     if (this.still) {
       if (this.painted) return;
       this.painted = true;
@@ -213,15 +225,16 @@ export class Trailer extends IsoScene {
     this.box(6.2, 2.4, 0, 0.8, 0.6, 1.0, '#d64545');
     this.box(6.22, 3.0, 0.3, 0.76, 0.01, 0.04, '#f5f5f5');
     this.box(6.22, 3.0, 0.65, 0.76, 0.01, 0.04, '#f5f5f5');
-    // airway rescuer at the head, facing the feet, both hands forward on the bag-mask
-    const a = { skin: '#c68b62', hair: '#2b1b12', shirt: '#5a8fd0', figure: 'f', build: 'adult' };
+    // the team: a doctor in a white coat at the head, facing the feet, both hands forward on the bag-mask, and a
+    // nurse in scrubs and a scrub cap doing the compressions
+    const a = { skin: '#c68b62', hair: '#2b1b12', shirt: '#fafafa', figure: 'f', build: 'adult', coat: true };
     this.person(3.62, 0.85, a);
     this.box(3.6, 1.15, 1.08, 0.08, 0.75, 0.08, a.shirt);
     this.box(3.98, 1.15, 1.08, 0.08, 0.75, 0.08, a.shirt);
     // compressor's legs and hips, on the far side, behind the stretcher
-    const r = { skin: '#9a6644', hair: '#1c120c', shirt: '#2a9d8f' };
-    this.box(2.6, 2.66, 0, 0.3, 0.18, 0.75, PANTS);
-    this.box(2.6, 2.94, 0, 0.3, 0.18, 0.75, PANTS);
+    const r = { skin: '#9a6644', hair: '#1c120c', shirt: '#2a9d8f', cap: '#5cc0b4' };
+    this.box(2.6, 2.66, 0, 0.3, 0.18, 0.75, r.shirt); // scrub trousers
+    this.box(2.6, 2.94, 0, 0.3, 0.18, 0.75, r.shirt);
     this.box(2.6, 2.62, 0.75, 0.4, 0.5, 0.3, r.shirt);
     // stretcher
     this.box(3.2, 1.8, 0, 1.4, 2.9, 0.6, '#b9c2cb');
@@ -242,7 +255,8 @@ export class Trailer extends IsoScene {
     this.box(2.72, 2.62, 1.0, 0.36, 0.5, 0.42 - c, r.shirt);
     this.box(2.85, 2.66, 1.42 - c, 0.32, 0.42, 0.12, r.shirt);
     this.box(2.86, 2.7, 1.54 - c, 0.3, 0.34, 0.32, r.skin);
-    this.box(2.84, 2.68, 1.86 - c, 0.34, 0.38, 0.07, r.hair);
+    this.box(2.84, 2.68, 1.8 - c, 0.34, 0.38, 0.07, r.hair);
+    this.box(2.83, 2.67, 1.84 - c, 0.36, 0.4, 0.1, r.cap); // scrub cap
     const [e1x, e1y] = this.P(3.16, 2.78, 1.74 - c), [e2x, e2y] = this.P(3.16, 2.92, 1.74 - c);
     g.fillStyle = '#1c1c1c';
     g.fillRect(e1x - 1, e1y - 1, 2.2 * this.scale, 2.2 * this.scale);

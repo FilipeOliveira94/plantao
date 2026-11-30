@@ -2381,14 +2381,25 @@ async function trailerRun() {
   p.on('pageerror', (e) => errors.push(`trailer: ${e.message}`));
   const overlay = p.locator('.trailer');
   const state = () => p.evaluate(() => window.__plantao.trailer);
+  // the first visit opens on a start screen: nothing plays before its button
+  const watch = overlay.getByRole('button', { name: /Assistir ao trailer/ });
   await p.goto(SITE);
-  await overlay.waitFor();
-  await p.waitForFunction(() => document.querySelector('.trailer-caption')?.textContent);
+  await watch.waitFor();
   if (!await p.evaluate(() => document.getElementById('app').inert)) throw new Error('P4-07: the menu stays usable under the trailer');
-  if ((await state()).sounding) throw new Error('P4-07: the first visit tried to play sound before any gesture');
+  if ((await state()).sounding) throw new Error('P4-07: the start screen played sound before its button');
+  if (await p.locator('.trailer-caption').textContent()) throw new Error('P4-07: the trailer ran behind the start screen');
+  if (await p.evaluate(() => document.activeElement?.textContent) !== '▶ Assistir ao trailer') throw new Error('P4-07: the start button is not focused');
   await overlay.getByRole('button', { name: 'Pular' }).click();
   await overlay.waitFor({ state: 'detached' });
   if (await p.evaluate(() => document.getElementById('app').inert)) throw new Error('P4-07: the menu stays inert after the trailer');
+  // a first visit that watches: the button starts the picture and the sound; a key then ends it
+  await p.evaluate(() => localStorage.removeItem(`${window.__plantao.saveKey}.trailer`));
+  await p.reload();
+  await watch.click();
+  await p.waitForFunction(() => document.querySelector('.trailer-caption')?.textContent);
+  if (!(await state()).sounding) throw new Error('P4-07: "Assistir ao trailer" started no sound');
+  await p.keyboard.press('Escape');
+  await overlay.waitFor({ state: 'detached' });
   // a later visit
   await p.reload();
   await p.waitForSelector('.unit');
@@ -2439,5 +2450,16 @@ async function trailerRun() {
   await rp.locator('.trailer').getByRole('button', { name: 'Continuar' }).click();
   await rp.locator('.trailer').waitFor({ state: 'detached' });
   await rctx.close();
-  console.log('✔ intro trailer: first visit, skip, later visit, replay, key, tap, end, reduced motion');
+
+  // a phone: the start screen shows (a phone rule once hid it) and its button starts the trailer
+  const pctx = await rawNewContext({ ...devices['Pixel 7'] });
+  const pp = await pctx.newPage();
+  pp.on('pageerror', (e) => errors.push(`trailer (phone): ${e.message}`));
+  await pp.goto(SITE);
+  await pp.locator('.trailer').getByRole('button', { name: /Assistir ao trailer/ }).tap();
+  await pp.waitForFunction(() => document.querySelector('.trailer-caption')?.textContent);
+  await pp.locator('.trailer').getByRole('button', { name: 'Pular' }).tap();
+  await pp.locator('.trailer').waitFor({ state: 'detached' });
+  await pctx.close();
+  console.log('✔ intro trailer: start screen, watch with sound, skip, later visit, replay, key, tap, end, reduced motion, phone');
 }
