@@ -3,6 +3,30 @@
 // Before tagging a release, add its entry at the top and bump package.json (README, "Cut a release").
 export const CHANGELOG = [
   {
+    version: 'v0.2.1',
+    date: '2026-11-30',
+    notes: {
+      novidades: [
+        'Splins: as "vidas" do plantão. Diagnóstico ou conduta errados custam um Splin, um caso certo devolve um, e se acabarem o coordenador assume o plantão.',
+        'Plantões com 5 pacientes em todas as unidades; os Splins são sempre 60% do total de pacientes (3 no plantão padrão).',
+        'Acertou? Estrelas, pontos e o carimbo "Diagnóstico certeiro!" aparecem na hora, com som, e uma sequência de acertos ganha um 🔥 na barra superior.',
+        'Histórico de plantões: veja como foram os plantões anteriores.',
+        'Trailer de abertura na primeira visita, terminando numa reanimação; dá para pular e rever depois.',
+        'Tela "Novidades" com o que mudou em cada versão, e a versão do jogo à vista.',
+      ],
+      correcoes: [
+        'A resposta à última pergunta aparece na própria ficha, onde você clicou.',
+        'Ao escolher uma unidade, a tela rola até o botão "Iniciar plantão", também no computador.',
+        'No celular: custo de tempo visível em cada ação, balões de fala fixos na cena e botão de voltar nas telas de conquistas e de como jogar.',
+        '"Expandir ficha" parece um botão, e deslizar para cima ou para baixo também abre e fecha a ficha.',
+        'Som e música voltam a tocar no iPhone depois do primeiro toque.',
+        'Textos e botões não aparecem mais em azul no iPhone.',
+        'No relatório do plantão, um Splin perdido se destaca de um Splin ganho.',
+      ],
+      casos: [],
+    },
+  },
+  {
     version: 'v0.2.0',
     date: '2026-11-29',
     notes: {
