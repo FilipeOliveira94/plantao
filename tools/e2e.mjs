@@ -1434,6 +1434,7 @@ try {
   await page.locator('[data-step=summary-menu]').click();
   await phoneAndTablet();
   await phoneFixes();
+  await desktopStart();
   await accessibility();
   await resumeAfterReload();
   await splinsRun();
@@ -1757,6 +1758,44 @@ async function phoneFixes() {
     await dctx.close();
   }
   console.log('✔ phone fixes (Pixel 7): start button after a unit tap, Voltar/Escape/back gesture on Conquistas, Como jogar and Carreira, cost tags without hover, no footer decision button, latest exchange with the full sheet, balloons on their sides and still');
+}
+
+// The start button after a unit pick on desktop too (P2-22): a short window scrolls it into view, at once under
+// reduced motion; a window tall enough to show it does not scroll.
+async function desktopStart() {
+  const SKIP_TUTORIAL = JSON.stringify({ version: 3, tutorial: 'skipped' });
+  const fail = (msg) => { throw new Error(`P2-22 desktop: ${msg}`); };
+  const open = async (opts) => {
+    const ctx = await browser.newContext(opts);
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`P2-22: ${e.message}`));
+    await p.goto(`${SITE}?clock=manual`);
+    await p.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), SKIP_TUTORIAL);
+    await p.reload();
+    return { ctx, p, start: p.getByRole('button', { name: /Começar plantão/ }) };
+  };
+  const inView = (loc) => loc.evaluate((el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1; });
+
+  for (const [label, opts, smooth] of [['smooth', {}, true], ['reduced motion', { reducedMotion: 'reduce' }, false]]) {
+    const { ctx, p, start } = await open({ viewport: { width: 1366, height: 600 }, ...opts });
+    if (await inView(start)) fail(`${label}: the start button is on screen before the pick, so the check proves nothing`);
+    await p.locator('.unit:not(.locked)').first().click();
+    // under reduced motion the jump is instant: one frame, no waiting for an animation
+    if (smooth) await p.waitForFunction(() => { const r = document.querySelector('[data-focus="start"]')?.getBoundingClientRect(); return r && r.top >= 0 && r.bottom <= innerHeight + 1; }, null, { timeout: 3000 }).catch(() => {});
+    else await p.evaluate(() => new Promise(requestAnimationFrame));
+    if (!await inView(start)) fail(`${label}: a unit pick leaves the start button below the fold`);
+    await ctx.close();
+  }
+
+  // tall enough to show the button after the pick (which adds the specialty row), short enough that the page can scroll
+  const { ctx, p, start } = await open({ viewport: { width: 1366, height: 1200 } });
+  await p.locator('.unit:not(.locked)').first().click();
+  await p.waitForTimeout(700); // room for a smooth scroll that should not happen
+  if (!await inView(start)) fail('the start button is off screen in a tall window, so the no-scroll check proves nothing');
+  if (await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight)) fail('the tall window has nothing to scroll, so the no-scroll check proves nothing');
+  if (await p.evaluate(() => scrollY) !== 0) fail('a unit pick scrolls although the start button was on screen');
+  await ctx.close();
+  console.log('✔ desktop start button (P2-22): a unit pick scrolls it into view in a short window, at once under reduced motion; no scroll when it is on screen');
 }
 
 // Accessibility (P2-11), in its own contexts like the layout checks above.
