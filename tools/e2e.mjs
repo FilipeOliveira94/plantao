@@ -2319,12 +2319,13 @@ async function splinsRun() {
   const next = async () => { await p.locator('[data-step=feedback-next]').click(); await p.waitForSelector('.modal-back.feedback', { state: 'detached' }); };
 
   await start();
-  if (await meter() !== 'Splins: 3 de 3') fail(`start: ${await meter()}`);
+  // a fresh save's first shift has 4 patients (the UBS follow-up waits): 60% of 4 is 2 Splins (P2-26)
+  if (await meter() !== 'Splins: 2 de 2') fail(`start: ${await meter()}`);
   let r = await finish(false);
-  if (!/−1 Splin/.test(r.note) || !/2 de 3/.test(r.note)) fail(`wrong case note: ${r.note}`);
+  if (!/−1 Splin/.test(r.note) || !/1 de 2/.test(r.note)) fail(`wrong case note: ${r.note}`);
   if (r.harmful !== await p.locator('.modal-back.feedback .splin-note.harmful').count() > 0) fail('a harmful management is not marked');
   await next();
-  if (await meter() !== 'Splins: 2 de 3') fail(`after a wrong case: ${await meter()}`);
+  if (await meter() !== 'Splins: 1 de 2') fail(`after a wrong case: ${await meter()}`);
   if (!await p.locator('.topbar .chip.splins .splin.fx-loss').count()) fail('the lost gem does not animate');
   // the meter opens the details: by click, then by keyboard; the clock holds while they are open
   const clockAt = () => p.evaluate(() => window.__plantao.shift.clock);
@@ -2332,7 +2333,7 @@ async function splinsRun() {
   const info = p.locator('.modal-back.splins-modal');
   await info.waitFor({ timeout: 3000 });
   const it = await info.textContent();
-  if (!/2 de 3/.test(it) || !/Neste plantão/.test(it) || !/−1 · Caso errado/.test(it) || !/coordenador assume/.test(it)) fail(`details: ${it}`);
+  if (!/1 de 2/.test(it) || !/Neste plantão/.test(it) || !/−1 · Caso errado/.test(it) || !/coordenador assume/.test(it)) fail(`details: ${it}`);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/39-splins-details.png` });
   const held = await clockAt();
   await p.evaluate(() => window.__plantao.clock.step?.(5_000));
@@ -2347,11 +2348,10 @@ async function splinsRun() {
   r = await finish(true);
   if (!/\+1 Splin/.test(r.note) || !await p.locator('.modal-back.feedback .splin-note.gain.rv').count()) fail(`right case note: ${r.note}`);
   await next();
-  if (await meter() !== 'Splins: 3 de 3') fail(`after a right case: ${await meter()}`);
+  if (await meter() !== 'Splins: 2 de 2') fail(`after a right case: ${await meter()}`);
   await finish(false); await next();
-  if (await meter() !== 'Splins: 2 de 3') fail(`after another wrong case: ${await meter()}`);
-  // a fresh save's first shift has 4 patients: one Splin left, so the last one's wrong case runs them out
-  await p.evaluate(() => { window.__plantao.shift.splins = 1; });
+  if (await meter() !== 'Splins: 1 de 2') fail(`after another wrong case: ${await meter()}`);
+  // one Splin left, so the last patient's wrong case runs them out
   const xpBefore = await p.evaluate(() => window.__plantao.state.xp);
   r = await finish(false);
   const xpCase = await p.evaluate(() => window.__plantao.state.xp);

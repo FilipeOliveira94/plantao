@@ -1,7 +1,7 @@
 // Splins (P2-20): a shift's lives, what spends and refills them, and the coordinator's walk-out at 0.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Shift, splinsFor, SPLIN_MIN } from '../src/game/shift.js';
+import { Shift, splinsFor, PATIENTS_PER_SHIFT } from '../src/game/shift.js';
 import { applyShift, SHIFT_WIDE_BADGES } from '../src/game/progress.js';
 import { UNITS } from '../src/data/catalog.js';
 
@@ -23,12 +23,23 @@ function shiftOf(n = 5, opts = {}) {
 }
 const play = (s, r) => { const e = s.queue()[0]; s.call(e); s.finish(e, { ...r }); return s.results.at(-1).result; };
 
-test('a shift starts with max(3, round(patients × 3/5)) Splins', () => {
-  assert.equal(SPLIN_MIN, 3);
-  assert.deepEqual([1, 4, 5, 6, 10, 12].map(splinsFor), [3, 3, 3, 4, 6, 7]);
+test('a shift starts with 60% of its patients in Splins, rounded, at least 1 (P2-26)', () => {
+  assert.equal(splinsFor(5), 3);
+  assert.equal(splinsFor(4), 2);
+  assert.equal(splinsFor(1), 1);
+  assert.deepEqual([0, 2, 3, 6, 10, 12].map(splinsFor), [1, 1, 2, 4, 6, 7]);
   const s = new Shift({ unit: UPA, specialty: 'internal-medicine', seed: 1 });
   assert.equal(s.maxSplins, splinsFor(s.encounters.length));
   assert.equal(s.splins, s.maxSplins);
+});
+
+test('every unit type plays 5 patients, the PICU included (P2-26)', () => {
+  assert.deepEqual(PATIENTS_PER_SHIFT, { default: 5 });
+  for (const type of new Set(UNITS.map((u) => u.type))) assert.equal(PATIENTS_PER_SHIFT[type] ?? PATIENTS_PER_SHIFT.default, 5, type);
+  const picu = UNITS.find((u) => u.type === 'picu');
+  const s = new Shift({ unit: picu, specialty: 'picu', seed: 1 });
+  assert.equal(s.encounters.length, 5);
+  assert.equal(s.maxSplins, 3);
 });
 
 test('a wrong diagnosis or management costs one; a right case gives one back; a partial one changes nothing', () => {

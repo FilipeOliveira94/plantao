@@ -424,9 +424,15 @@ button.chip.splins:hover { background: color-mix(in srgb, var(--accent) 14%, var
 .chip.splins.fx-harmful { animation: splin-shake .5s ease-in-out 2, splin-flash 1s ease-out; }
 @keyframes splin-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 @keyframes splin-flash { 0%, 40% { background: var(--danger-soft); box-shadow: 0 0 0 3px var(--danger); } }
-.splin-note { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); margin: var(--sp-2) 0; }
+/* the case report's Splin note (P2-26): a rounded box, solid red for a loss, green for a gain, dashed when unchanged */
+.splin-note { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); margin: var(--sp-2) 0; padding: var(--sp-1) var(--sp-3);
+  border: 2px dashed var(--line-control); border-radius: var(--r-md); }
+.splin-note .splin-left { display: inline-flex; align-items: center; gap: var(--sp-1); margin-left: auto; }
+.splin-note.gain { border: 2px solid var(--success); background: var(--success-soft); }
+.splin-note.gain b { color: var(--success); }
+.splin-note.loss { border: 3px solid var(--danger); background: var(--surface-raised); }
 .splin-note.loss b { color: var(--danger-ink); }
-.splin-note.harmful { padding: var(--sp-1) var(--sp-2); border-radius: var(--r-md); background: var(--danger-soft); }
+.splin-note.harmful { background: var(--danger-soft); }
 .splin-note.harmful b { color: var(--ink); }
 .splin-out { font-weight: var(--fw-bold); }
 .walkout-note { padding: var(--sp-2) var(--sp-3); border-left: 4px solid var(--danger); border-radius: var(--r-md); background: var(--warning-soft); }

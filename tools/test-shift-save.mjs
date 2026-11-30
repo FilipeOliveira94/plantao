@@ -153,6 +153,16 @@ test('Splins and a walk-out survive a reload (P2-20)', () => {
   assert.equal(restoreShift(old), null);
 });
 
+test('a shift saved under the old rules (4 PICU patients, at least 3 Splins) still loads as saved (P2-26)', () => {
+  const picu = UNITS.find((u) => u.type === 'picu');
+  const s = new Shift({ unit: picu, specialty: 'picu', seed: 3 });
+  s.encounters = s.encounters.slice(0, 4);
+  s.maxSplins = 3; s.splins = 3; // max(3, round(4 × 3/5)) before this change
+  const back = reload(s);
+  assert.ok(back);
+  assert.deepEqual([back.shift.encounters.length, back.shift.maxSplins, back.shift.splins], [4, 3, 3]);
+});
+
 test('a worsened patient comes back worsened, with the same option order', () => {
   let s;
   for (let seed = 0; seed < 500 && !s; seed++) {

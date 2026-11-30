@@ -14,7 +14,7 @@ export { DETERIORATION_MARGIN, deteriorateAt } from './deterioration.js';
 // arrive within the first ARRIVAL_WINDOW (shown as 8 hours). Five patients keep a shift to about
 // 10 to 15 minutes of real play.
 export const ARRIVAL_WINDOW = 120;
-export const PATIENTS_PER_SHIFT = { default: 5, picu: 4 };
+export const PATIENTS_PER_SHIFT = { default: 5 }; // every unit type (P2-26: the PICU's 4 is gone)
 
 /** A seeded random stream. `rnd.state()` is the seed that continues it from here (a saved shift, P3-14). */
 export function mulberry32(seed) {
@@ -42,9 +42,9 @@ export const COMPLAINT_CHANCE = 0.5;
 
 // Splins (P2-20): the shift's lives. A wrong case or a patient who leaves unseen costs one, a right case gives one
 // back, and at 0 the unit coordinator takes over the shift (walkOut). Game balance, not a clinical claim.
-export const SPLIN_MIN = 3;
-/** Splins a shift of `patients` starts with (and can hold): max(3, round(patients × 3/5)). */
-export const splinsFor = (patients) => Math.max(SPLIN_MIN, Math.round((patients * 3) / 5));
+// Always 60% of the shift's patients, rounded, and at least 1 (P2-26): 5 patients give 3.
+/** Splins a shift of `patients` starts with (and can hold): max(1, round(patients × 0.6)). */
+export const splinsFor = (patients) => Math.max(1, Math.round((patients * 3) / 5));
 const splinExcusedText = (enc) => `Saída de ${enc.c.patient.name} atribuída ao imprevisto: nenhum Splin perdido.`;
 
 /** Wait after which a patient of this priority leaves unseen, or null when they never leave. */
