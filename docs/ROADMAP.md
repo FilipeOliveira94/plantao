@@ -134,9 +134,9 @@ Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94
 
 | Release | Theme | Issues |
 | --- | --- | --- |
-| [v0.2.0](https://github.com/FilipeOliveira94/plantao/milestone/1) | 2026-11-29 playtest fixes | P0-08, P1-14, P1-15, P2-13, P2-14, P2-15, P2-16, P3-12, P3-14 |
+| [v0.2.0](https://github.com/FilipeOliveira94/plantao/milestone/1) | 2026-11-29 playtest fixes | P0-08, P1-15, P2-13, P2-14, P2-15, P2-16, P3-12, P3-14 |
 | [v0.2.1](https://github.com/FilipeOliveira94/plantao/milestone/2) | Phone, rewards, lives and small fixes | P0-10, P2-17, P2-18, P2-20, P2-21, P2-22, P2-23, P2-24, P2-25, P2-26, P3-20, P4-07 |
-| [v0.3.0](https://github.com/FilipeOliveira94/plantao/milestone/3) | Keep the player | P3-03, P3-04, P3-05, P3-07, P3-09, P3-10, P3-11, P3-17, P3-18, P3-21 |
+| [v0.3.0](https://github.com/FilipeOliveira94/plantao/milestone/3) | Keep the player | P1-14, P3-03, P3-04, P3-05, P3-07, P3-09, P3-10, P3-11, P3-17, P3-18, P3-21 |
 | [v0.4.0](https://github.com/FilipeOliveira94/plantao/milestone/4) | New look and place | P2-19, P4-02, P4-03, P4-04 |
 | [v0.5.0](https://github.com/FilipeOliveira94/plantao/milestone/5) | Varied cases | P3-16, P6-01, P6-09 |
 | [v0.6.0](https://github.com/FilipeOliveira94/plantao/milestone/6) | Fair feedback and content | P1-16, P3-06, P3-19, P6-08 |
