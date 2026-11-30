@@ -60,6 +60,17 @@ for (let tries = 0; ; tries++) {
 }
 
 const browser = await chromium.launch();
+// The intro trailer (P4-07) plays on a first visit. Every run below starts as a player who has seen it, so it
+// reaches the menu as before; trailerRun opens its contexts with rawNewContext, without that mark.
+const TRAILER_SEEN = () => {
+  for (const k of ['plantao.save.v1.trailer', 'plantao.dev.save.v1.trailer']) {
+    try { localStorage.setItem(k, '1'); } catch { /* about:blank has no storage */ }
+  }
+};
+const rawNewContext = browser.newContext.bind(browser);
+const rawNewPage = browser.newPage.bind(browser);
+browser.newContext = async (opts) => { const c = await rawNewContext(opts); await c.addInitScript(TRAILER_SEEN); return c; };
+browser.newPage = async (opts) => { const p = await rawNewPage(opts); await p.addInitScript(TRAILER_SEEN); return p; };
 // A patient who worsened while waiting (P1-07) must be reassessed before the decision: examine the item as a
 // player would, then go back to the Decisão tab (the choices made there are kept). Any run can meet one.
 async function reassessIfNeeded(pg) {
@@ -1438,6 +1449,7 @@ try {
   await accessibility();
   await resumeAfterReload();
   await splinsRun();
+  await trailerRun();
   // PICU scene
   if (SHOTS) {
     await page.locator('.unit').last().click();
@@ -2359,3 +2371,65 @@ async function splinsRun() {
 
 if (errors.length) { console.error('Console errors:\n' + errors.join('\n')); process.exit(1); }
 console.log('E2E OK');
+
+// Intro trailer (P4-07): the first visit shows it and "Pular" ends it, a later visit goes straight to the menu,
+// "Ver trailer" replays it, a key or a tap ends it, the sound stops with it, and reduced motion shows a still.
+async function trailerRun() {
+  const vp = { width: 1366, height: 820 };
+  const ctx = await rawNewContext({ viewport: vp });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`trailer: ${e.message}`));
+  const overlay = p.locator('.trailer');
+  const state = () => p.evaluate(() => window.__plantao.trailer);
+  await p.goto(SITE);
+  await overlay.waitFor();
+  await p.waitForFunction(() => document.querySelector('.trailer-caption')?.textContent);
+  if (!await p.evaluate(() => document.getElementById('app').inert)) throw new Error('P4-07: the menu stays usable under the trailer');
+  if ((await state()).sounding) throw new Error('P4-07: the first visit tried to play sound before any gesture');
+  await overlay.getByRole('button', { name: 'Pular' }).click();
+  await overlay.waitFor({ state: 'detached' });
+  if (await p.evaluate(() => document.getElementById('app').inert)) throw new Error('P4-07: the menu stays inert after the trailer');
+  // a later visit
+  await p.reload();
+  await p.waitForSelector('.unit');
+  await p.waitForTimeout(300);
+  if (await overlay.count()) throw new Error('P4-07: a later visit showed the trailer again');
+  // replay from the menu; a key ends it, takes the sound with it and does not press the button again
+  const replay = p.getByRole('button', { name: /Ver trailer/ });
+  await replay.click();
+  await overlay.waitFor();
+  if (!(await state()).sounding) throw new Error('P4-07: the replay has no sound');
+  await p.keyboard.press('Space');
+  await overlay.waitFor({ state: 'detached' });
+  if ((await state()).sounding) throw new Error('P4-07: the sound kept going after the skip');
+  await p.waitForTimeout(300);
+  if (await overlay.count()) throw new Error('P4-07: the key that ended the trailer also started it again');
+  if (await p.evaluate(() => document.activeElement?.dataset.focus) !== 'trailer') throw new Error('P4-07: focus did not return to "Ver trailer"');
+  // a tap on the picture ends it, and does not reach the menu underneath
+  await replay.click();
+  await overlay.waitFor();
+  await p.locator('.trailer-canvas').click({ position: { x: 300, y: 420 } });
+  await overlay.waitFor({ state: 'detached' });
+  if (await p.locator('.unit.selected').count()) throw new Error('P4-07: the tap that ended the trailer selected a unit');
+  // left alone, it plays to the title and closes by itself
+  await replay.click();
+  await p.locator('.trailer-title').waitFor({ timeout: 16000 });
+  await overlay.waitFor({ state: 'detached', timeout: 8000 });
+  if ((await state()).sounding) throw new Error('P4-07: the sound kept going after the end');
+  await ctx.close();
+
+  // reduced motion: a still with the title and "Continuar"
+  const rctx = await rawNewContext({ viewport: vp, reducedMotion: 'reduce' });
+  const rp = await rctx.newPage();
+  rp.on('pageerror', (e) => errors.push(`trailer (reduced motion): ${e.message}`));
+  await rp.goto(SITE);
+  await rp.locator('.trailer.still .trailer-title').waitFor();
+  const frame = () => rp.evaluate(() => document.querySelector('.trailer-canvas').toDataURL());
+  const a = await frame();
+  await rp.waitForTimeout(400);
+  if (await frame() !== a) throw new Error('P4-07: the reduced-motion trailer still moves');
+  await rp.locator('.trailer').getByRole('button', { name: 'Continuar' }).click();
+  await rp.locator('.trailer').waitFor({ state: 'detached' });
+  await rctx.close();
+  console.log('✔ intro trailer: first visit, skip, later visit, replay, key, tap, end, reduced motion');
+}

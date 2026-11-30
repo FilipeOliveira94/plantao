@@ -725,3 +725,15 @@ kbd { font-family: var(--mono); font-size: var(--fs-xs); background: var(--surfa
 .changelog-entry h4 { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--fs-sm); }
 .changelog-entry ul { margin: 0; padding-left: 1.2em; }
 .changelog-entry li { margin: 2px 0; }
+
+/* ---------- intro trailer (P4-07, src/ui/trailer.js) ---------- */
+.trailer { position: fixed; inset: 0; z-index: 80; background: var(--surface); cursor: pointer; }
+.trailer.still { cursor: default; }
+.trailer-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.trailer-text { position: absolute; left: 0; right: 0; bottom: var(--sp-6); display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-4); pointer-events: none; }
+.trailer-caption:empty { display: none; }
+.trailer-caption { margin: 0; padding: var(--sp-2) var(--sp-4); border-radius: var(--r-pill); background: var(--label-scrim); color: var(--ink-inverse); font-size: var(--fs-md); font-weight: var(--fw-bold); text-align: center; }
+.trailer-title { padding: var(--sp-2) var(--sp-5); border-radius: var(--r-lg); background: var(--label-scrim); color: var(--ink-inverse); font-size: var(--fs-display); font-weight: var(--fw-heavy); animation: trailer-title-in 500ms ease-out both; }
+.trailer-title[hidden] { display: none; }
+@keyframes trailer-title-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.trailer-skip { position: absolute; top: var(--sp-4); right: var(--sp-4); }

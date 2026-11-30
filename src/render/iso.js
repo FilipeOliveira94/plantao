@@ -14,7 +14,7 @@ export function shade(hex, f) {
 }
 
 /** Drawing primitives shared by the room and the waiting room: projection, polygons, boxes and characters. */
-class IsoPainter {
+export class IsoPainter {
   constructor(canvas) {
     this.cv = canvas;
     this.g = canvas.getContext('2d');
@@ -59,6 +59,18 @@ class IsoPainter {
     this.poly(left, shade(color, 0.72), edge);
     this.poly(right, shade(color, 0.86), edge);
     this.poly(top, shade(color, opts.topLight ?? 1.08), edge);
+  }
+
+  /** The 8×7 room: checkered floor, the two back walls and their baseboard, in a unit palette. */
+  room(pal) {
+    for (let x = 0; x < 8; x++) for (let y = 0; y < 7; y++) {
+      const c = (x + y) % 2 ? pal.floor : shade(pal.floor, 0.95);
+      this.poly([[x, y, 0], [x + 1, y, 0], [x + 1, y + 1, 0], [x, y + 1, 0]], c, 'rgba(0,0,0,0.05)');
+    }
+    this.box(-0.25, -0.25, 0, 8.25, 0.25, 2.7, pal.wall, { topLight: 1.2 });
+    this.box(-0.25, 0, 0, 0.25, 7, 2.7, pal.wall, { topLight: 1.2 });
+    this.poly([[0, 0, 0], [8, 0, 0], [8, 0, 0.15], [0, 0, 0.15]], shade(pal.accent, 0.9));
+    this.poly([[0, 0, 0], [0, 7, 0], [0, 7, 0.15], [0, 0, 0.15]], shade(pal.accent, 0.75));
   }
 
   /** Blocky character. `carry` = infant held in arms. Returns the screen point just above the head. */
@@ -111,7 +123,8 @@ class IsoPainter {
     this.box(hx - 0.02, hy - 0.02, hip + torsoH + headH * 0.4, 0.34 * s, 0.06 * s, headH * 0.6, look.hair);
     if (longHair) this.box(hx + 0.3 * s - 0.01, hy - 0.02, sideZ, 0.05 * s, sideD, sideH, look.hair);
     if (bun) this.box(hx + 0.08 * s, hy - 0.06, hip + torsoH + headH * 0.75, 0.16 * s, 0.14 * s, 0.16 * s, look.hair);
-    // eyes
+    // eyes (none on a figure seen from behind, walking away: the intro trailer, P4-07)
+    if (look.back) return this.P(hx + 0.15 * s, hy + 0.14 * s, hip + torsoH + headH + 0.07 * s);
     const [ex, ey] = this.P(hx + 0.1 * s, hy + 0.28 * s, hip + torsoH + headH * 0.6);
     const [fx, fy] = this.P(hx + 0.22 * s, hy + 0.28 * s, hip + torsoH + headH * 0.6);
     g.fillStyle = '#1c1c1c';
@@ -140,10 +153,15 @@ export class IsoScene extends IsoPainter {
     this._lastBeep = 0;
     this.resize();
     // the canvas follows its grid row, which changes with the window and with the rows below it (waiting room, queue)
-    new ResizeObserver(() => this.resize()).observe(canvas);
-    const loop = (ts) => { this.frame(ts / 1000); requestAnimationFrame(loop); };
+    this.resizer = new ResizeObserver(() => this.resize());
+    this.resizer.observe(canvas);
+    this.stopped = false;
+    const loop = (ts) => { if (this.stopped) return; this.frame(ts / 1000); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
+
+  /** Ends the animation loop and stops following the canvas size (the intro trailer closes its scene, P4-07). */
+  stop() { this.stopped = true; this.resizer.disconnect(); }
 
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -186,17 +204,7 @@ export class IsoScene extends IsoPainter {
     this.hotspots.door = this.rectOf(0, 4.8, 0, 0, 1.2, 2.0);
     this.hotspots.computer = isUti ? this.rectOf(0.5, 1.3, 0, 0.6, 0.5, 1.3) : this.rectOf(4.6, 1.15, 0.75, 0.5, 0.45, 0.5);
 
-    // floor
-    for (let x = 0; x < 8; x++) for (let y = 0; y < 7; y++) {
-      const c = (x + y) % 2 ? pal.floor : shade(pal.floor, 0.95);
-      this.poly([[x, y, 0], [x + 1, y, 0], [x + 1, y + 1, 0], [x, y + 1, 0]], c, 'rgba(0,0,0,0.05)');
-    }
-    // back walls
-    this.box(-0.25, -0.25, 0, 8.25, 0.25, 2.7, pal.wall, { topLight: 1.2 });
-    this.box(-0.25, 0, 0, 0.25, 7, 2.7, pal.wall, { topLight: 1.2 });
-    // baseboard
-    this.poly([[0, 0, 0], [8, 0, 0], [8, 0, 0.15], [0, 0, 0.15]], shade(pal.accent, 0.9));
-    this.poly([[0, 0, 0], [0, 7, 0], [0, 7, 0.15], [0, 0, 0.15]], shade(pal.accent, 0.75));
+    this.room(pal);
     // window (wall y=0)
     this.poly([[5.2, 0, 1.1], [7.2, 0, 1.1], [7.2, 0, 2.2], [5.2, 0, 2.2]], '#cfe9f5', shade(pal.accent, 0.6));
     this.poly([[6.2, 0, 1.1], [6.25, 0, 1.1], [6.25, 0, 2.2], [6.2, 0, 2.2]], shade(pal.accent, 0.6));
