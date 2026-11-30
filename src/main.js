@@ -1471,7 +1471,7 @@ function paneFor(enc) {
     const asked = enc.log.filter((l) => l.kind === 'q');
     const latest = asked.at(-1);
     return [
-      // the sheet at full height hides the stage and its balloons (P2-18): the latest question and answer stay pinned here
+      // the latest question and answer stay pinned here, where the player picks the next one (P2-18, P2-21)
       latest ? h('div', { class: 'last-exchange' }, h('p', {}, h('b', {}, 'Você: '), latest.q), h('p', {}, h('b', {}, `${enc.speakerFor(latest.a).name}: `), enc.speakerFor(latest.a).text)) : null,
       asked.length ? h('details', { class: 'asked', open: askedOpen, ontoggle: (e) => { askedOpen = e.target.open; } },
         h('summary', { 'data-focus': 'asked' }, `Já perguntado (${asked.length})`),

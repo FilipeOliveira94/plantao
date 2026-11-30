@@ -1690,7 +1690,7 @@ async function phoneFixes() {
   await expectLast('second question, list scrolled down');
   await shots('2-latest-exchange');
   await handle.tap();
-  if (await last.isVisible()) fail('the latest exchange card stays with the stage in view');
+  await expectLast('half sheet, stage in view (P2-21)');
   await p.waitForTimeout(300);
   // the lines said while the stage was hidden come back sized for the stage, by their speakers
   check(await balloons(), 'after the full sheet');
@@ -1755,9 +1755,24 @@ async function phoneFixes() {
     await d.getByRole('tab', { name: /^Anamnese/ }).click();
     if (await d.locator('.pane .opt .cost').first().isVisible()) throw new Error('P2-18 desktop: cost tags show with a mouse');
     if (!await d.locator('.footer-actions [data-step=decide]').isVisible()) throw new Error('P2-18 desktop: the footer decision button is gone');
+    // P2-21: the answer shows inside the chart, where the player clicked, and stays in the pane's visible box when the list scrolls
+    for (let i = 0; i < 2; i++) await d.locator('.pane .opts .opt').first().click();
+    await d.locator('.pane').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const dl = await d.evaluate(() => {
+      const e = window.__plantao.shift.current; const l = e.log.filter((x) => x.kind === 'q').at(-1);
+      const card = document.querySelector('.chart .pane .last-exchange'); const pane = card?.closest('.pane');
+      if (!card) return null;
+      const c = card.getBoundingClientRect(); const v = pane.getBoundingClientRect();
+      return { text: card.textContent, q: l.q, a: e.speakerFor(l.a).text, inside: c.height > 0 && c.top >= v.top - 1 && c.bottom <= v.bottom + 1, scrolled: pane.scrollTop > 0 };
+    });
+    if (!dl) throw new Error('P2-21 desktop: no latest exchange in the chart');
+    if (!dl.text.includes(dl.q) || !dl.text.includes(dl.a)) throw new Error(`P2-21 desktop: the chart shows "${dl.text}", expected ${dl.q} / ${dl.a}`);
+    if (!dl.scrolled) throw new Error('P2-21 desktop: the pane did not scroll, so the pinned card was not tested');
+    if (!dl.inside) throw new Error(`P2-21 desktop: the latest exchange leaves the pane's visible box (scrolled: ${dl.scrolled})`);
+    if (SHOTS) await d.screenshot({ path: `${SHOTS}/p2-21-desktop-latest-exchange.png` });
     await dctx.close();
   }
-  console.log('✔ phone fixes (Pixel 7): start button after a unit tap, Voltar/Escape/back gesture on Conquistas, Como jogar and Carreira, cost tags without hover, no footer decision button, latest exchange with the full sheet, balloons on their sides and still');
+  console.log('✔ phone fixes (Pixel 7): start button after a unit tap, Voltar/Escape/back gesture on Conquistas, Como jogar and Carreira, cost tags without hover, no footer decision button, latest exchange with the full and half sheet and on desktop (P2-21), balloons on their sides and still');
 }
 
 // The start button after a unit pick on desktop too (P2-22): a short window scrolls it into view, at once under
