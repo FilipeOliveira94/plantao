@@ -11,8 +11,9 @@ const CAPTIONS = {
   consult: 'Cada consulta conta.',
   cpr: 'E às vezes, tudo para.',
 };
-// keys that never end it on their own: modifiers pressed as part of a shortcut
+// keys that never end it: modifiers, and function keys (reload, full screen, developer tools)
 const IGNORED_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
+const ignored = (e) => IGNORED_KEYS.has(e.key) || e.ctrlKey || e.metaKey || e.altKey || /^F\d{1,2}$/.test(e.key);
 
 let current = null;
 
@@ -35,12 +36,21 @@ export function playTrailer({ behind, still, sound, onClose }) {
   // a tap on the picture ends it (a click, not a pointerdown, so the tap never reaches the menu underneath)
   root.addEventListener('click', (e) => { if (!still && e.target !== skip) close(); });
   const onKey = (e) => {
-    if (IGNORED_KEYS.has(e.key)) return;
-    // the key is used up here: a Space or Enter must not also press the menu button that gets the focus back
+    if (ignored(e)) return;
     e.preventDefault(); e.stopPropagation();
+    // Tab keeps the focus on the only button instead of ending it (screen readers move with Tab)
+    if (e.key === 'Tab') { skip.focus({ preventScroll: true }); return; }
+    // the key is used up here: its keyup must not press the menu button that gets the focus back (Firefox clicks a
+    // button on a Space keyup)
+    const eat = (u) => { if (u.key === e.key) { u.preventDefault(); u.stopPropagation(); document.removeEventListener('keyup', eat, true); } };
+    document.addEventListener('keyup', eat, true);
+    setTimeout(() => document.removeEventListener('keyup', eat, true), 1000);
     close();
   };
+  // a hidden tab pauses the picture but not the sound: end it there
+  const onHide = () => { if (document.hidden) close(); };
   document.addEventListener('keydown', onKey, true);
+  document.addEventListener('visibilitychange', onHide);
   behind.inert = true;
   document.body.append(root);
 
@@ -59,6 +69,7 @@ export function playTrailer({ behind, still, sound, onClose }) {
     scene.stop();
     trailerSound.stop();
     document.removeEventListener('keydown', onKey, true);
+    document.removeEventListener('visibilitychange', onHide);
     root.remove();
     behind.inert = false;
     onClose?.();
