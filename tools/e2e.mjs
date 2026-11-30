@@ -2405,6 +2405,14 @@ async function trailerRun() {
   await p.waitForTimeout(300);
   if (await overlay.count()) throw new Error('P4-07: the key that ended the trailer also started it again');
   if (await p.evaluate(() => document.activeElement?.dataset.focus) !== 'trailer') throw new Error('P4-07: focus did not return to "Ver trailer"');
+  // Enter held down on "Pular": its auto-repeat must not press "Ver trailer" again
+  await replay.click();
+  await overlay.waitFor();
+  await p.keyboard.down('Enter');
+  await p.keyboard.down('Enter');
+  await p.keyboard.up('Enter');
+  await p.waitForTimeout(300);
+  if (await overlay.count()) throw new Error('P4-07: a held Enter started the trailer again');
   // a tap on the picture ends it, and does not reach the menu underneath
   await replay.click();
   await overlay.waitFor();
