@@ -3,6 +3,7 @@
 import { UNITS } from '../data/catalog.js';
 import { CASES } from '../data/cases/index.js';
 import { satisfactionXp } from './shift.js';
+import { worsenedCase } from './deterioration.js';
 import { BUILD } from '../build-info.js';
 import { validSnapshot } from './shift-save.js';
 import { latestVersion, VERSION_RE } from './changelog.js';
@@ -12,8 +13,11 @@ import { latestVersion, VERSION_RE } from './changelog.js';
 export const saveKey = (channel) => (channel === 'dev' ? 'plantao.dev.save.v1' : 'plantao.save.v1');
 const KEY = saveKey(BUILD.channel);
 const APP = 'plantao';
-export const SAVE_VERSION = 5;
-export const MAX_IMPORT_BYTES = 64 * 1024;
+export const SAVE_VERSION = 6;
+// a full save with HISTORY_MAX shifts stays well under this (tools/test-history.mjs checks a worst case)
+export const MAX_IMPORT_BYTES = 128 * 1024;
+// the shift history (P3-20) keeps the last this many finished shifts, newest first
+export const HISTORY_MAX = 50;
 
 const MAX_COUNT = 10_000_000;
 const MAX_CASES = 500;
@@ -23,6 +27,12 @@ const CASE_ID = /^[a-z0-9-]{1,64}$/;
 const UF = /^[A-Z]{2}$/;
 const KNOWN_CASES = new Set(CASES.map((c) => c.id));
 const KNOWN_UFS = new Set(UNITS.map((u) => u.uf));
+const KNOWN_UNITS = new Set(UNITS.map((u) => u.id));
+const OPTION_ID = /^[a-z0-9_-]{1,64}$/;
+const SPEC_ID = /^[a-z0-9_-]{1,32}$/;
+// cases one history entry may hold: a shift has up to 5 patients today (PATIENTS_PER_SHIFT). A full history at this
+// size still imports as a pasted code, which is a third larger than the JSON (tools/test-history.mjs)
+export const MAX_SHIFT_CASES = 8;
 // guided first shift (P2-04): null until the player finishes ('done') or skips ('skipped') it
 const TUTORIAL_STATES = ['done', 'skipped'];
 
@@ -83,6 +93,8 @@ const fresh = () => ({
   // the newest changelog version the player has seen in "Novidades" (P0-10). A new player starts up to date;
   // a save from before the field reads as null (normalize), so the menu marks "Novidades" once.
   seenChangelog: latestVersion(),
+  // the last HISTORY_MAX finished shifts, newest first (P3-20); see recordShift for an entry's fields
+  history: [],
 });
 
 // MIGRATIONS[n] turns a version-n save into version n+1. A schema change bumps SAVE_VERSION and adds one entry.
@@ -96,6 +108,8 @@ const MIGRATIONS = {
   3: (s) => ({ ...s, version: 4, careerNotice: legacyNotice(s.xp) }),
   // v5 adds the shift in progress (P3-14)
   4: (s) => ({ ...s, version: 5, activeShift: null }),
+  // v6 adds the shift history (P3-20); older saves start with none
+  5: (s) => ({ ...s, version: 6, history: [] }),
 };
 
 function legacyNotice(xp) {
@@ -182,9 +196,43 @@ function normalize(raw, strict) {
     if (v === null || (typeof v === 'string' && VERSION_RE.test(v))) out.seenChangelog = v;
     else bad('seenChangelog');
   }
+  if (has('history')) {
+    if (Array.isArray(raw.history) && raw.history.length <= HISTORY_MAX) {
+      for (const e of raw.history) {
+        const entry = historyEntry(e);
+        if (entry === undefined) bad('history');
+        else if (entry) out.history.push(entry);
+      }
+    } else bad('history');
+  }
   // a stored shift in progress is kept only when it restores cleanly; an imported one is ignored (strict mode is import)
   if (!strict && has('activeShift') && validSnapshot(raw.activeShift)) out.activeShift = raw.activeShift;
   return out;
+}
+
+const isScore = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+const isId = (v, re) => typeof v === 'string' && re.test(v);
+const optId = (v) => v === null || isId(v, OPTION_ID);
+
+/** One case of a history entry: the checked copy, null when its case left the game, undefined when malformed. */
+function historyCase(c) {
+  if (!isObj(c) || !isId(c.id, CASE_ID) || !optId(c.dx) || !optId(c.cd) || !isScore(c.stars, 3) || !isCount(c.pts)
+    || !isScore(c.unn, 1000) || !['dxOk', 'cdOk', 'harm', 'det'].every((k) => typeof c[k] === 'boolean')) return undefined;
+  if (!KNOWN_CASES.has(c.id)) return null;
+  return { id: c.id, dx: c.dx, cd: c.cd, stars: c.stars, pts: c.pts, dxOk: c.dxOk, cdOk: c.cdOk, harm: c.harm, unn: c.unn, det: c.det };
+}
+
+/** One shift of the history: the checked copy, null when its unit left the game, undefined when malformed. */
+function historyEntry(e) {
+  if (!isObj(e) || typeof e.at !== 'string' || e.at.length > 40 || Number.isNaN(Date.parse(e.at)) || !isId(e.unit, CASE_ID)
+    || !isId(e.spec, SPEC_ID) || !isCount(e.clock) || !['seen', 'unseen', 'left'].every((k) => isScore(e[k], 100))
+    || !isScore(e.sat, 100) || !isCount(e.xp) || !isCount(e.bonus) || typeof e.out !== 'boolean'
+    || !Array.isArray(e.cases) || e.cases.length > MAX_SHIFT_CASES) return undefined;
+  const cases = e.cases.map(historyCase);
+  if (cases.includes(undefined)) return undefined;
+  if (!KNOWN_UNITS.has(e.unit)) return null;
+  return { at: e.at, unit: e.unit, spec: e.spec, clock: e.clock, seen: e.seen, unseen: e.unseen, left: e.left, sat: e.sat,
+    xp: e.xp, bonus: e.bonus, out: e.out, cases: cases.filter(Boolean) };
 }
 
 /** Runs the migration chain. Throws SaveError for a version this game cannot read. */
@@ -380,4 +428,29 @@ export function applyShift(state, shift) {
   const bonus = walkedOut ? 0 : Math.max(0, resultsBonus + 10 * rs.filter((r) => r.stars === 3).length - unseenPenalty + satisfactionBonus);
   state.xp += bonus;
   return { earned, blocked, bonus, walkedOut, seen, resolved, resultsBonus, unseen, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus };
+}
+
+/** A history case's data as the player saw it: the worsened version when the patient worsened while waiting (P1-07). */
+export function historyCaseData(hc) {
+  const base = CASES.find((c) => c.id === hc.id);
+  return (hc.det && worsenedCase(base)) || base;
+}
+
+/**
+ * Adds a finished shift to the history (P3-20), newest first, keeping the last HISTORY_MAX. `closing` is what
+ * applyShift returned. Case and option ids are stored, not labels: the history screen reads the labels from the data.
+ */
+export function recordShift(state, shift, closing, now = new Date()) {
+  const cases = shift.results.map(({ enc, result: r }) => ({
+    id: enc.base.id, dx: r.chosen?.dx ?? null, cd: r.chosen?.cd ?? null, stars: r.stars, pts: r.points,
+    dxOk: !!r.dxOk, cdOk: !!r.cdOk, harm: !!r.harmful, unn: r.unnecessaryCount ?? 0, det: !!r.deteriorated,
+  }));
+  const entry = {
+    at: now.toISOString(), unit: shift.unit.id, spec: shift.specialty, clock: Math.round(shift.clock),
+    seen: closing.seen, unseen: closing.unseen, left: shift.encounters.filter((e) => e.status === 'left').length,
+    sat: closing.satisfaction, xp: cases.reduce((s, c) => s + c.pts, 0) + closing.bonus, bonus: closing.bonus,
+    out: !!closing.walkedOut, cases,
+  };
+  state.history = [entry, ...(state.history ?? [])].slice(0, HISTORY_MAX);
+  return entry;
 }
