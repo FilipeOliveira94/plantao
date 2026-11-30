@@ -725,3 +725,14 @@ kbd { font-family: var(--mono); font-size: var(--fs-xs); background: var(--surfa
 .changelog-entry h4 { margin: var(--sp-2) 0 var(--sp-1); font-size: var(--fs-sm); }
 .changelog-entry ul { margin: 0; padding-left: 1.2em; }
 .changelog-entry li { margin: 2px 0; }
+
+/* Shift history (P3-20) */
+.history, .history-cases { list-style: none; padding: 0; margin: var(--sp-3) 0 0; display: grid; gap: var(--sp-2); }
+.history-row { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--card); border: 2px solid var(--line); border-radius: var(--r-md); padding: var(--sp-3); cursor: pointer; }
+.history-row:hover, .history-row:focus-visible { border-color: var(--ink); }
+.history-head { display: flex; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
+.history-stats { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
+.history-out { color: var(--danger-ink); margin-top: 4px; }
+.history-case { border: 2px solid var(--line); border-radius: var(--r-md); padding: var(--sp-3); }
+.history-case p { margin: 4px 0; }
+.history-empty { margin-top: var(--sp-3); }

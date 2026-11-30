@@ -6,6 +6,7 @@ import { fromStored, exportSave, encodeCode, parseImport, saveKey, SAVE_VERSION,
 import { Shift } from '../src/game/shift.js';
 import { snapshotShift } from '../src/game/shift-save.js';
 import { UNITS } from '../src/data/catalog.js';
+import { CASES } from '../src/data/cases/index.js';
 import { latestVersion } from '../src/game/changelog.js';
 
 const V1 = {
@@ -19,7 +20,7 @@ test('a v1 save (no version) migrates and keeps every field', () => {
   assert.equal(s.version, SAVE_VERSION);
   // v3 (P2-04): someone who already played a shift is not offered the guided first shift;
   // v4 (P3-12): 1234 XP was Residente R2 (level 3) on the old ladder, so the career notice is due
-  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', careerNotice: 3, activeShift: null, seenChangelog: null, version: undefined });
+  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', careerNotice: 3, activeShift: null, seenChangelog: null, history: [], version: undefined });
 });
 
 test('v3 → v4 keeps the XP and records the old level for the career notice (P3-12)', () => {
@@ -214,9 +215,8 @@ const snapshot = () => {
 };
 
 test('v4 → v5 adds an empty shift in progress and keeps the rest', () => {
-  assert.equal(SAVE_VERSION, 5);
   const s = fromStored(JSON.stringify({ ...V1, version: 4, tutorial: 'done', careerNotice: 2 }));
-  assert.equal(s.version, 5);
+  assert.equal(s.version, SAVE_VERSION);
   assert.equal(s.careerNotice, 2);
   assert.equal(s.activeShift, null);
   assert.equal(s.xp, 1234);
@@ -254,7 +254,6 @@ test('the "Novidades" mark (P0-10): a new player starts up to date, an older sav
   assert.equal(fromStored(JSON.stringify(V1)).seenChangelog, null, 'a save from before the field');
   const seen = fromStored(JSON.stringify({ ...V1, version: SAVE_VERSION, seenChangelog: 'v0.1.0' }));
   assert.equal(seen.seenChangelog, 'v0.1.0');
-  assert.equal(SAVE_VERSION, 5, 'an optional field, no schema bump');
   const back = parseImport(exportSave(seen));
   assert.ok(back.ok);
   assert.equal(back.state.seenChangelog, 'v0.1.0');
@@ -262,4 +261,43 @@ test('the "Novidades" mark (P0-10): a new player starts up to date, an older sav
     assert.equal(fromStored(JSON.stringify({ ...V1, version: SAVE_VERSION, seenChangelog: bad })).seenChangelog, null, `load drops ${JSON.stringify(bad)}`);
     assert.equal(parseImport(exported({ seenChangelog: bad })).ok, false, `import rejects ${JSON.stringify(bad)}`);
   }
+});
+
+// the shift history (P3-20)
+const HC = { id: CASES[0].id, dx: CASES[0].diagnosis.options[0].id, cd: CASES[0].conduct.options[0].id, stars: 2, pts: 150, dxOk: true, cdOk: false, harm: false, unn: 0, det: false };
+const ENTRY = { at: '2026-11-30T12:00:00.000Z', unit: UNITS[0].id, spec: 'internal-medicine', clock: 720, seen: 1, unseen: 4, left: 1, sat: 80, xp: 150, bonus: 0, out: false, cases: [HC] };
+
+test('v5 → v6 starts an empty shift history; a v6 save is not migrated again', () => {
+  assert.equal(SAVE_VERSION, 6);
+  assert.deepEqual(fromStored(JSON.stringify({ ...V1, version: 5, history: [ENTRY] })).history, []);
+  assert.deepEqual(fromStored(JSON.stringify({ ...V1, version: 5 })).history, []);
+  assert.deepEqual(fromStored(JSON.stringify({ ...V1, version: 6, history: [ENTRY] })).history, [ENTRY]);
+  assert.deepEqual(fromStored(null).history, []);
+});
+
+test('a bad history entry is dropped on load and rejected on import; the rest of the save is kept', () => {
+  const v6 = (history) => fromStored(JSON.stringify({ ...V1, version: 6, history }));
+  const bads = [{ ...ENTRY, sat: 101 }, { ...ENTRY, at: 'yesterday' }, { ...ENTRY, cases: [{ ...HC, stars: 4 }] }, { ...ENTRY, out: 'no' }, 7, null];
+  for (const bad of bads) {
+    const s = v6([ENTRY, bad]);
+    assert.deepEqual(s.history, [ENTRY]);
+    assert.equal(s.xp, 1234);
+    assert.equal(parseImport(exported({ history: [ENTRY, bad] })).ok, false);
+  }
+  // not an array: an empty history on load, a rejected import
+  for (const bad of [{}, 'x', 3]) {
+    assert.deepEqual(v6(bad).history, []);
+    assert.equal(v6(bad).xp, 1234);
+    assert.equal(parseImport(exported({ history: bad })).ok, false);
+  }
+});
+
+test('history entries for content that left the game are dropped without rejecting the import', () => {
+  const goneCase = { ...ENTRY, cases: [HC, { ...HC, id: 'gone-case' }] };
+  const goneUnit = { ...ENTRY, unit: 'gone-unit' };
+  const s = fromStored(JSON.stringify({ ...V1, version: 6, history: [goneCase, goneUnit] }));
+  assert.deepEqual(s.history, [ENTRY]);
+  const r = parseImport(exported({ history: [goneCase, goneUnit] }));
+  assert.ok(r.ok, r.error);
+  assert.deepEqual(r.state.history, [ENTRY]);
 });
