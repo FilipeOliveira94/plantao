@@ -1452,6 +1452,19 @@ try {
 }
 
 // Phone and tablet layout (P2-10): in their own touch contexts, so the desktop runs above stay as they are.
+// A one-finger swipe of dy pixels from the middle of the element, as real touch events (they make pointer events too).
+async function swipe(p, locator, dy) {
+  const b = await locator.boundingBox();
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  const cdp = await p.context().newCDPSession(p);
+  const touch = (type, ty) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: ty }] });
+  await touch('touchStart', y);
+  for (let i = 1; i <= 5; i++) await touch('touchMove', y + (dy * i) / 5);
+  await touch('touchEnd');
+  await cdp.detach();
+  await p.waitForTimeout(100);
+}
+
 async function phoneAndTablet() {
   const sizes = [
     { name: 'phone', width: 390, height: 844, phone: true },
@@ -1540,6 +1553,22 @@ async function phoneAndTablet() {
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/p2-10-${vp.name}-full.png` });
     await handle.tap();
     if (await handle.getAttribute('aria-expanded') !== 'false') fail('the handle does not report the half sheet');
+    // P2-25: the handle reads as a button (no drag grip), and a swipe on it works too: up expands, down collapses
+    if (await handle.locator('.grip').count()) fail('the handle still shows a drag grip');
+    await swipe(p, handle, -60);
+    if (await handle.getAttribute('aria-expanded') !== 'true') fail('a swipe up on the handle does not expand the sheet');
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/p2-25-${vp.name}-swiped-up.png` });
+    await swipe(p, handle, 60);
+    if (await handle.getAttribute('aria-expanded') !== 'false') fail('a swipe down on the handle does not collapse the sheet');
+    await swipe(p, handle, 60); // already half: stays half
+    if (await handle.getAttribute('aria-expanded') !== 'false') fail('a swipe down on the half sheet changes it');
+    // a tap still toggles after a swipe; Chrome sends no click for a touch within ~300 ms of the last one, so pause first
+    await p.waitForTimeout(800);
+    await handle.tap();
+    if (!await p.waitForFunction(() => document.querySelector('.sheet-handle').getAttribute('aria-expanded') === 'true', null, { timeout: 2000 }).catch(() => false)) fail('a tap after a swipe does not expand the sheet');
+    await handle.tap();
+    await p.waitForFunction(() => document.querySelector('.sheet-handle').getAttribute('aria-expanded') === 'false', null, { timeout: 2000 });
+    if (SHOTS) await handle.screenshot({ path: `${SHOTS}/p2-25-${vp.name}-handle.png` });
     }
     // the hotspots follow the canvas after the resize: the patient hotspot opens the region menu
     await p.waitForTimeout(200);
@@ -1563,7 +1592,7 @@ async function phoneAndTablet() {
     }
     await ctx.close();
   }
-  console.log('✔ phone, tablet and landscape: fits the viewport, stage above the chart sheet, 44px targets, sheet handle, waiting button, hotspots after resize, coach clear of the controls');
+  console.log('✔ phone, tablet and landscape: fits the viewport, stage above the chart sheet, 44px targets, sheet handle (tap and swipe), waiting button, hotspots after resize, coach clear of the controls');
 }
 
 // Phone playtest fixes (P2-18), on Playwright's Pixel 7 profile: the start button after a unit tap, a way back from
