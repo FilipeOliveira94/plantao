@@ -179,3 +179,15 @@ test('the deploy smoke check still matches what each build writes', () => {
   assert.ok(wf.includes(`grep -q "channel: 'release'"`), 'release check');
   assert.ok(wf.includes('grep -q "\\"commit\\":\\"$DEV_COMMIT\\""'), 'dev check');
 });
+
+// P2-24: iOS Safari paints a <button> with no color of its own in the system blue, and turns numbers that look
+// like phone numbers, dates or addresses into blue links. Buttons inherit the text color, and detection is off.
+test('iOS keeps the design colors: buttons inherit color and format detection is off', () => {
+  const css = read('styles.css');
+  const rule = css.match(/^button\s*\{([^}]*)\}/m);
+  assert.ok(rule, 'styles.css has a bare button rule');
+  assert.match(rule[1], /(^|;)\s*color:\s*inherit\s*(;|$)/, 'button sets color: inherit');
+  const meta = read('index.html').match(/<meta\s+name="format-detection"\s+content="([^"]*)"/);
+  assert.ok(meta, 'index.html carries the format-detection meta');
+  for (const kind of ['telephone', 'date', 'address', 'email']) assert.match(meta[1], new RegExp(`\\b${kind}=no\\b`), `${kind}=no`);
+});

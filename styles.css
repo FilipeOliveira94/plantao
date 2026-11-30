@@ -139,7 +139,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { background: var(--surface); color: var(--ink); font-family: var(--font); font-size: var(--fs-base); line-height: 1.45; }
-button { font: inherit; cursor: pointer; }
+button { font: inherit; color: inherit; cursor: pointer; }
 /* keyboard focus (P2-11): one ring for every control; the next-step outline (P2-01) is thinner and in the accent */
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
