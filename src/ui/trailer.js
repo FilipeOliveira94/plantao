@@ -1,10 +1,12 @@
 // The intro trailer (P4-07) as a full-screen overlay over the menu: the canvas, one caption per shot, the title,
 // and "Pular". Any key or a tap on the picture also ends it. On the first visit it opens on a start screen whose
-// button starts it: browsers play sound only after a gesture, and the trailer must have its sound. Under reduced motion it is a still of the last shot
-// with the title and "Continuar", silent, and it stays until the player closes it.
+// button starts it: browsers play sound only after a gesture, and the trailer must have its sound. Under reduced
+// motion it is a still of the last shot with the title and "Continuar", silent, and it stays until the player
+// closes it.
 import { h } from './dom.js';
 import { Trailer } from '../render/trailer.js';
 import { trailerSound } from '../audio/trailer.js';
+import { sfx } from '../audio/sfx.js';
 
 const CAPTIONS = {
   arrival: '07h. Começa o plantão.',
@@ -37,7 +39,7 @@ export function playTrailer({ behind, still, start, onClose }) {
   const watch = h('button', { type: 'button', class: 'btn primary trailer-play', onclick: () => begin() }, '▶ Assistir ao trailer');
   const startCard = waiting ? h('div', { class: 'trailer-start' },
     h('div', { class: 'trailer-title' }, h('span', { 'aria-hidden': 'true' }, '🩺 '), 'Plantão'),
-    h('p', { class: 'trailer-lead' }, 'Um plantão em poucos segundos. Com som.'),
+    h('p', { class: 'trailer-lead' }, sfx.muted ? 'Um plantão em poucos segundos.' : 'Um plantão em poucos segundos. Com som.'),
     watch) : null;
   const root = h('div', { class: `trailer${still ? ' still' : ''}${waiting ? ' is-waiting' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Trailer do Plantão' },
     canvas, h('div', { class: 'trailer-text' }, title, caption), startCard, skip);
@@ -46,6 +48,8 @@ export function playTrailer({ behind, still, start, onClose }) {
   root.addEventListener('click', (e) => { if (!still && !waiting && !e.target.closest('button')) close(); });
   const onKey = (e) => {
     if (ignored(e)) return;
+    // auto-repeat of a key already down (an Enter held on the start button) never ends it
+    if (e.repeat) { e.preventDefault(); e.stopPropagation(); return; }
     // on the start screen the keys work the buttons as usual; Escape skips
     if (waiting && e.key !== 'Escape') return;
     e.preventDefault(); e.stopPropagation();
@@ -65,7 +69,7 @@ export function playTrailer({ behind, still, start, onClose }) {
     close();
   };
   // a hidden tab pauses the picture but not the sound: end it there
-  const onHide = () => { if (document.hidden) close(); };
+  const onHide = () => { if (document.hidden && !waiting) close(); };
   document.addEventListener('keydown', onKey, true);
   document.addEventListener('visibilitychange', onHide);
   behind.inert = true;

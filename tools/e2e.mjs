@@ -2395,8 +2395,13 @@ async function trailerRun() {
   // a first visit that watches: the button starts the picture and the sound; a key then ends it
   await p.evaluate(() => localStorage.removeItem(`${window.__plantao.saveKey}.trailer`));
   await p.reload();
-  await watch.click();
+  // started with Enter held down: its auto-repeat does not end the trailer it started
+  await watch.focus();
+  await p.keyboard.down('Enter');
+  await p.keyboard.down('Enter');
+  await p.keyboard.up('Enter');
   await p.waitForFunction(() => document.querySelector('.trailer-caption')?.textContent);
+  if (!await overlay.count()) throw new Error('P4-07: a held Enter on the start button ended the trailer');
   if (!(await state()).sounding) throw new Error('P4-07: "Assistir ao trailer" started no sound');
   await p.keyboard.press('Escape');
   await overlay.waitFor({ state: 'detached' });
