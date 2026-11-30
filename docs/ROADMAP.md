@@ -124,6 +124,9 @@ Playtest on an iPhone, and Filipe's release planning. Each item was checked agai
 | "Expandir ficha" invites a drag but only takes a tap | New: P2-25. |
 | Randomized cases built from the same cases, before v1.0 | New: P6-09. AI-generated cases (P7-05) move after v1.0. |
 | Age rating, lawyer and physician checks in v1.0 | P0-07 moves to v1.0.0; new: P0-11 (lawyer) and P6-10 (physician review). |
+| The first UBS shift had 4 patients, though the Splins help promised at least 3 of 5 | New: P2-26 (5 patients in every unit, Splins always 60%) and P3-21 (more cases: the UBS internal-medicine pool has 4 new cases plus a follow-up that waits for a completed case). |
+| The Splins text ("3/5 do número de pacientes, no mínimo 3") | P2-26: "sempre 60% do total de pacientes; no plantão padrão de 5 pacientes, são 3". |
+| A lost Splin is hard to spot on the report | P2-26: a rounded border on the report's Splin note, red for a loss and green for a gain. |
 
 ## Releases
 
@@ -132,8 +135,8 @@ Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94
 | Release | Theme | Issues |
 | --- | --- | --- |
 | [v0.2.0](https://github.com/FilipeOliveira94/plantao/milestone/1) | 2026-11-29 playtest fixes | P0-08, P1-14, P1-15, P2-13, P2-14, P2-15, P2-16, P3-12, P3-14 |
-| [v0.2.1](https://github.com/FilipeOliveira94/plantao/milestone/2) | Phone, rewards, lives and small fixes | P0-10, P2-17, P2-18, P2-20, P2-21, P2-22, P2-23, P2-24, P2-25, P3-20, P4-07 |
-| [v0.3.0](https://github.com/FilipeOliveira94/plantao/milestone/3) | Keep the player | P3-03, P3-04, P3-05, P3-07, P3-09, P3-10, P3-11, P3-17, P3-18 |
+| [v0.2.1](https://github.com/FilipeOliveira94/plantao/milestone/2) | Phone, rewards, lives and small fixes | P0-10, P2-17, P2-18, P2-20, P2-21, P2-22, P2-23, P2-24, P2-25, P2-26, P3-20, P4-07 |
+| [v0.3.0](https://github.com/FilipeOliveira94/plantao/milestone/3) | Keep the player | P3-03, P3-04, P3-05, P3-07, P3-09, P3-10, P3-11, P3-17, P3-18, P3-21 |
 | [v0.4.0](https://github.com/FilipeOliveira94/plantao/milestone/4) | New look and place | P2-19, P4-02, P4-03, P4-04 |
 | [v0.5.0](https://github.com/FilipeOliveira94/plantao/milestone/5) | Varied cases | P3-16, P6-01, P6-09 |
 | [v0.6.0](https://github.com/FilipeOliveira94/plantao/milestone/6) | Fair feedback and content | P1-16, P3-06, P3-19, P6-08 |
@@ -215,6 +218,7 @@ Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94
 | [P2-23](https://github.com/FilipeOliveira94/plantao/issues/176) | No sound on iPhone | Effects and music play on iPhone after the first tap: the audio context is created and resumed inside the gesture, and the silent switch is handled where Safari allows it. | Lo/- | Sm/- | none |
 | [P2-24](https://github.com/FilipeOliveira94/plantao/issues/177) | Blue text on iPhone | `button` inherits its color and the page turns off format detection, so iOS keeps the design colors. | Lo/- | Sm/- | none |
 | [P2-25](https://github.com/FilipeOliveira94/plantao/issues/178) | "Expandir ficha" reads as a tap, and a swipe works too | The sheet handle looks like a button to tap, and a swipe up or down on it also expands or collapses the sheet. | Lo/- | Sm/- | none |
+| [P2-26](https://github.com/FilipeOliveira94/plantao/issues/191) | Five patients per shift, Splins at 60%, and a clearer Splin on the report | Every unit plays 5 patients (the PICU's 4 is gone). Splins are always 60% of the shift's patients, rounded, at least 1 (no minimum of 3); the help reads "sempre 60% do total de pacientes; no plantão padrão de 5 pacientes, são 3". The report's Splin note gets a rounded border, and a loss looks different from a gain. No new cases (P3-21). | Lo/- | Sm/- | none |
 
 ## P3: Progress and reasons to come back
 
@@ -240,6 +244,7 @@ Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94
 | [P3-18](https://github.com/FilipeOliveira94/plantao/issues/110) | Requested features page | "Sugestões" from the menu: requested and planned features with their status, from a data file in the repo, and a button that opens a prefilled GitHub issue. A form without a GitHub account is P5-06. | Lo/- | Sm/- | none |
 | [P3-19](https://github.com/FilipeOliveira94/plantao/issues/120) | Comments on every option | Every diagnosis and management option, the correct one included, gets a short pt-BR comment on why it is right or wrong for this case, pointing to what the case shows or to its references. The feedback screen lists every option with its comment and marks the correct one and the one chosen. `validate-cases` checks every option has one. One PR per specialty; cases stay "pending". The plan decides with Filipe whether P3-06 closes as covered. | Hi/- | Md/- | P1-10 |
 | [P3-20](https://github.com/FilipeOliveira94/plantao/issues/149) | Shift history | "Histórico de plantões": one row per finished shift (date, unit, seen and unseen, stars, XP, satisfaction), opening to its cases. The save keeps the last N shifts, with a migration. | Med/- | Md/- | P3-01 |
+| [P3-21](https://github.com/FilipeOliveira94/plantao/issues/192) | Four more cases per specialty | 12 new cases, 4 per specialty, following `docs/MEDICAL-CONTENT.md` and added to `docs/REVIEW-STATUS.md` as pending. Internal medicine at the UBS gets a new non-follow-up case, so every unit has 5 eligible cases on a first shift. | Hi/- | Lg/- | none |
 
 ## P4: A sense of place
 
@@ -294,6 +299,7 @@ Each planned release is a GitHub [milestone](https://github.com/FilipeOliveira94
 ## Suggested order
 
 1. From the 2026-11-29 playtest, easiest and most valuable first: P0-08 (so production stops changing on every merge), then P2-13, P2-15, P2-14, P2-16, then P1-15 and P1-14, then P2-18, P2-17 and P3-20. P2-19 comes last, after P2-18.
+   From the 2026-11-30 playtest: P2-26 first (small, in v0.2.1), then P3-21 (in v0.3.0, physician review as cases allow).
 2. Quick wins that fix what the playtest noticed first: P1-01, P1-02, P2-05, P2-06, P3-02, P0-01, P0-02, P4-06.
 3. Go online before the P3 work: P0-03, P4-06, then P0-04 as a private release. Before a public release or advertising: P0-07 and the lawyer items in `docs/LEGAL-REVIEW.md`. P0-06 can follow at any time, since P1-10 has merged.
 4. Make time matter: P1-04, P1-05, P1-06, P1-11, P1-12, P1-13, then P2-02, P2-03 and P2-12 to show it.
