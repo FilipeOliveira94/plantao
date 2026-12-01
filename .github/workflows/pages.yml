@@ -27,11 +27,13 @@ jobs:
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      deployments: read   # the release guard reads which commit is live
     outputs:
       dev_commit: ${{ steps.dev.outputs.commit }}
       release_tag: ${{ steps.release.outputs.tag }}
       release_versioned: ${{ steps.versioned.outputs.versioned }}
-      artifact_id: ${{ steps.upload.outputs.artifact_id }}
       # the marker in dev/deploy-run.txt, fixed when the artifact is built: "Re-run failed jobs" reuses the artifact
       deploy_run: ${{ steps.join.outputs.deploy_run }}
     steps:
@@ -70,6 +72,8 @@ jobs:
         id: release
         env:
           REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           if [[ "$REF" == refs/tags/* ]]; then
             tag="${REF#refs/tags/}"
@@ -81,6 +85,22 @@ jobs:
               echo "::error::Tag $tag is not on main. A release must be a commit that reached main through a PR."
               exit 1
             fi
+            # Pages names a deployment by its commit and publishes nothing for the commit already live, so a tag on
+            # the release PR's merge commit (which the merge to main just deployed) never went live (P0-12). The
+            # release goes on the release PR's own commit, which main never deploys (README, "Cut a release").
+            sha=$(git rev-parse "$tag^{commit}")
+            live=""
+            for d in $(gh api "repos/$REPO/deployments?environment=github-pages&per_page=20" --jq '.[] | "\(.id):\(.sha)"'); do
+              if [ "$(gh api "repos/$REPO/deployments/${d%%:*}/statuses?per_page=1" --jq '.[0].state // ""')" = success ]; then
+                live="${d#*:}"
+                break
+              fi
+            done
+            if [ "$sha" = "$live" ]; then
+              echo "::error::Tag $tag is on ${sha:0:7}, the commit already live on Pages, so Pages would publish nothing. Put the release on the release PR's own commit, origin/main^2 right after its merge (README, \"Cut a release\")."
+              exit 1
+            fi
+            echo "Tag $tag is on ${sha:0:7}; the live deployment is ${live:0:7}."
           fi
           release=$(git tag --merged HEAD --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
           if [ -z "$release" ]; then
@@ -156,43 +176,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # Not actions/deploy-pages: it names the deployment by the commit (GITHUB_SHA, which a step cannot override),
-      # and Pages keeps the deployment it already has under that name, so a release tag on the commit main just
-      # deployed published nothing (P0-12). The same API calls, with a build version of its own for each run.
       - id: deployment
-        uses: actions/github-script@v9
-        env:
-          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
-          BUILD_VERSION: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            const oidc_token = await core.getIDToken();
-            const { data: created } = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
-              owner, repo, oidc_token,
-              artifact_id: Number(process.env.ARTIFACT_ID),
-              pages_build_version: process.env.BUILD_VERSION,
-            });
-            const id = created.id ?? created.status_url.split('/').pop();
-            core.info(`Pages deployment ${id} for build ${process.env.BUILD_VERSION}`);
-            core.setOutput('page_url', created.page_url);
-            const failed = ['deployment_failed', 'deployment_content_failed', 'deployment_cancelled', 'deployment_lost'];
-            const deadline = Date.now() + 10 * 60 * 1000;
-            let errors = 0;
-            while (Date.now() < deadline) {
-              await new Promise((r) => setTimeout(r, 5000));
-              try {
-                const { data } = await github.request('GET /repos/{owner}/{repo}/pages/deployments/{id}', { owner, repo, id });
-                if (data.status === 'succeed') { core.info('Pages reports the deployment live.'); return; }
-                if (failed.includes(data.status)) { core.setFailed(`Pages deployment ${id}: ${data.status}`); return; }
-                core.info(`Status: ${data.status}`);
-              } catch (e) {
-                if (++errors >= 10) { core.setFailed(`Pages deployment ${id}: status check failed (${e.message})`); return; }
-                core.warning(`Status check failed: ${e.message}`);
-              }
-            }
-            await github.request('POST /repos/{owner}/{repo}/pages/deployments/{id}/cancel', { owner, repo, id }).catch(() => {});
-            core.setFailed(`Pages deployment ${id}: no final status after 10 minutes, cancelled`);
+        uses: actions/deploy-pages@v5
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.build.outputs.dev_commit }}

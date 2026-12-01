@@ -52,12 +52,24 @@ test('the Pages workflow runs on main and on release tags only', () => {
   // the run always checks out main with its tags, whatever ref started it
   assert.match(wf, /actions\/checkout@v\d+\n\s+with:\n\s+ref: main\n\s+fetch-depth: 0\n\s+fetch-tags: true\n/);
   assert.match(wf, /actions\/upload-pages-artifact@v\d+\n\s+id: upload\n\s+with:\n\s+path: _site\n/);
-  // P0-12: each run is its own Pages deployment, so a tag on the commit main just deployed still publishes
-  assert.doesNotMatch(wf, /actions\/deploy-pages@/);
-  assert.match(wf, /POST \/repos\/\{owner\}\/\{repo\}\/pages\/deployments'/);
-  assert.match(wf, /BUILD_VERSION: \$\{\{ github\.sha \}\}-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
-  assert.match(wf, /pages_build_version: process\.env\.BUILD_VERSION/);
+  // P0-12: the Pages API wants a real commit as the build version (a made-up one answered 404), so the deploy is
+  // actions/deploy-pages, and a tag run refuses the commit already live, which Pages would not publish again
+  assert.match(wf, /- id: deployment\n\s+uses: actions\/deploy-pages@v\d+\n/);
+  assert.doesNotMatch(wf, /pages_build_version|github-script/);
   assert.match(wf, /environment:\n\s+name: github-pages/);
+});
+
+test('a tag run refuses the commit already live on Pages (P0-12)', () => {
+  const wf = read('.github/workflows/pages.yml');
+  const pick = wf.slice(wf.indexOf('id: release'), wf.indexOf('- name: Check out the release'));
+  assert.match(pick, /if \[\[ "\$REF" == refs\/tags\/\* \]\]; then[\s\S]*sha=\$\(git rev-parse "\$tag\^\{commit\}"\)[\s\S]*\n {10}fi\n/, 'only on a tag run');
+  assert.match(pick, /deployments\?environment=github-pages/);
+  assert.match(pick, /statuses\?per_page=1" --jq '\.\[0\]\.state \/\/ ""'\)" = success/, 'the live one is the newest successful deployment');
+  assert.match(pick, /if \[ "\$sha" = "\$live" \]; then\n\s+echo "::error::[^\n]*origin\/main\^2[^\n]*"\n\s+exit 1/);
+  assert.match(pick, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+  const build = wf.slice(wf.indexOf('  build:'), wf.indexOf('  deploy:'));
+  assert.match(build, /permissions:\n\s+contents: read\n\s+deployments: read/);
+  assert.match(read('README.md'), /git tag -a v0\.2\.0 origin\/main\^2 -m "v0\.2\.0"/, 'the README tags the release PR\'s own commit');
 });
 
 test('production is the highest vX.Y.Z tag on main, built and tested from its own tree', () => {
