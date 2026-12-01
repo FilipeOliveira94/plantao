@@ -16,8 +16,44 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Docs-only skip (P0-13; template: agent-config claude/templates/ci-docs-skip.yml). On a PR that touches only docs,
+  # `test` reports "skipped", which counts as green for its required check. Every push runs everything.
+  # `changes` runs on every event and is a required check: no `if:` and no `continue-on-error` here.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      docs_only: ${{ steps.diff.outputs.docs_only }}
+    steps:
+      # The pull_request checkout is the merge commit, so HEAD^1 is the base. On a push, HEAD^1 is the previous
+      # commit; the output is then ignored, because `test` runs on every push.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: diff
+        # Names are only matched by `case`, never run; `*` also matches `/`. An error or an empty list runs
+        # everything, and so does a name git quotes. --no-renames: moving code into docs/ still runs everything.
+        # The first pattern lists the .md files that tests read (AGENTS.md, "CI docs list"): they run everything.
+        run: |
+          docs_only=false
+          if files=$(git diff --no-renames --name-only HEAD^1 HEAD) && [ -n "$files" ]; then
+            docs_only=true
+            while IFS= read -r f; do
+              case "$f" in
+                README.md | CHANGELOG.md | docs/REFERENCES.md | docs/LEGAL-REVIEW.md) docs_only=false; break ;;
+                *.md | docs/* | .claude/* | AGENTS.md | CLAUDE.md | LICENSE) ;;
+                *) docs_only=false; break ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "docs_only=$docs_only"
+
   test:
     name: validate and e2e
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
