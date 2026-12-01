@@ -90,8 +90,11 @@ jobs:
             # release goes on the release PR's own commit, which main never deploys (README, "Cut a release").
             sha=$(git rev-parse "$tag^{commit}")
             live=""
-            for d in $(gh api "repos/$REPO/deployments?environment=github-pages&per_page=20" --jq '.[] | "\(.id):\(.sha)"'); do
-              if [ "$(gh api "repos/$REPO/deployments/${d%%:*}/statuses?per_page=1" --jq '.[0].state // ""')" = success ]; then
+            # assignments, so a failed API call stops the step (bash -e) instead of leaving the guard open
+            deployments=$(gh api "repos/$REPO/deployments?environment=github-pages&per_page=20" --jq '.[] | "\(.id):\(.sha)"')
+            for d in $deployments; do
+              state=$(gh api "repos/$REPO/deployments/${d%%:*}/statuses?per_page=1" --jq '.[0].state // ""')
+              if [ "$state" = success ]; then
                 live="${d#*:}"
                 break
               fi

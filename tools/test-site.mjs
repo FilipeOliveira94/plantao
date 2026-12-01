@@ -64,7 +64,9 @@ test('a tag run refuses the commit already live on Pages (P0-12)', () => {
   const pick = wf.slice(wf.indexOf('id: release'), wf.indexOf('- name: Check out the release'));
   assert.match(pick, /if \[\[ "\$REF" == refs\/tags\/\* \]\]; then[\s\S]*sha=\$\(git rev-parse "\$tag\^\{commit\}"\)[\s\S]*\n {10}fi\n/, 'only on a tag run');
   assert.match(pick, /deployments\?environment=github-pages/);
-  assert.match(pick, /statuses\?per_page=1" --jq '\.\[0\]\.state \/\/ ""'\)" = success/, 'the live one is the newest successful deployment');
+  // each API call is an assignment, so its failure stops the step (bash -e) and the guard fails closed
+  assert.match(pick, /\n\s+deployments=\$\(gh api "repos\/\$REPO\/deployments\?environment=github-pages&per_page=20"/);
+  assert.match(pick, /\n\s+state=\$\(gh api "repos\/\$REPO\/deployments\/\$\{d%%:\*\}\/statuses\?per_page=1" --jq '\.\[0\]\.state \/\/ ""'\)\n\s+if \[ "\$state" = success \]/, 'the live one is the newest successful deployment');
   assert.match(pick, /if \[ "\$sha" = "\$live" \]; then\n\s+echo "::error::[^\n]*origin\/main\^2[^\n]*"\n\s+exit 1/);
   assert.match(pick, /GH_TOKEN: \$\{\{ github\.token \}\}/);
   const build = wf.slice(wf.indexOf('  build:'), wf.indexOf('  deploy:'));
