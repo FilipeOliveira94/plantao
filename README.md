@@ -67,7 +67,7 @@ The site has two builds, published together by `.github/workflows/pages.yml` (P0
 - Each build shows its version (P0-10). `tools/build-site.mjs` stamps `src/build-info.js`: production records the highest `vX.Y.Z` tag at the HEAD of the tree it is built from (the tag's own worktree), shown on the home screen and in "Sobre o jogo"; a local run, with no tag, shows the newest entry of `src/data/changelog.js`.
 - Dev shows a `dev · <commit>, depois da vX.Y.Z` badge on every screen, naming the highest release merged into `main`. Both builds share the `filipeoliveira94.github.io` origin, so dev keeps its progress under its own save key (`plantao.dev.save.v1`); production keeps `plantao.save.v1`. Both carry the same `noindex`, disclaimer and privacy note.
 - Before uploading, the run validates the cases, runs the unit tests, and plays each staged folder end to end at its published path (`E2E_SITE_DIR`, `E2E_PATH` and `E2E_CHANNEL` in `tools/e2e.mjs`). `tools/build-site.mjs` stages only `index.html`, `styles.css` and the JavaScript under `src/`, and fails on a reference outside that set or a root-absolute path. After the deploy, `tools/smoke-pages.mjs` checks that the live site is this run's deploy: `/plantao/dev/deploy-run.txt` names the run, production's `src/build-info.js` names the release tag, dev's names the commit and that tag as its base, and both pages answer with `noindex`, their script and stylesheet. It reads past the Pages cache (a query per request and `no-cache`) and retries for up to 5 minutes; a deploy that leaves the old files live fails the run. A release built before P0-10 records no version, so for one the check skips only the production version.
-- Each run is its own Pages deployment, named `<commit>-<run id>-<attempt>` (P0-12). `actions/deploy-pages` named it by the commit alone, so the release tag, which sits on the commit `main` had just deployed, published nothing; the workflow makes the same API calls itself.
+- Pages names a deployment by its commit, and a run for the commit that is already live publishes nothing (P0-12). Merges deploy merge commits, so a release goes on the release PR's own commit, which `main` never deploys ("Cut a release"). A tag run on the live commit fails at once with that advice. Dev deploys on every merge, the release PR's merge included.
 - There are no per-PR preview builds; P5-02 brings them with the move to Cloudflare.
 
 ### Release schedule
@@ -90,15 +90,17 @@ Before tagging, in one PR:
 2. Run `npm run changelog` to regenerate `CHANGELOG.md`.
 3. Set `"version"` in `package.json` to the release (without the `v`). The unit tests fail when the newest changelog entry is lower than `package.json`, or when `CHANGELOG.md` is stale.
 
-Merge it. Only Filipe pushes release tags. Tag a commit on `main` whose CI passed:
+Update the release branch with `main` (GitHub's "Update branch") so it holds everything merged so far, then merge it. Only Filipe pushes release tags. Tag the release PR's own commit, the merge's second parent, not the merge itself: the merge to `main` already deployed the merge commit, and Pages publishes nothing for the commit that is live.
 
 ```bash
 git fetch origin
-git tag -a v0.2.0 origin/main -m "v0.2.0"
+git log -1 --format='%s' origin/main            # "Merge pull request #… from …/release/v0.2.0"
+git diff --quiet origin/main^2 origin/main && echo "same tree as main"
+git tag -a v0.2.0 origin/main^2 -m "v0.2.0"
 git push origin v0.2.0
 ```
 
-The tag push runs the workflow, which publishes the tag at `/plantao/`, even though `main` already deployed that commit. The run's smoke check fails if production does not name the tag. Then close the release's milestone and its notice. A GitHub release can then be written on that tag for the notes; the tag is what deploys. A release must be a commit that includes P0-08: an older tree fails the run because its tests cannot check a staged site. Until the first tag exists, every Pages run fails with "No release tag on main yet" and nothing is published, dev included; the first tag, `v0.1.0`, goes on P0-08's merge commit.
+The tag push runs the workflow, which publishes the tag at `/plantao/` and main again at `/plantao/dev/`. A tag on the commit already live fails before the build; the smoke check fails if production does not name the tag. Then close the release's milestone and its notice. A GitHub release can then be written on that tag for the notes; the tag is what deploys. A release must be a commit that includes P0-08: an older tree fails the run because its tests cannot check a staged site. Until the first tag exists, every Pages run fails with "No release tag on main yet" and nothing is published, dev included; the first tag, `v0.1.0`, goes on P0-08's merge commit.
 
 ### Roll back
 
