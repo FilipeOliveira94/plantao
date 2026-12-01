@@ -58,4 +58,5 @@ Language, size and risk, review gates and model policy: `~/.agents/claude/workfl
 - **Extra reviewers:** none
 - **Skip review:** none (docs-only changes always skip `code-reviewer`)
 - **Model exceptions:** none
+- **CI docs list:** the default list, except `README.md`, `CHANGELOG.md`, `docs/REFERENCES.md` and `docs/LEGAL-REVIEW.md`, which tests read; a PR that touches any of them runs the full CI (`changes` job in `.github/workflows/ci.yml`).
 - **Shared resources:** the E2E server port: `tools/e2e.mjs` serves on `E2E_PORT` (default 8765), so each worktree sets its own, or picks a free one, before `npm run test:e2e`; otherwise another checkout's server answers and the run tests the wrong code. The same goes for the dev server (`python3 -m http.server <port>`): one port per worktree, which also keeps each worktree's save apart, since `localStorage` is per origin.
