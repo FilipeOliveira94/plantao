@@ -51,8 +51,12 @@ test('the Pages workflow runs on main and on release tags only', () => {
   assert.match(wf, /if: github\.ref == 'refs\/heads\/main' \|\| startsWith\(github\.ref, 'refs\/tags\/v'\)/);
   // the run always checks out main with its tags, whatever ref started it
   assert.match(wf, /actions\/checkout@v\d+\n\s+with:\n\s+ref: main\n\s+fetch-depth: 0\n\s+fetch-tags: true\n/);
-  assert.match(wf, /actions\/upload-pages-artifact@v\d+\n\s+with:\n\s+path: _site\n/);
-  assert.match(wf, /actions\/deploy-pages@v\d+/);
+  assert.match(wf, /actions\/upload-pages-artifact@v\d+\n\s+id: upload\n\s+with:\n\s+path: _site\n/);
+  // P0-12: each run is its own Pages deployment, so a tag on the commit main just deployed still publishes
+  assert.doesNotMatch(wf, /actions\/deploy-pages@/);
+  assert.match(wf, /POST \/repos\/\{owner\}\/\{repo\}\/pages\/deployments'/);
+  assert.match(wf, /BUILD_VERSION: \$\{\{ github\.sha \}\}-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
+  assert.match(wf, /pages_build_version: process\.env\.BUILD_VERSION/);
   assert.match(wf, /environment:\n\s+name: github-pages/);
 });
 
@@ -73,7 +77,7 @@ test('dev is main under /dev/, with its channel and commit, tested where it is p
   assert.match(wf, /mv _dev _site\/dev/);
   // the release digest is taken before dev joins the artifact
   assert.ok(wf.indexOf('sha256sum') > -1 && wf.indexOf('sha256sum') < wf.indexOf('mv _dev _site/dev'), 'digest before the dev copy');
-  assert.match(wf, /\$\{PAGE_URL%\/\}\/dev\//, 'the smoke check opens /dev/');
+  assert.match(wf, /echo "\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}" > _dev\/deploy-run\.txt\n.*\n\s+mv _dev _site\/dev/, 'the run marker joins dev, after the digest');
 });
 
 const buildInfo = async (dir) => (await import(`${pathToFileURL(join(dir, 'src/build-info.js'))}?${Math.random()}`)).BUILD;
@@ -174,10 +178,18 @@ test('a dev build records the highest release merged into HEAD as its base', asy
   }
 });
 
-test('the deploy smoke check still matches what each build writes', () => {
+test('the deploy smoke check still matches what each build writes', async () => {
   const wf = read('.github/workflows/pages.yml');
-  assert.ok(wf.includes(`grep -q "channel: 'release'"`), 'release check');
-  assert.ok(wf.includes('grep -q "\\"commit\\":\\"$DEV_COMMIT\\""'), 'dev check');
+  // the check expects the marker the build wrote, so re-running only the deploy job still matches it
+  assert.match(wf, /DEPLOY_RUN: \$\{\{ needs\.build\.outputs\.deploy_run \}\}\n/);
+  assert.match(wf, /echo "deploy_run=\$\(cat _dev\/deploy-run\.txt\)" >> "\$GITHUB_OUTPUT"/);
+  assert.match(wf, /run: node tools\/smoke-pages\.mjs\n/);
+  assert.ok(wf.indexOf('run: node tools/smoke-pages.mjs') > wf.indexOf('- id: deployment'), 'the check runs after the deploy');
+  // the strings tools/smoke-pages.mjs looks for are the ones tools/build-site.mjs writes
+  const smoke = read('tools/smoke-pages.mjs');
+  assert.ok(smoke.includes(`"channel: 'release'"`) && smoke.includes("`version: '${tag}'`"), 'release check');
+  assert.ok(smoke.includes('`"commit":"${devCommit}"`') && smoke.includes('`"base":"${tag}"`'), 'dev check');
+  assert.match(wf, /grep -q "version: '\$TAG'" _site\/src\/build-info\.js/, 'the build tells the check whether the release records its version');
 });
 
 // P2-24: iOS Safari paints a <button> with no color of its own in the system blue, and turns numbers that look
