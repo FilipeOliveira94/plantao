@@ -72,23 +72,23 @@ The site has two builds, published together by `.github/workflows/pages.yml` (P0
 
 ### Release schedule
 
-Each planned release is a GitHub milestone named `vX.Y.Z`, listed in [docs/ROADMAP.md](docs/ROADMAP.md), "Releases"; when the two disagree, the milestone wins (P0-09). When the last open issue of a milestone closes, or leaves the milestone, `.github/workflows/release-ready.yml` opens a "Release vX.Y.Z ready" issue with the release's issues and the tag commands below. The workflow never tags or deploys.
+Each planned release is a GitHub milestone titled `vX.Y.Z <value delivered>`, for example `v0.3.0 Keep the player`, listed in [docs/ROADMAP.md](docs/ROADMAP.md); when the two disagree, the milestone wins (P0-09). The version at the start of the title is the release tag. When the last open issue of a milestone closes, or leaves the milestone, `.github/workflows/release-ready.yml` opens a "Release vX.Y.Z ready" issue with the release's issues and the tag commands below. The workflow never tags or deploys.
 
-It skips a milestone that is not named `vX.Y.Z`, is closed, still has open issues, already has its tag, or already had a notice. The notice has the `release` label and no milestone. To check a milestone by hand: Actions → Release ready → Run workflow, or locally, read-only:
+It skips a milestone whose title does not start with `vX.Y.Z`, is closed, still has open issues, already has its tag, or already had a notice. The notice has the `release` label and no milestone. To check a milestone by hand: Actions → Release ready → Run workflow, or locally, read-only:
 
 ```bash
-node tools/release-ready.mjs --milestone v0.2.0 --dry-run   # uses gh auth token
+node tools/release-ready.mjs --milestone "v0.3.0 Keep the player" --dry-run   # uses gh auth token
 ```
 
 ### Cut a release
 
-Each release has an entry in `src/data/changelog.js` (P0-10): version, date and short pt-BR notes for players, grouped as Novidades, Correções and Casos. The game lists them in "Novidades" and marks the button "novo" once after an update; `CHANGELOG.md` is generated from the same file. The "Release vX.Y.Z ready" notice carries a draft entry built from the milestone's issue titles.
+Each release has an entry in `src/data/changelog.js` (P0-10): version, date and short pt-BR notes for players, grouped as Novidades, Correções and Casos. The game lists them in "Novidades" and marks the button "novo" once after an update. `CHANGELOG.md` holds the same releases in English and is written by hand; it is not generated from the pt-BR notes. The "Release vX.Y.Z ready" notice carries a draft of both entries, built from the milestone's issue titles.
 
 Before tagging, in one PR:
 
 1. Add the entry at the top of `CHANGELOG` in `src/data/changelog.js`, rewriting the draft's titles as player notes.
-2. Run `npm run changelog` to regenerate `CHANGELOG.md`.
-3. Set `"version"` in `package.json` to the release (without the `v`). The unit tests fail when the newest changelog entry is lower than `package.json`, or when `CHANGELOG.md` is stale.
+2. Add the release at the top of `CHANGELOG.md`, rewriting the draft's titles as short English notes.
+3. Set `"version"` in `package.json` to the release (without the `v`). The unit tests fail when the newest changelog entry is lower than `package.json`, or when `CHANGELOG.md` lacks a `## vX.Y.Z (date)` heading for an entry of `src/data/changelog.js`.
 
 Update the release branch with `main` (GitHub's "Update branch") so it holds everything merged so far, then merge it. Only Filipe pushes release tags. Tag the release PR's own commit, the merge's second parent, not the merge itself: the merge to `main` already deployed the merge commit, and Pages publishes nothing for the commit that is live.
 

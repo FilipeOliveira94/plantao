@@ -1,12 +1,16 @@
-// Release schedules (P0-09): each planned release is a GitHub milestone named vX.Y.Z. When its last issue
-// closes, this opens a "Release vX.Y.Z ready" issue for Filipe, who pushes the tag (README, "Cut a release").
-// It never tags or deploys. Run by .github/workflows/release-ready.yml; locally:
-//   node tools/release-ready.mjs --milestone v0.2.0 --dry-run
+// Release schedules (P0-09): each planned release is a GitHub milestone titled `vX.Y.Z <value delivered>`
+// (epics framework), or plain `vX.Y.Z`. When its last issue closes, this opens a "Release vX.Y.Z ready" issue
+// for Filipe, who pushes the tag (README, "Cut a release"). It never tags or deploys.
+// Run by .github/workflows/release-ready.yml; locally:
+//   node tools/release-ready.mjs --milestone "v0.3.0 Keep the player" --dry-run
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const VERSION = /^v\d+\.\d+\.\d+$/;
+// the version at the start of a milestone title: `v0.3.0 Keep the player` or plain `v0.3.0`
+const TITLE_VERSION = /^(v\d+\.\d+\.\d+)(?:\s+\S.*)?$/;
+/** The release version a milestone title names, or null when it names none. */
+export const versionOf = (title) => TITLE_VERSION.exec(String(title ?? '').trim())?.[1] ?? null;
 export const LABEL = 'release';
 export const DEV_URL = 'https://filipeoliveira94.github.io/plantao/dev/';
 export const noticeTitle = (version) => `Release ${version} ready`;
@@ -28,24 +32,45 @@ export function milestoneFor(eventName, payload, input) {
 export function decide({ title, milestone, issues = [], tagExists, notices }) {
   const skip = (reason) => ({ open: false, reason });
   if (!title) return skip('no milestone');
-  if (!VERSION.test(title)) return skip(`"${title}" is not a vX.Y.Z milestone`);
+  const version = versionOf(title);
+  if (!version) return skip(`"${title}" is not a vX.Y.Z milestone`);
   if (!milestone) return skip(`no milestone named ${title}`);
   if (milestone.state !== 'open') return skip(`milestone ${title} is closed`);
   const own = issues.filter((i) => !i.pull_request);
   const open = own.filter((i) => i.state === 'open').length;
   if (open > 0) return skip(`${open} open issue${open === 1 ? '' : 's'} in ${title}`);
   if (!own.length) return skip(`milestone ${title} has no issues`);
-  if (tagExists) return skip(`tag ${title} already exists; if it was a rollback, rename the milestone to the next free version`);
+  if (tagExists) return skip(`tag ${version} already exists; if it was a rollback, rename the milestone to the next free version`);
   if (notices.length) return skip(`notice already opened: #${notices[0].number}`);
   return { open: true, reason: `every issue in ${title} is closed` };
 }
 
-/** The changelog group an issue's notes go in, from its labels: bug → correcoes, P6 content → casos. */
+/** The changelog group an issue's notes go in, from its labels: a fix → correcoes, the case library → casos.
+ *  The epics labels (`type:fix`, `epic:case-library`) and the phase-era ones (`bug`, `P6 content`) both count,
+ *  so a milestone that closes before or after the labels move drafts the same way. */
 export function changelogGroup(issue) {
   const labels = (issue.labels ?? []).map((l) => (typeof l === 'string' ? l : l.name));
-  if (labels.includes('bug')) return 'correcoes';
-  if (labels.includes('P6 content')) return 'casos';
+  if (labels.includes('type:fix') || labels.includes('bug')) return 'correcoes';
+  if (labels.includes('epic:case-library') || labels.includes('P6 content')) return 'casos';
   return 'novidades';
+}
+
+/** English headings of the CHANGELOG.md draft, one per group of src/data/changelog.js. */
+export const MARKDOWN_GROUPS = [['novidades', 'Added'], ['correcoes', 'Fixed'], ['casos', 'Cases']];
+
+/** A draft entry for the top of CHANGELOG.md, in English: the milestone's issue titles under their group,
+ *  under a `## vX.Y.Z (date)` heading like the existing entries (the milestone's value name is left out).
+ *  The headings are fixed text; titles are untrusted, so a backtick, which could close the code fence around
+ *  the draft, becomes an apostrophe. */
+export function markdownDraft(milestoneTitle, issues, date) {
+  const own = issues.filter((i) => !i.pull_request).sort((a, b) => a.number - b.number);
+  const version = versionOf(milestoneTitle);
+  const lines = [`## ${version} (${date})`];
+  for (const [key, heading] of MARKDOWN_GROUPS) {
+    const notes = own.filter((i) => changelogGroup(i) === key);
+    if (notes.length) lines.push('', `### ${heading}`, '', ...notes.map((i) => `- ${String(i.title).replace(/\s+/g, ' ').trim().replace(/`/g, "'")}`));
+  }
+  return lines.join('\n');
 }
 
 // a backtick becomes \u0060, so a title cannot close the Markdown code fence around the draft
@@ -74,38 +99,47 @@ export function changelogDraft(version, issues, date) {
 
 /** The notice issue. It carries the `release` label and no milestone, or the milestone would never empty. */
 export function noticeRequest(milestone, issues, date = new Date().toISOString().slice(0, 10)) {
-  const v = milestone.title;
+  const v = versionOf(milestone.title);
   const list = issues
     .filter((i) => !i.pull_request)
     .sort((a, b) => a.number - b.number)
     .map((i) => `- #${i.number} ${String(i.title).replace(/\s+/g, ' ').trim()}`);
   const body = [
-    `Every issue in milestone [${v}](${milestone.html_url}) is closed.`,
+    `Every issue in milestone [${milestone.title}](${milestone.html_url}) is closed.`,
     '',
     '**Issues**',
     ...list,
     '',
-    '**Draft changelog entry** (P0-10): paste it at the top of `CHANGELOG` in `src/data/changelog.js` and rewrite',
+    '**Draft notes for players** (P0-10): paste it at the top of `CHANGELOG` in `src/data/changelog.js` and rewrite',
     'each title as a short pt-BR note for players. Move notes between groups as needed; a group may stay empty.',
     '',
     '```js',
     changelogDraft(v, issues, date),
     '```',
     '',
-    '**Before tagging**',
-    `- In one PR: add the entry above, run \`npm run changelog\`, and set \`"version": "${v.slice(1)}"\` in \`package.json\`. Merge it.`,
-    `- Play the dev build at ${DEV_URL}.`,
-    '- Check that CI passed on the `main` commit you tag.',
+    '**Draft `CHANGELOG.md` entry**: paste it under the intro of `CHANGELOG.md` and rewrite each title as a short',
+    'English note on what changed for players. It is written by hand, not generated from the pt-BR notes.',
     '',
-    '**Tag the release** (README, "Cut a release"; only Filipe pushes release tags):',
+    '```markdown',
+    markdownDraft(milestone.title, issues, date),
+    '```',
+    '',
+    '**Before tagging**',
+    `- In one release PR: add both entries above and set \`"version": "${v.slice(1)}"\` in \`package.json\`. Update it with \`main\`, then merge it.`,
+    `- Play the dev build at ${DEV_URL}.`,
+    '- Check that CI passed on the commit you tag.',
+    '',
+    '**Tag the release** (README, "Cut a release"; only Filipe pushes release tags). Tag the release PR\'s own',
+    'commit, the merge\'s second parent: the merge itself is already live on dev, and Pages publishes nothing for it.',
     '',
     '```bash',
     'git fetch origin',
-    `git tag -a ${v} origin/main -m "${v}"`,
+    `git log -1 --format='%s' origin/main   # "Merge pull request #… from …/release/${v}"`,
+    `git tag -a ${v} origin/main^2 -m "${v}"`,
     `git push origin ${v}`,
     '```',
     '',
-    `Then close milestone ${v} and this issue.`,
+    `Then close milestone ${milestone.title} and this issue.`,
     '',
     'Opened by `.github/workflows/release-ready.yml` (P0-09).',
   ].join('\n');
@@ -148,12 +182,13 @@ async function main(argv) {
   let verdict = decide({ title, milestone: null, tagExists: false, notices: [] });
   let milestone = null;
   let issues = [];
-  if (title && VERSION.test(title)) {
+  const version = versionOf(title);
+  if (version) {
     milestone = (await all(call, '/milestones?state=all')).find((m) => m.title === title) ?? null;
-    const tagExists = (await call('GET', `/git/ref/tags/${encodeURIComponent(title)}`)) !== null;
+    const tagExists = (await call('GET', `/git/ref/tags/${encodeURIComponent(version)}`)) !== null;
     issues = milestone ? await all(call, `/issues?milestone=${milestone.number}&state=all`) : [];
     // by title alone, so a notice whose label was removed still counts
-    const notices = (await all(call, '/issues?state=all')).filter((i) => !i.pull_request && i.title === noticeTitle(title));
+    const notices = (await all(call, '/issues?state=all')).filter((i) => !i.pull_request && i.title === noticeTitle(version));
     verdict = decide({ title, milestone, issues, tagExists, notices });
   }
   console.log(`${verdict.open ? 'open' : 'skip'}: ${verdict.reason}`);

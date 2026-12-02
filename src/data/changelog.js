@@ -1,6 +1,6 @@
 // What changed in each release (P0-10), newest first. Player-facing notes in pt-BR.
-// The "Novidades" screen reads this file; `npm run changelog` writes CHANGELOG.md from it.
-// Before tagging a release, add its entry at the top and bump package.json (README, "Cut a release").
+// The "Novidades" screen reads this file. CHANGELOG.md holds the same releases in English, written by hand.
+// Before tagging a release, add its entry here and in CHANGELOG.md and bump package.json (README, "Cut a release").
 export const CHANGELOG = [
   {
     version: 'v0.2.1',
