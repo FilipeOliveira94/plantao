@@ -1,4 +1,4 @@
-# Release schedules (P0-09): when the last issue of a vX.Y.Z milestone closes, open a "Release vX.Y.Z ready"
+# Release schedules (P0-09): when the last issue of a `vX.Y.Z <value>` milestone closes, open a "Release vX.Y.Z ready"
 # issue for Filipe. It never tags or deploys: only Filipe pushes release tags (README, "Cut a release").
 name: Release ready
 
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       milestone:
-        description: Milestone to check (vX.Y.Z)
+        description: Milestone title to check (vX.Y.Z <value delivered>, or plain vX.Y.Z)
         required: true
 
 permissions:
