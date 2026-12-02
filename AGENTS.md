@@ -2,7 +2,7 @@
 
 ## Context
 
-"Plantão" is a browser game for physicians. The game text is in Brazilian Portuguese because the audience is doctors working in Brazil's public health system. Everything else (code, comments, docs, commit messages, PR descriptions) is in **English**. Start with `README.md`, `docs/MEDICAL-CONTENT.md` and `docs/ROADMAP.md`.
+"Plantão" is a browser game for physicians. The game text is in Brazilian Portuguese because the audience is doctors working in Brazil's public health system. Everything else (code, comments, docs, commit messages, PR descriptions) is in **English**. Start with `README.md`, `docs/MEDICAL-CONTENT.md`, `docs/PROJECT_STATUS.md` and `docs/ROADMAP.md`.
 
 ## Principles
 
@@ -22,13 +22,13 @@ npm run references               # rebuild docs/REFERENCES.md (validate fails wh
 npm run test:e2e                 # Playwright: plays every shift
 ```
 
-## Current state (v0.1, MVP)
+## Current state
 
-23 cases (8 internal medicine, 8 pediatrics, 7 PICU), 5 units, Manchester-ordered queue, tests that take time, random events, follow-up visit with counter-referral, a working hypothesis before lab and imaging, a confirmed and final finish, handoff notes, XP, a 10-title career ladder from Acadêmico(a) to Professor(a) and achievements, a guided first shift (tutorial), resume of a shift in progress after a reload, a history of the last 50 finished shifts, save schema v6, isometric Canvas 2D scene, WebAudio sounds and chiptune background music per unit. Published on GitHub Pages as a private release: production from the latest release tag, `main` under `/dev/` (README, "Deploy"); the approved disclaimer lives in `src/data/about.js` and must match `docs/LEGAL-REVIEW.md`. The game shows its version and a "Novidades" screen from `src/data/changelog.js`; `CHANGELOG.md` holds the same releases in English, written by hand, and each release adds both entries and bumps `package.json` before the tag (README, "Cut a release").
+What the game has, what is live and the open milestones: `docs/PROJECT_STATUS.md`. Published on GitHub Pages as a private release: production from the latest release tag, `main` under `/dev/` (README, "Deploy"); the approved disclaimer lives in `src/data/about.js` and must match `docs/LEGAL-REVIEW.md`. The game shows its version and a "Novidades" screen from `src/data/changelog.js`; `CHANGELOG.md` holds the same releases in English, written by hand, and each release adds both entries and bumps `package.json` before the tag (README, "Cut a release").
 
 ## Roadmap
 
-The issue backlog lives in `docs/ROADMAP.md`: one GitHub issue per row, with its Expected/Seen Risk and Size, dependencies and a suggested order. Pick work from there. Releases are GitHub milestones, listed in its "Releases" section; a new issue joins one only when Filipe picks it. The roadmap changes twice per phase (`workflow.md`, "Size and risk"): the first issue of a phase writes the expected ratings of the phase's unrated issues, and the PR of the phase's last open issue runs `change-ledger roadmap --write` and sets the Status of the phase's issues. Other issue PRs leave the roadmap rows alone, ratings and Status included; the ledger holds the ratings in between.
+The project follows the epics framework (`~/.agents/claude/frameworks/epics.md`). Each issue is a GitHub issue with ID `PLT-<issue number>`, a sub-issue of one of the 10 epics, and labels for its type, risk, size and Hi area; its scope and acceptance live in the issue body. `docs/ROADMAP.md` lists every issue's attributes by milestone; `docs/epics/<slug>.md` holds each epic's decisions, reports and feedback. Releases are milestones named `vX.Y.Z <value delivered>`, at most 3 open; a new issue joins one only when Filipe picks it, and unscheduled work has no milestone. Order within a milestone: dependencies ("blocked by") first, then issue number. The roadmap rows change at milestone start and end only; other issue PRs leave them alone, and the ledger holds the ratings in between. The phase roadmap (P0 to P7) that this replaced on 2026-12-02 is frozen in `docs/history/ROADMAP-phases.md`; old IDs such as P1-14 are in each issue's "Formerly" comment.
 
 ## Planning checks
 
@@ -53,9 +53,14 @@ Language, size and risk, review gates and model policy: `~/.agents/claude/workfl
 
 - **Profile:** reviewed
 - **Language:** English for everything; game content (player-facing strings in `src/data` and the UI) in pt-BR
-- **Hi risk here:** any medical content: adding or changing a case in `src/data` (findings, test results, diagnosis, management, doses, `harmful` flags, references) and the rules in `docs/MEDICAL-CONTENT.md`
+- **Hi risk here:** `medical-content`: any medical content: adding or changing a case in `src/data` (findings, test results, diagnosis, management, doses, `harmful` flags, references) and the rules in `docs/MEDICAL-CONTENT.md`. `legal`: the disclaimer (`src/data/about.js`, which must match `docs/LEGAL-REVIEW.md`), the age rating and `docs/LEGAL-REVIEW.md`. `deploy`: `pages.yml`, `release-ready.yml`, `tools/build-site.mjs`, `tools/smoke-pages.mjs`, `tools/release-ready.mjs`, release tags and the Pages settings. `personal-data`: player data on a server once the backend exists (the local save stays Med). `agent-ci`: `AGENTS.md`, `CLAUDE.md`, `.claude/`, `ci.yml` and its required checks
 - **Extra reviewers:** none
 - **Skip review:** none (docs-only changes always skip `code-reviewer`)
 - **Model exceptions:** none
+- **Framework:** epics
+- **ID prefix:** PLT
+- **Hi areas:** medical-content, legal, deploy, personal-data, agent-ci
+- **Release notes:** src/data/changelog.js, pt-BR
+- **Report labels:** release
 - **CI docs list:** the default list, except `README.md`, `CHANGELOG.md`, `docs/REFERENCES.md` and `docs/LEGAL-REVIEW.md`, which tests read; a PR that touches any of them runs the full CI (`changes` job in `.github/workflows/ci.yml`).
 - **Shared resources:** the E2E server port: `tools/e2e.mjs` serves on `E2E_PORT` (default 8765), so each worktree sets its own, or picks a free one, before `npm run test:e2e`; otherwise another checkout's server answers and the run tests the wrong code. The same goes for the dev server (`python3 -m http.server <port>`): one port per worktree, which also keeps each worktree's save apart, since `localStorage` is per origin.
