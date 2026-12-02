@@ -94,6 +94,16 @@ test('dev is main under /dev/, with its channel and commit, tested where it is p
   assert.match(wf, /echo "\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}" > _dev\/deploy-run\.txt\n.*\n\s+mv _dev _site\/dev/, 'the run marker joins dev, after the digest');
 });
 
+test('the run marker is fixed in the build job and read from its output, never recomputed later', () => {
+  const wf = read('.github/workflows/pages.yml');
+  // a value baked into the artifact must not be rebuilt from run_attempt in a later job: "Re-run failed jobs"
+  // reuses the artifact and bumps run_attempt, so a recomputed value no longer matches what is deployed
+  const build = wf.slice(wf.indexOf('\n  build:'), wf.indexOf('\n  deploy:'));
+  assert.ok(build.length > 0 && wf.indexOf('\n  build:') < wf.indexOf('\n  deploy:'), 'pages.yml has a build job before deploy');
+  assert.equal(wf.split('github.run_attempt').length - 1, 1, 'github.run_attempt appears once in pages.yml');
+  assert.match(build, /github\.run_attempt \}\}" > _dev\/deploy-run\.txt/, 'run_attempt is read only where the build job writes the marker');
+});
+
 const buildInfo = async (dir) => (await import(`${pathToFileURL(join(dir, 'src/build-info.js'))}?${Math.random()}`)).BUILD;
 
 test('the default build keeps the release build info', async () => {

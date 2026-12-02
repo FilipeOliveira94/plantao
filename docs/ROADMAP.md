@@ -104,6 +104,12 @@ Unscheduled work, no milestone, by type. A new issue joins a milestone only when
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PLT-43](https://github.com/FilipeOliveira94/plantao/issues/43) | Hosting and deploy | release | infrastructure | - | Hi/- | Md/- | Planned |
 
+### Maintenance
+
+| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [PLT-215](https://github.com/FilipeOliveira94/plantao/issues/215) | Apply open change-ledger lessons (L86, L92, L93, L107, L114, L124, L139) | release | maintenance | - | Hi/- | Sm/- | Planned |
+
 ### Research
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
