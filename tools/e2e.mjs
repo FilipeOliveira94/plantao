@@ -71,6 +71,26 @@ const rawNewContext = browser.newContext.bind(browser);
 const rawNewPage = browser.newPage.bind(browser);
 browser.newContext = async (opts) => { const c = await rawNewContext(opts); await c.addInitScript(TRAILER_SEEN); return c; };
 browser.newPage = async (opts) => { const p = await rawNewPage(opts); await p.addInitScript(TRAILER_SEEN); return p; };
+// Shared visibility and scroll checks (AGENTS.md, "Test checks"). inScrollBox: the element is inside the viewport
+// and inside the visible box of every clipping ancestor, so a tab scrolled out of its row fails even though it
+// renders (getClientRects alone passed for one).
+const inScrollBox = (loc) => loc.evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height || r.top < -1 || r.left < -1 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1) return false;
+  for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+    const s = getComputedStyle(a);
+    if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+    const b = a.getBoundingClientRect();
+    if (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1) return false;
+  }
+  return true;
+});
+// canScroll: the page (or the element `sel`) has more content than its box. A "does not scroll" check asserts it
+// first, or it passes whatever the code does.
+const canScroll = (p, sel = null) => p.evaluate((s) => {
+  const el = s ? document.querySelector(s) : document.scrollingElement;
+  return !!el && el.scrollHeight > el.clientHeight + 1;
+}, sel);
 // A patient who worsened while waiting (P1-07) must be reassessed before the decision: examine the item as a
 // player would, then go back to the Decisão tab (the choices made there are kept). Any run can meet one.
 async function reassessIfNeeded(pg) {
@@ -1618,7 +1638,6 @@ async function phoneFixes() {
   p.on('pageerror', (e) => errors.push(`P2-18: ${e.message}`));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(`P2-18: ${m.text()}`); });
   const fail = (msg) => { throw new Error(`P2-18 phone: ${msg}`); };
-  const inView = (loc) => loc.evaluate((el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1; });
   const shots = async (name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/p2-18-${name}.png` }); };
   await p.goto(`${SITE}?clock=manual`);
   await p.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), SKIP_TUTORIAL);
@@ -1626,10 +1645,10 @@ async function phoneFixes() {
 
   // a unit tap brings the start button into view
   const start = p.getByRole('button', { name: /Começar plantão/ });
-  if (await inView(start)) fail('the start button is on screen before any tap, so the check proves nothing');
+  if (await inScrollBox(start)) fail('the start button is on screen before any tap, so the check proves nothing');
   await p.locator('.unit:not(.locked)').first().tap();
   await p.waitForTimeout(700); // a smooth scroll
-  if (!await inView(start)) fail('a unit tap leaves the start button off screen');
+  if (!await inScrollBox(start)) fail('a unit tap leaves the start button off screen');
   await shots('1-unit-tap');
 
   // Conquistas, Como jogar and Carreira close with their Voltar button, with Escape and with the back gesture
@@ -1640,11 +1659,11 @@ async function phoneFixes() {
       const back = p.locator('.modal .modal-close');
       await back.waitFor();
       if (how === 'button') {
-        if (!await inView(back)) fail(`${name}: Voltar is not on screen`);
+        if (!await inScrollBox(back)) fail(`${name}: Voltar is not on screen`);
         if (name === 'Como jogar') await shots('6-back-button');
         // still reachable at the end of a long screen
         await p.locator('.modal').evaluate((el) => { el.scrollTop = el.scrollHeight; });
-        if (!await inView(back)) fail(`${name}: Voltar scrolls away`);
+        if (!await inScrollBox(back)) fail(`${name}: Voltar scrolls away`);
         await back.tap();
       } else if (how === 'escape') await p.keyboard.press('Escape');
       else await p.evaluate(() => history.back());
@@ -1721,7 +1740,7 @@ async function phoneFixes() {
   const last = p.locator('.pane .last-exchange');
   const expectLast = async (round) => {
     const want = await p.evaluate(() => { const e = window.__plantao.shift.current; const l = e.log.filter((x) => x.kind === 'q').at(-1); return { q: l.q, a: e.speakerFor(l.a).text }; });
-    if (!await last.isVisible() || !await inView(last)) fail(`${round}: the latest exchange is not in view`);
+    if (!await last.isVisible() || !await inScrollBox(last)) fail(`${round}: the latest exchange is not in view`);
     const text = await last.textContent();
     if (!text.includes(want.q) || !text.includes(want.a)) fail(`${round}: the latest exchange shows "${text}", expected ${JSON.stringify(want)}`);
   };
@@ -1760,11 +1779,13 @@ async function phoneFixes() {
   for (const later of await p.locator('.popup:not(.out) [data-step=later]').all()) await later.tap().catch(() => {});
   await tabBtn('Anamnese').tap();
   await p.waitForTimeout(100);
-  const tabSpot = () => p.evaluate(() => {
-    const el = document.querySelector('.next-step'), row = document.querySelector('.tabs').getBoundingClientRect(), b = el?.getBoundingClientRect();
-    const hint = document.querySelector('.tab-hint:not([hidden])');
-    return el && { id: el.id, inRow: b.left >= row.left - 1 && b.right <= row.right + 1, hint: hint && { side: hint.classList.contains('left') ? 'left' : 'right', text: hint.textContent, h: hint.getBoundingClientRect().height } };
-  });
+  const tabSpot = async () => {
+    const spot = await p.evaluate(() => {
+      const el = document.querySelector('.next-step'), hint = document.querySelector('.tab-hint:not([hidden])');
+      return el && { id: el.id, hint: hint && { side: hint.classList.contains('left') ? 'left' : 'right', text: hint.textContent, h: hint.getBoundingClientRect().height } };
+    });
+    return spot && { ...spot, inRow: await inScrollBox(p.locator('.next-step').first()) };
+  };
   // the tab row scrolls sideways on a phone: the Decisão tab starts past the right edge, and a hint there names it
   let spot = await tabSpot();
   if (!spot || spot.id !== 'chart-tab-decision') fail(`the decide highlight: ${JSON.stringify(spot)}`);
@@ -1831,16 +1852,15 @@ async function desktopStart() {
     await p.reload();
     return { ctx, p, start: p.getByRole('button', { name: /Começar plantão/ }) };
   };
-  const inView = (loc) => loc.evaluate((el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1; });
 
   for (const [label, opts, smooth] of [['smooth', {}, true], ['reduced motion', { reducedMotion: 'reduce' }, false]]) {
     const { ctx, p, start } = await open({ viewport: { width: 1366, height: 600 }, ...opts });
-    if (await inView(start)) fail(`${label}: the start button is on screen before the pick, so the check proves nothing`);
+    if (await inScrollBox(start)) fail(`${label}: the start button is on screen before the pick, so the check proves nothing`);
     await p.locator('.unit:not(.locked)').first().click();
     // under reduced motion the jump is instant: one frame, no waiting for an animation
     if (smooth) await p.waitForFunction(() => { const r = document.querySelector('[data-focus="start"]')?.getBoundingClientRect(); return r && r.top >= 0 && r.bottom <= innerHeight + 1; }, null, { timeout: 3000 }).catch(() => {});
     else await p.evaluate(() => new Promise(requestAnimationFrame));
-    if (!await inView(start)) fail(`${label}: a unit pick leaves the start button below the fold`);
+    if (!await inScrollBox(start)) fail(`${label}: a unit pick leaves the start button below the fold`);
     await ctx.close();
   }
 
@@ -1848,8 +1868,8 @@ async function desktopStart() {
   const { ctx, p, start } = await open({ viewport: { width: 1366, height: 1200 } });
   await p.locator('.unit:not(.locked)').first().click();
   await p.waitForTimeout(700); // room for a smooth scroll that should not happen
-  if (!await inView(start)) fail('the start button is off screen in a tall window, so the no-scroll check proves nothing');
-  if (await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight)) fail('the tall window has nothing to scroll, so the no-scroll check proves nothing');
+  if (!await inScrollBox(start)) fail('the start button is off screen in a tall window, so the no-scroll check proves nothing');
+  if (!await canScroll(p)) fail('the tall window has nothing to scroll, so the no-scroll check proves nothing');
   if (await p.evaluate(() => scrollY) !== 0) fail('a unit pick scrolls although the start button was on screen');
   await ctx.close();
   console.log('✔ desktop start button (P2-22): a unit pick scrolls it into view in a short window, at once under reduced motion; no scroll when it is on screen');

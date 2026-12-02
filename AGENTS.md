@@ -40,6 +40,18 @@ Lessons from earlier issues. Answer each one that applies in the plan.
 - **Time and the score:** for every effect that costs time, say how grading treats that time; ask "is this fair to the score?".
 - **Locked controls:** a gated control explains why it is locked in visible text, not only in a tooltip; the plan says how.
 - **Tagging options:** when the plan tags some options of a list and not others, offer tagging every option as a choice.
+- **Ways off the board:** when a change hooks the shift's lifetime (start, pause, end), list in the plan every way the player leaves the board: the top-bar back, the tutorial's back and skip, the summaries, import and reset.
+- **Deploy changes no branch can run:** when a deploy change can't be exercised before merge, keep the proven first-party action and change only what is around it; a swap waits for a path that can run first.
+- **Lessons by file risk:** a lesson that targets a Hi-risk file ("Hi risk here") goes in a PR rated for that file, or in its own issue; it does not ride along in a lower-rated PR.
+
+## Test checks
+
+Lessons from earlier issues on what a test must prove. Apply each one when writing that kind of check.
+
+- **Visible inside its container:** a check that an element is in view uses `inScrollBox` in `tools/e2e.mjs`, which checks the viewport and every clipping ancestor; `getClientRects` or `isVisible` pass for a tab scrolled out of its row.
+- **Does not scroll:** a "does not scroll" check first asserts `canScroll` in `tools/e2e.mjs`, or it passes whatever the code does.
+- **New overlay or top-level class:** grep `styles.css` for existing rules on the same class name (`.waiting` once hid the start screen on phones), and run the new screen's E2E at phone size too (the trailer run has a Pixel 7 pass). This is a manual check; no test catches a class clash.
+- **Values baked into an artifact:** a value fixed when the artifact is built (the `deploy-run.txt` marker) is read from the build job's output, never recomputed from `github.run_attempt` in a later job; `tools/test-site.mjs` fails when `run_attempt` appears outside the build step.
 
 ## PR conventions
 
