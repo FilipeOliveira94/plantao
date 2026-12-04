@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FEATURES, FEATURE_STATUSES } from '../src/data/features.js';
 import { CHANGELOG } from '../src/data/changelog.js';
-import { featureGroups, featureRequestUrl, featureIssueUrl, FEATURE_LABEL } from '../src/game/features.js';
+import { readFileSync } from 'node:fs';
+import { featureGroups, featureRequestUrl, featureIssueUrl, FEATURE_FORM } from '../src/game/features.js';
 import { VERSION_RE } from '../src/game/changelog.js';
 
 const STATUS = FEATURE_STATUSES.map((s) => s.key);
@@ -36,11 +37,14 @@ test('groups follow the status order and hold every entry once', () => {
   assert.deepEqual(featureGroups([{ issue: 1, status: 'done', title: 'x' }]).map((g) => g.key), ['done']);
 });
 
-test('the request link opens a new issue with the label, a title prefix and the game version', () => {
+test('the request link opens the feature-request form, which sets the label, and prefills the version', () => {
   const url = new URL(featureRequestUrl('v9.9.9'));
   assert.equal(url.origin + url.pathname, 'https://github.com/FilipeOliveira94/plantao/issues/new');
-  assert.equal(url.searchParams.get('labels'), FEATURE_LABEL);
-  assert.equal(url.searchParams.get('title'), '[Sugestão] ');
-  assert.match(url.searchParams.get('body'), /Versão do jogo:\*\* v9\.9\.9$/);
+  assert.equal(url.searchParams.get('template'), FEATURE_FORM);
+  assert.equal(url.searchParams.get('version'), 'v9.9.9');
+  const form = readFileSync(new URL(`../.github/ISSUE_TEMPLATE/${FEATURE_FORM}`, import.meta.url), 'utf8');
+  assert.match(form, /^labels: \["type:user-requested"\]$/m, 'the form applies the label');
+  assert.match(form, /^title: "\[Sugestão\] "$/m);
+  assert.match(form, /^\s+id: version$/m, 'the form has the version field the URL fills');
   assert.equal(featureIssueUrl({ issue: 110 }), 'https://github.com/FilipeOliveira94/plantao/issues/110');
 });

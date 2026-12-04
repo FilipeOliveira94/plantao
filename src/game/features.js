@@ -2,8 +2,9 @@
 import { FEATURES, FEATURE_STATUSES } from '../data/features.js';
 
 const REPO_URL = 'https://github.com/FilipeOliveira94/plantao';
-// GitHub applies the label only for accounts that can triage the repo; the title prefix marks the rest.
-export const FEATURE_LABEL = 'type:user-requested';
+// The issue form .github/ISSUE_TEMPLATE/feature-request.yml sets the title prefix and the label
+// (type:user-requested) for every account; the URL prefills its `version` field.
+export const FEATURE_FORM = 'feature-request.yml';
 
 /** The features grouped by status, in FEATURE_STATUSES order; empty groups are left out. */
 export const featureGroups = (features = FEATURES) => FEATURE_STATUSES
@@ -13,16 +14,5 @@ export const featureGroups = (features = FEATURES) => FEATURE_STATUSES
 /** The feature's GitHub issue. */
 export const featureIssueUrl = (f) => `${REPO_URL}/issues/${f.issue}`;
 
-/** A new GitHub issue, prefilled as a feature request from the game version the player runs. */
-export function featureRequestUrl(version) {
-  const body = [
-    '**O que você gostaria de ver no jogo?**',
-    '',
-    '',
-    '**Como isso ajudaria no jogo (ou no seu plantão)?**',
-    '',
-    '',
-    `**Versão do jogo:** ${version}`,
-  ].join('\n');
-  return `${REPO_URL}/issues/new?${new URLSearchParams({ title: '[Sugestão] ', labels: FEATURE_LABEL, body })}`;
-}
+/** A new GitHub issue from the feature-request form, prefilled with the game version the player runs. */
+export const featureRequestUrl = (version) => `${REPO_URL}/issues/new?${new URLSearchParams({ template: FEATURE_FORM, version })}`;

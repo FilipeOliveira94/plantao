@@ -222,7 +222,7 @@ try {
     console.log(`✔ version ${want} on the home screen and in "Sobre o jogo"; "Novidades" lists ${entries.length} releases; the "novo" mark shows once after an update`);
   }
   // requested features (PLT-110): the menu's "Sugestões" lists every entry of the data file, grouped by status, and
-  // the request link opens a prefilled GitHub issue with the feature-request label
+  // the request link opens the feature-request issue form, which labels it, with the version prefilled
   {
     const { FEATURES } = await page.evaluate(() => import('./src/data/features.js').then((m) => ({ FEATURES: m.FEATURES })));
     await page.locator('.menu').getByRole('button', { name: /Sugestões/ }).click();
@@ -232,7 +232,7 @@ try {
     const want = FEATURES.map((f) => f.issue).sort((a, b) => a - b);
     if (JSON.stringify(shown) !== JSON.stringify(want)) throw new Error(`"Sugestões" lists ${shown}, expected ${want}`);
     const href = new URL(await list.locator('a.feature-request').getAttribute('href'));
-    if (!href.pathname.endsWith('/issues/new') || href.searchParams.get('labels') !== 'type:user-requested') throw new Error(`the request link is ${href}`);
+    if (!href.pathname.endsWith('/issues/new') || href.searchParams.get('template') !== 'feature-request.yml' || !href.searchParams.get('version')) throw new Error(`the request link is ${href}`);
     if (!(await list.getByText('Sugerir uma funcionalidade').isVisible())) throw new Error('the request button is not visible');
     // a done feature opens "Novidades" on top
     await list.locator('[data-status="done"] .link-btn').first().click();
