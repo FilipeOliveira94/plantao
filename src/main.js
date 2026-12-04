@@ -253,14 +253,14 @@ function showChangelog() {
   ), { className: 'changelog-modal' });
 }
 
-/** Requested and planned features with their status (PLT-110), from src/data/features.js; a done feature links to
- * the release that shipped it, and the request button opens a prefilled GitHub issue. */
+/** Requested and planned features with their status (PLT-110), from src/data/features.js; shipped features leave
+ * the list for "Novidades". The request button opens the feature-request issue form. */
 function showFeatures() {
   sfx.click();
   const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
   modal(h('div', { class: 'features' },
     h('h2', {}, '💡 Sugestões'),
-    h('p', { class: 'small muted' }, 'O que outros jogadores pediram e o que já está nos planos. Cada item tem uma página no GitHub com os detalhes.'),
+    h('p', { class: 'small muted' }, 'O que outros jogadores pediram e o que já está nos planos. Cada item tem uma página no GitHub com os detalhes. O que já saiu está em Novidades.'),
     h('div', { class: 'menu-actions' },
       h('a', { class: 'btn primary feature-request', href: featureRequestUrl(shownVersion(BUILD)), target: '_blank', rel: 'noopener noreferrer' }, 'Sugerir uma funcionalidade'),
       h('span', { class: 'small muted' }, 'Abre o GitHub, que pede uma conta gratuita.')),
@@ -268,9 +268,7 @@ function showFeatures() {
       h('h3', {}, g.label),
       h('ul', {}, g.items.map((f) => h('li', { class: 'feature', 'data-issue': f.issue },
         link(featureIssueUrl(f), f.title),
-        g.key === 'done'
-          ? [h('span', { class: 'small muted' }, ' · '), h('button', { type: 'button', class: 'link-btn small', onclick: showChangelog }, `saiu na ${f.version}`)]
-          : f.version ? h('span', { class: 'small muted' }, ` · previsto para a ${f.version}`) : null))),
+        f.version ? h('span', { class: 'small muted' }, ` · previsto para a ${f.version}`) : null))),
     )),
   ), { className: 'features-modal' });
 }

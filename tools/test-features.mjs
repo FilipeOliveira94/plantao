@@ -1,9 +1,8 @@
-// The "Sugestões" screen (PLT-110): every entry is complete and points at a real release or milestone, and the
-// request link opens a prefilled issue with the feature-request label.
+// The "Sugestões" screen (PLT-110): every entry is complete, shipped features are not listed, and the request
+// link opens the feature-request form, which labels the issue.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FEATURES, FEATURE_STATUSES } from '../src/data/features.js';
-import { CHANGELOG } from '../src/data/changelog.js';
 import { readFileSync } from 'node:fs';
 import { featureGroups, featureRequestUrl, featureIssueUrl, FEATURE_FORM } from '../src/game/features.js';
 import { VERSION_RE } from '../src/game/changelog.js';
@@ -21,11 +20,10 @@ test('every entry has an issue, a known status and a pt-BR title', () => {
   assert.equal(new Set(issues).size, issues.length, 'an issue listed twice');
 });
 
-test('a done feature names the release it shipped in; a scheduled one its milestone version', () => {
-  const released = new Set(CHANGELOG.map((e) => e.version));
+test('no shipped features; a scheduled feature names its milestone version, a requested one none', () => {
+  assert.ok(!STATUS.includes('done'), 'a shipped feature leaves the list for "Novidades"');
   for (const f of FEATURES) {
-    if (f.status === 'done') assert.ok(released.has(f.version), `#${f.issue}: ${f.version} is not in the changelog`);
-    else if (f.status === 'requested') assert.equal(f.version, undefined, `#${f.issue}: a requested feature has no version`);
+    if (f.status === 'requested') assert.equal(f.version, undefined, `#${f.issue}: a requested feature has no version`);
     else assert.match(f.version, VERSION_RE, `#${f.issue}: version`);
   }
 });
@@ -34,7 +32,7 @@ test('groups follow the status order and hold every entry once', () => {
   const groups = featureGroups();
   assert.deepEqual(groups.map((g) => g.key), STATUS.filter((k) => FEATURES.some((f) => f.status === k)));
   assert.equal(groups.reduce((n, g) => n + g.items.length, 0), FEATURES.length);
-  assert.deepEqual(featureGroups([{ issue: 1, status: 'done', title: 'x' }]).map((g) => g.key), ['done']);
+  assert.deepEqual(featureGroups([{ issue: 1, status: 'requested', title: 'x' }]).map((g) => g.key), ['requested']);
 });
 
 test('the request link opens the feature-request form, which sets the label, and prefills the version', () => {

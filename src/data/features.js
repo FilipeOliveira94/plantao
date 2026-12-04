@@ -1,12 +1,11 @@
 // Features players asked for or that are planned, with their status (PLT-110). Player-facing text in pt-BR.
 // The "Sugestões" screen reads this file; it is kept by hand, not fetched at runtime. Each entry names its GitHub
-// issue. `version` is the release a done feature shipped in (an entry of src/data/changelog.js) or the milestone a
-// planned one is scheduled for.
+// issue; `version` is the milestone a scheduled feature is planned for. A feature leaves this list when its release
+// ships: it is in the game then, and "Novidades" (src/data/changelog.js) tells what changed.
 export const FEATURE_STATUSES = [
   { key: 'in-progress', label: 'Em andamento' },
   { key: 'planned', label: 'Planejado' },
   { key: 'requested', label: 'Pedido, ainda sem data' },
-  { key: 'done', label: 'Pronto' },
 ];
 
 export const FEATURES = [
@@ -20,10 +19,4 @@ export const FEATURES = [
   { issue: 79, status: 'requested', title: 'Casos que pioram até a parada cardíaca' },
   { issue: 80, status: 'requested', title: 'Casos aleatórios sem fim' },
   { issue: 82, status: 'requested', title: 'Estatísticas da carreira' },
-  { issue: 171, status: 'done', version: 'v0.2.1', title: 'Trailer de abertura terminando numa reanimação' },
-  { issue: 149, status: 'done', version: 'v0.2.1', title: 'Histórico de plantões' },
-  { issue: 146, status: 'done', version: 'v0.2.1', title: 'Recompensa na hora ao acertar um caso' },
-  { issue: 144, status: 'done', version: 'v0.2.0', title: 'Relógio em destaque, e a pausa também para a música' },
-  { issue: 141, status: 'done', version: 'v0.2.0', title: 'Notas e conquistas que refletem os erros' },
-  { issue: 74, status: 'done', version: 'v0.2.0', title: 'Carreira de Acadêmico a Professor' },
 ];

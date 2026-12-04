@@ -234,10 +234,7 @@ try {
     const href = new URL(await list.locator('a.feature-request').getAttribute('href'));
     if (!href.pathname.endsWith('/issues/new') || href.searchParams.get('template') !== 'feature-request.yml' || !href.searchParams.get('version')) throw new Error(`the request link is ${href}`);
     if (!(await list.getByText('Sugerir uma funcionalidade').isVisible())) throw new Error('the request button is not visible');
-    // a done feature opens "Novidades" on top
-    await list.locator('[data-status="done"] .link-btn').first().click();
-    await page.locator('.modal-back.changelog-modal').waitFor();
-    await page.keyboard.press('Escape');
+    if (await list.locator('[data-status="done"]').count()) throw new Error('"Sugestões" lists shipped features');
     await page.keyboard.press('Escape');
     await list.waitFor({ state: 'detached' });
     console.log(`✔ "Sugestões" lists ${shown.length} features and links a prefilled feature request`);
