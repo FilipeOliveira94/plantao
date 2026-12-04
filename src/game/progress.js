@@ -24,6 +24,7 @@ const MAX_CASES = 500;
 const MAX_STATES = 27;
 const MAX_NAME = 40;
 const CASE_ID = /^[a-z0-9-]{1,64}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UF = /^[A-Z]{2}$/;
 const KNOWN_CASES = new Set(CASES.map((c) => c.id));
 const KNOWN_UFS = new Set(UNITS.map((u) => u.uf));
@@ -95,6 +96,9 @@ const fresh = () => ({
   seenChangelog: latestVersion(),
   // the last HISTORY_MAX finished shifts, newest first (P3-20); see recordShift for an entry's fields
   history: [],
+  // the player's optional 1-5 star rating of a case (PLT-109): case id → { stars, at: 'YYYY-MM-DD' }, the latest only.
+  // Local only; an older save has no field, which reads as no ratings, so no migration is needed.
+  ratings: {},
 });
 
 // MIGRATIONS[n] turns a version-n save into version n+1. A schema change bumps SAVE_VERSION and adds one entry.
@@ -205,6 +209,14 @@ function normalize(raw, strict) {
       }
     } else bad('history');
   }
+  if (has('ratings')) {
+    if (isObj(raw.ratings) && Object.keys(raw.ratings).length <= MAX_CASES) {
+      for (const [id, r] of Object.entries(raw.ratings)) {
+        if (!CASE_ID.test(id) || !isObj(r) || !isScore(r.stars, 5) || r.stars < 1 || typeof r.at !== 'string' || !DAY.test(r.at)) { bad('ratings'); continue; }
+        if (KNOWN_CASES.has(id)) out.ratings[id] = { stars: r.stars, at: r.at };
+      }
+    } else bad('ratings');
+  }
   // a stored shift in progress is kept only when it restores cleanly; an imported one is ignored (strict mode is import)
   if (!strict && has('activeShift') && validSnapshot(raw.activeShift)) out.activeShift = raw.activeShift;
   return out;
@@ -304,6 +316,13 @@ export function parseImport(input) {
     if (e instanceof SaveError) return { ok: false, error: /^Este progresso/.test(e.message) ? e.message : `Progresso corrompido (${e.message}). Nada foi alterado.` };
     throw e;
   }
+}
+
+/** Sets the player's 1-5 rating of a case (PLT-109), dated with the local day, or clears it when `stars` is null. */
+export function rateCase(state, caseId, stars, now = new Date()) {
+  if (stars === null) { delete state.ratings[caseId]; return; }
+  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  state.ratings[caseId] = { stars, at: day };
 }
 
 export function reset() {

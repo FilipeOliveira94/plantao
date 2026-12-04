@@ -20,7 +20,7 @@ test('a v1 save (no version) migrates and keeps every field', () => {
   assert.equal(s.version, SAVE_VERSION);
   // v3 (P2-04): someone who already played a shift is not offered the guided first shift;
   // v4 (P3-12): 1234 XP was Residente R2 (level 3) on the old ladder, so the career notice is due
-  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', careerNotice: 3, activeShift: null, seenChangelog: null, history: [], version: undefined });
+  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', careerNotice: 3, activeShift: null, seenChangelog: null, history: [], ratings: {}, version: undefined });
 });
 
 test('v3 → v4 keeps the XP and records the old level for the career notice (P3-12)', () => {
@@ -300,4 +300,28 @@ test('history entries for content that left the game are dropped without rejecti
   const r = parseImport(exported({ history: [goneCase, goneUnit] }));
   assert.ok(r.ok, r.error);
   assert.deepEqual(r.state.history, [ENTRY]);
+});
+
+// the optional case rating (PLT-109): local, per case, the latest value and its day
+test('case ratings: an older save has none, a rating round-trips, a bad one falls back on load and fails import', async () => {
+  const { rateCase } = await import('../src/game/progress.js');
+  const id = CASES[0].id;
+  assert.deepEqual(fromStored(JSON.stringify(V1)).ratings, {});
+  const s = fromStored(JSON.stringify(V1));
+  rateCase(s, id, 4, new Date(2026, 11, 4, 23, 30));
+  assert.deepEqual(s.ratings[id], { stars: 4, at: '2026-12-04' });
+  assert.deepEqual(fromStored(JSON.stringify(s)).ratings, { [id]: { stars: 4, at: '2026-12-04' } });
+  assert.deepEqual(parseImport(exportSave(s)).state.ratings, { [id]: { stars: 4, at: '2026-12-04' } });
+  rateCase(s, id, null);
+  assert.deepEqual(s.ratings, {});
+  // a case that left the game is dropped quietly
+  assert.deepEqual(fromStored(JSON.stringify({ ...V1, ratings: { 'gone-case': { stars: 3, at: '2026-12-04' } } })).ratings, {});
+  for (const bad of [0, 6, 2.5, '3', null]) {
+    const r = { [id]: { stars: bad, at: '2026-12-04' } };
+    assert.deepEqual(fromStored(JSON.stringify({ ...V1, ratings: r })).ratings, {});
+    assert.equal(parseImport(exported({ ratings: r })).ok, false);
+  }
+  for (const r of [[], 'x', { [id]: { stars: 3, at: '4/12/2026' } }, { [id]: 3 }, { 'Bad Id': { stars: 3, at: '2026-12-04' } }]) {
+    assert.equal(parseImport(exported({ ratings: r })).ok, false);
+  }
 });

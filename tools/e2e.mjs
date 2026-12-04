@@ -292,6 +292,28 @@ try {
     let sv = await saved();
     if (paid.xp !== xp0 + paid.pts || sv.xp !== paid.xp || sv.tutorial !== 'done') throw new Error(`tutorial first run: ${JSON.stringify({ xp0, ...paid, saved: sv })}`);
     if (sv.shifts !== 0 || Object.keys(sv.cases).length || sv.badges.length || sv.states.length) throw new Error(`the tutorial must pay XP only: ${JSON.stringify(sv)}`);
+    // the optional case rating (PLT-109): nothing chosen at first, a labelled group of 5 stars; a low rating offers
+    // the report link, a higher one hides it; the keyboard works and the save keeps the latest value with its day
+    const rating = page.locator('.modal-back.feedback .case-rating');
+    const rate = async () => rating.evaluate((el) => ({
+      pressed: [...el.querySelectorAll('.rate-star')].map((b) => b.getAttribute('aria-pressed')).join(''),
+      labels: [...el.querySelectorAll('.rate-star')].map((b) => b.getAttribute('aria-label')).join('|'),
+      group: document.getElementById(el.querySelector('[role=group]').getAttribute('aria-labelledby'))?.textContent,
+      low: !el.querySelector('.rate-low').hidden, href: el.querySelector('.rate-low a').href, clear: !el.querySelector('.rate-clear').hidden,
+      status: el.querySelector('.rate-status').textContent,
+    }));
+    let rt = await rate();
+    if (rt.pressed !== 'falsefalsefalsefalsefalse' || rt.labels !== '1 estrela|2 estrelas|3 estrelas|4 estrelas|5 estrelas' || !/Avalie este caso/.test(rt.group) || rt.low || rt.clear || rt.status) throw new Error(`rating row before rating: ${JSON.stringify(rt)}`);
+    await rating.getByRole('button', { name: '2 estrelas' }).click();
+    rt = await rate();
+    const report = await page.locator('.modal-back.feedback .report-case a').getAttribute('href');
+    if (rt.pressed !== 'falsetruefalsefalsefalse' || !rt.low || rt.href !== report || !rt.clear || rt.status !== 'Sua avaliação: 2 de 5') throw new Error(`a 2-star rating: ${JSON.stringify(rt)}`);
+    await rating.getByRole('button', { name: '4 estrelas' }).focus();
+    await page.keyboard.press('Enter');
+    rt = await rate();
+    const today = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+    if (rt.pressed !== 'falsefalsefalsetruefalse' || rt.low || !await page.locator('.modal-back.feedback').isVisible()) throw new Error(`a 4-star rating by keyboard: ${JSON.stringify(rt)}`);
+    if (JSON.stringify((await saved()).ratings) !== JSON.stringify({ 'im-cystitis': { stars: 4, at: today } })) throw new Error(`rating not saved: ${JSON.stringify((await saved()).ratings)}`);
     await page.locator('[data-step=feedback-next]').click();
     await page.waitForSelector('.modal-back.summary');
     await expectStep('summary-menu', 'tutorial summary');
@@ -319,6 +341,13 @@ try {
     await page.locator('[data-step=finish-confirm]').click(); // finishing asks for confirmation (P1-08)
     await page.waitForSelector('.modal-back.feedback');
     if (!/não dá XP/.test(await page.locator('.modal-back.feedback .coach-note').textContent())) throw new Error('the replay feedback does not say it pays no XP');
+    // the rating survived the reload; clearing it empties the save
+    rt = await rate();
+    if (rt.pressed !== 'falsefalsefalsetruefalse' || rt.status !== 'Sua avaliação: 4 de 5') throw new Error(`rating after reload: ${JSON.stringify(rt)}`);
+    await rating.getByRole('button', { name: 'Limpar' }).click();
+    rt = await rate();
+    if (rt.pressed !== 'falsefalsefalsefalsefalse' || rt.clear || rt.status || Object.keys((await saved()).ratings).length) throw new Error(`clearing the rating: ${JSON.stringify(rt)}`);
+    if (!await page.evaluate(() => document.activeElement?.matches('.case-rating .rate-star'))) throw new Error('clearing the rating dropped the keyboard focus');
     if ((await saved()).xp !== paid.xp) throw new Error('a tutorial replay paid XP');
     // skip mid-shift from the coach card: back to the menu; a finished tutorial stays done
     await page.locator('[data-step=feedback-next]').click();

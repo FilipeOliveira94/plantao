@@ -8,7 +8,7 @@ import { ShiftClock } from './game/clock.js';
 import { clockLabelAt } from './game/time.js';
 import { consultTarget } from './game/encounter.js';
 import { consultBar, patienceBar, examProgress, waitSnapshot, jumpImpact, queueSummary } from './game/timebars.js';
-import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyShift, recordShift, historyCaseData, HISTORY_MAX, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
+import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyShift, recordShift, rateCase, historyCaseData, HISTORY_MAX, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
 import { BUILD } from './build-info.js';
 import { shownVersion, devBadgeText, hasNews, latestVersion, dateLabel } from './game/changelog.js';
 import { IsoScene, WaitingRoom } from './render/iso.js';
@@ -25,6 +25,7 @@ import { TUTORIAL, tutorialPrompt } from './game/tutorial.js';
 import { createCoach, coachNote } from './ui/tutorial.js';
 import { createHotspots } from './ui/hotspots.js';
 import { splinGem, splinMeter } from './ui/splin.js';
+import { ratingRow } from './ui/rating.js';
 import { showCoordinator } from './ui/coordinator.js';
 import { hotspotView, hotspotHint } from './game/hotspots.js';
 import { correctOption } from './game/answers.js';
@@ -1913,6 +1914,7 @@ function showFeedback(enc, r, earned, leveled) {
     h('div', { class: 'teach' }, c.teaching),
     r.deteriorated ? h('div', { class: 'teach' }, enc.base.deterioration.teaching) : null,
     h('details', {}, h('summary', { class: 'small' }, 'Referências'), h('ol', { class: 'refs' }, c.references.map((ref) => h('li', {}, ref)))),
+    ratingRow({ value: state.ratings[c.id]?.stars ?? null, reportHref: reportUrl(c, r.chosen), onChange: (n) => { rateCase(state, c.id, n); save(state); } }),
     h('p', { class: 'small report-case' }, h('a', { href: reportUrl(c, r.chosen), target: '_blank', rel: 'noopener noreferrer' }, '⚠️ Relatar um problema neste caso'), ' (abre uma issue pública no GitHub; precisa de conta)'),
     earned.length ? h('div', { style: { marginTop: '12px' } }, h('h3', { style: { marginBottom: '8px' } }, 'Nova conquista!'), h('div', { class: 'badges' }, earned.map((id) => h('div', { class: rvClass(right, 'badge new'), ...rv(right, 'badge', 450) }, h('span', { class: 'ic' }, BADGES[id].icon), h('div', {}, h('b', {}, BADGES[id].name), h('div', { class: 'small muted' }, BADGES[id].desc)))))) : null,
     leveled ? h('p', { class: rvClass(right, 'level-up'), style: { marginTop: '12px' }, ...rv(right, 'levelUp', 500) }, `🎉 Subiu para o nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}!`) : null,
