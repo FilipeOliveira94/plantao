@@ -34,6 +34,10 @@ grep -rn "TODO(medical review)" src/data
 | `im-hypertensive-pseudocrisis` | Internal medicine | `main` | pending | - |
 | `im-ischemic-stroke-window` | Internal medicine | `main` | pending | - |
 | `im-leptospirosis-warning-signs` | Internal medicine | `main` | pending | - |
+| `im-pulmonary-tb-suspect` | Internal medicine | `main` | pending | - |
+| `im-acute-low-back-pain` | Internal medicine | `main` | pending | - |
+| `im-copd-exacerbation` | Internal medicine | `main` | pending | - |
+| `im-upper-gi-bleeding` | Internal medicine | `main` | pending | - |
 | `peds-bronchiolitis` | Pediatrics | `main` | pending | - |
 | `peds-acute-otitis-media` | Pediatrics | `main` | pending | - |
 | `peds-gastroenteritis-plan-b` | Pediatrics | `main` | pending | - |
@@ -52,4 +56,4 @@ grep -rn "TODO(medical review)" src/data
 
 Deterioration paths (P1-07) are reviewed with their case and stay `pending` with it: `im-dengue-warning-signs` (Group C to Group D shock when left waiting), `peds-gastroenteritis-plan-b` (some dehydration to severe dehydration, Plan C) and `peds-asthma` (moderate to severe exacerbation). The path's choices that need a physician's word carry `TODO(medical review)` in the case.
 
-The open questions for the reviewer of the nine cases added in November 2026 are in the descriptions of PRs #2 (internal medicine), #3 (pediatrics) and #4 (PICU).
+The open questions for the reviewer of the nine cases added in November 2026 are in the descriptions of PRs #2 (internal medicine), #3 (pediatrics) and #4 (PICU). The questions for the four internal medicine cases added in December 2026 are in the PLT-192 PR description.
