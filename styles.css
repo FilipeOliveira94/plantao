@@ -732,6 +732,13 @@ kbd { font-family: var(--mono); font-size: var(--fs-xs); background: var(--surfa
 .changelog-entry ul { margin: 0; padding-left: 1.2em; }
 .changelog-entry li { margin: 2px 0; }
 
+/* requested features (PLT-110): the "Sugestões" list and its request link */
+a.btn { display: inline-block; text-decoration: none; }
+.feature-group { margin-top: var(--sp-3); }
+.feature-group h3 { margin: 0 0 var(--sp-1); }
+.feature-group ul { margin: 0; padding-left: 1.2em; }
+.feature-group li { margin: 2px 0; }
+
 /* ---------- intro trailer (P4-07, src/ui/trailer.js) ---------- */
 .trailer { position: fixed; inset: 0; z-index: 80; background: var(--surface); cursor: pointer; }
 .trailer.still { cursor: default; }

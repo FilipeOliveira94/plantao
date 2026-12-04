@@ -221,6 +221,27 @@ try {
     await page.waitForSelector('.menu');
     console.log(`✔ version ${want} on the home screen and in "Sobre o jogo"; "Novidades" lists ${entries.length} releases; the "novo" mark shows once after an update`);
   }
+  // requested features (PLT-110): the menu's "Sugestões" lists every entry of the data file, grouped by status, and
+  // the request link opens a prefilled GitHub issue with the feature-request label
+  {
+    const { FEATURES } = await page.evaluate(() => import('./src/data/features.js').then((m) => ({ FEATURES: m.FEATURES })));
+    await page.locator('.menu').getByRole('button', { name: /Sugestões/ }).click();
+    const list = page.locator('.modal-back.features-modal');
+    await list.waitFor();
+    const shown = await list.locator('.feature').evaluateAll((els) => els.map((el) => Number(el.dataset.issue)).sort((a, b) => a - b));
+    const want = FEATURES.map((f) => f.issue).sort((a, b) => a - b);
+    if (JSON.stringify(shown) !== JSON.stringify(want)) throw new Error(`"Sugestões" lists ${shown}, expected ${want}`);
+    const href = new URL(await list.locator('a.feature-request').getAttribute('href'));
+    if (!href.pathname.endsWith('/issues/new') || href.searchParams.get('labels') !== 'type:user-requested') throw new Error(`the request link is ${href}`);
+    if (!(await list.getByText('Sugerir uma funcionalidade').isVisible())) throw new Error('the request button is not visible');
+    // a done feature opens "Novidades" on top
+    await list.locator('[data-status="done"] .link-btn').first().click();
+    await page.locator('.modal-back.changelog-modal').waitFor();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await list.waitFor({ state: 'detached' });
+    console.log(`✔ "Sugestões" lists ${shown.length} features and links a prefilled feature request`);
+  }
   // guided first shift (P2-04): a fresh save offers it inline; it follows the next step with a coach card, holds the
   // clock while the coach is up, pays the case's XP on the first run only, and can be skipped and replayed from the menu
   {

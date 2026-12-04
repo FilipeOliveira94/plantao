@@ -11,6 +11,7 @@ import { consultBar, patienceBar, examProgress, waitSnapshot, jumpImpact, queueS
 import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyShift, recordShift, historyCaseData, HISTORY_MAX, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
 import { BUILD } from './build-info.js';
 import { shownVersion, devBadgeText, hasNews, latestVersion, dateLabel } from './game/changelog.js';
+import { featureGroups, featureIssueUrl, featureRequestUrl } from './game/features.js';
 import { IsoScene, WaitingRoom } from './render/iso.js';
 import { sfx, installAudioUnlock } from './audio/sfx.js';
 import { music } from './audio/music.js';
@@ -143,6 +144,7 @@ function renderMenuNow() {
         h('button', { class: 'btn', onclick: showBadges }, '🏅 Conquistas'),
         h('button', { class: 'btn', onclick: showHelp }, '❓ Como jogar'),
         h('button', { class: 'btn', 'data-focus': 'news', onclick: showChangelog }, '📰 Novidades', newMark()),
+        h('button', { class: 'btn', 'data-focus': 'features', onclick: showFeatures }, '💡 Sugestões'),
         h('button', { class: 'btn', 'data-focus': 'trailer', onclick: () => showTrailer() }, '🎬 Ver trailer'),
         h('button', { class: 'btn ghost', 'data-focus': 'mute', onclick: toggleMute, title: 'Som', 'aria-label': state.settings.muted ? 'Ligar o som' : 'Desligar o som' }, state.settings.muted ? '🔇' : '🔊'),
         musicSlider(),
@@ -246,6 +248,28 @@ function showChangelog() {
       ]),
     )),
   ), { className: 'changelog-modal' });
+}
+
+/** Requested and planned features with their status (PLT-110), from src/data/features.js; a done feature links to
+ * the release that shipped it, and the request button opens a prefilled GitHub issue. */
+function showFeatures() {
+  sfx.click();
+  const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  modal(h('div', { class: 'features' },
+    h('h2', {}, '💡 Sugestões'),
+    h('p', { class: 'small muted' }, 'O que outros jogadores pediram e o que já está nos planos. Cada item tem uma página no GitHub com os detalhes.'),
+    h('div', { class: 'menu-actions' },
+      h('a', { class: 'btn primary feature-request', href: featureRequestUrl(shownVersion(BUILD)), target: '_blank', rel: 'noopener noreferrer' }, 'Sugerir uma funcionalidade'),
+      h('span', { class: 'small muted' }, 'Abre o GitHub, que pede uma conta gratuita.')),
+    featureGroups().map((g) => h('section', { class: 'feature-group', 'data-status': g.key },
+      h('h3', {}, g.label),
+      h('ul', {}, g.items.map((f) => h('li', { class: 'feature', 'data-issue': f.issue },
+        link(featureIssueUrl(f), f.title),
+        g.key === 'done'
+          ? [h('span', { class: 'small muted' }, ' · '), h('button', { type: 'button', class: 'link-btn small', onclick: showChangelog }, `saiu na ${f.version}`)]
+          : f.version ? h('span', { class: 'small muted' }, ` · previsto para a ${f.version}`) : null))),
+    )),
+  ), { className: 'features-modal' });
 }
 
 /** First visit (P2-04): an inline card, never a modal, so the menu stays usable. */
