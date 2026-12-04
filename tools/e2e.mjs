@@ -313,6 +313,30 @@ try {
     let sv = await saved();
     if (paid.xp !== xp0 + paid.pts || sv.xp !== paid.xp || sv.tutorial !== 'done') throw new Error(`tutorial first run: ${JSON.stringify({ xp0, ...paid, saved: sv })}`);
     if (sv.shifts !== 0 || Object.keys(sv.cases).length || sv.badges.length || sv.states.length) throw new Error(`the tutorial must pay XP only: ${JSON.stringify(sv)}`);
+    // the optional case rating (PLT-109): nothing chosen at first, a labelled group of 5 stars; a low rating points at
+    // the existing report link (no second link), a higher one stops; the keyboard works; one screen saves one line
+    const rating = page.locator('.modal-back.feedback .case-rating');
+    const rate = async () => rating.evaluate((el) => ({
+      pressed: [...el.querySelectorAll('.rate-star')].map((b) => b.getAttribute('aria-pressed')).join(''),
+      labels: [...el.querySelectorAll('.rate-star')].map((b) => b.getAttribute('aria-label')).join('|'),
+      group: document.getElementById(el.querySelector('[role=group]').getAttribute('aria-labelledby'))?.textContent,
+      stars: !el.querySelector('.rate-stars').hidden, change: !el.querySelector('.rate-change').hidden, clear: !el.querySelector('.rate-clear').hidden,
+      low: !el.querySelector('.rate-low').hidden, links: el.querySelectorAll('a').length,
+      hl: document.querySelector('.modal-back.feedback .report-case').classList.contains('highlight'),
+      status: el.querySelector('.rate-status').textContent,
+    }));
+    let rt = await rate();
+    if (rt.pressed !== 'falsefalsefalsefalsefalse' || rt.labels !== '1 estrela|2 estrelas|3 estrelas|4 estrelas|5 estrelas' || !/Avalie este caso/.test(rt.group)
+      || !rt.stars || rt.change || rt.low || rt.hl || rt.clear || rt.status) throw new Error(`rating row before rating: ${JSON.stringify(rt)}`);
+    await rating.getByRole('button', { name: '2 estrelas' }).click();
+    rt = await rate();
+    if (rt.pressed !== 'falsetruefalsefalsefalse' || !rt.low || !rt.hl || rt.links || !rt.clear || rt.status !== 'Sua avaliação: 2 de 5') throw new Error(`a 2-star rating: ${JSON.stringify(rt)}`);
+    await rating.getByRole('button', { name: '4 estrelas' }).focus();
+    await page.keyboard.press('Enter');
+    rt = await rate();
+    const today = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+    if (rt.pressed !== 'falsefalsefalsetruefalse' || rt.low || rt.hl || !await page.locator('.modal-back.feedback').isVisible()) throw new Error(`a 4-star rating by keyboard: ${JSON.stringify(rt)}`);
+    if (JSON.stringify((await saved()).ratings) !== JSON.stringify({ 'im-cystitis': [{ stars: 4, at: today }] })) throw new Error(`rating not saved as one line: ${JSON.stringify((await saved()).ratings)}`);
     await page.locator('[data-step=feedback-next]').click();
     await page.waitForSelector('.modal-back.summary');
     await expectStep('summary-menu', 'tutorial summary');
@@ -340,6 +364,20 @@ try {
     await page.locator('[data-step=finish-confirm]').click(); // finishing asks for confirmation (P1-08)
     await page.waitForSelector('.modal-back.feedback');
     if (!/não dá XP/.test(await page.locator('.modal-back.feedback .coach-note').textContent())) throw new Error('the replay feedback does not say it pays no XP');
+    // after the reload the case shows its past rating with "Mudar"; a change adds a line; "Limpar" takes back only that line
+    rt = await rate();
+    const dmy = today.split('-').reverse().join('/');
+    if (rt.stars || !rt.change || rt.clear || rt.status !== `Sua avaliação: 4 de 5 · em ${dmy}`) throw new Error(`past rating after reload: ${JSON.stringify(rt)}`);
+    await rating.getByRole('button', { name: 'Mudar' }).click();
+    rt = await rate();
+    if (!rt.stars || rt.change || rt.pressed !== 'falsefalsefalsefalsefalse' || !await page.evaluate(() => document.activeElement?.matches('.case-rating .rate-star'))) throw new Error(`"Mudar": ${JSON.stringify(rt)}`);
+    await rating.getByRole('button', { name: '5 estrelas' }).click();
+    if (JSON.stringify((await saved()).ratings['im-cystitis']) !== JSON.stringify([{ stars: 4, at: today }, { stars: 5, at: today }])) throw new Error(`a changed rating should add a line: ${JSON.stringify((await saved()).ratings)}`);
+    await rating.getByRole('button', { name: 'Limpar' }).click();
+    rt = await rate();
+    if (rt.stars || !rt.change || rt.clear || rt.status !== `Sua avaliação: 4 de 5 · em ${dmy}`) throw new Error(`"Limpar" should go back to the past rating: ${JSON.stringify(rt)}`);
+    if (JSON.stringify((await saved()).ratings['im-cystitis']) !== JSON.stringify([{ stars: 4, at: today }])) throw new Error(`"Limpar" should remove only this screen's line: ${JSON.stringify((await saved()).ratings)}`);
+    if (!await page.evaluate(() => document.activeElement?.matches('.case-rating .rate-change'))) throw new Error('"Limpar" dropped the keyboard focus');
     if ((await saved()).xp !== paid.xp) throw new Error('a tutorial replay paid XP');
     // skip mid-shift from the coach card: back to the menu; a finished tutorial stays done
     await page.locator('[data-step=feedback-next]').click();
@@ -1490,6 +1528,8 @@ try {
   await desktopStart();
   await accessibility();
   await resumeAfterReload();
+  await logbookRun({ viewport: { width: 1366, height: 820 } }, 'desktop');
+  await logbookRun(devices['Pixel 7'], 'phone');
   await splinsRun();
   await trailerRun();
   // PICU scene
@@ -2194,6 +2234,113 @@ async function shiftHistory(page) {
   for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
   await page.locator('.modal-back').first().waitFor({ state: 'detached' });
   console.log('✔ shift history: the finished shift is listed after a reload, opens to its cases and their teaching');
+}
+
+// Case logbook (PLT-33): the finished cases with their best stars, missed ones first and tagged; the teaching; a retry
+// that plays the case alone, raises the best stars and changes nothing else in the save; a saved shift in progress
+// is left alone. Runs on desktop and on the Pixel 7 profile.
+async function logbookRun(device, label) {
+  const ctx = await browser.newContext(device);
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`logbook (${label}): ${e.message}`));
+  const fail = (msg) => { throw new Error(`logbook (${label}): ${msg}`); };
+  const press = (loc) => (label === 'phone' ? loc.tap() : loc.click());
+  const arrival = p.locator('.popup.arrival:not(.out)');
+  await p.addLocatorHandler(arrival, async () => { await arrival.getByRole('button', { name: 'Depois' }).click(); }, { noWaitAfter: true });
+  const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)));
+  const MISSED = 'peds-bronchiolitis', DONE = 'im-cap';
+  await p.goto(`${SITE}?clock=manual`);
+  await p.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), JSON.stringify({ version: 6, tutorial: 'skipped', xp: 400, shifts: 2,
+    badges: ['first_shift'], states: ['PE'], counters: { cleanStreak: 2 }, cases: { [DONE]: 3, [MISSED]: 1 } }));
+  await p.reload();
+
+  // leave a shift in progress, which no retry may touch
+  await press(p.locator('.unit:not(.locked)').first());
+  await press(p.getByRole('button', { name: /Começar plantão/ }));
+  await p.waitForSelector('.game');
+  await p.evaluate(() => window.__plantao.clock.step(5_000));
+  await p.reload();
+  await p.locator('.resume-card').waitFor();
+  const saved = await stored();
+  if (!saved.activeShift) fail('no shift in progress to keep');
+  const keep = (sv) => JSON.stringify({ ...sv, cases: null });
+
+  // the list: counts, missed first with the visible tag, every case retryable, no right answer shown
+  await press(p.getByRole('button', { name: /Diário de casos/ }));
+  const modalBox = p.locator('.modal-back.logbook-modal');
+  await modalBox.waitFor();
+  const { CASES } = await import('../src/data/cases/index.js');
+  const intro = await modalBox.locator('p.small.muted').first().textContent();
+  if (!intro.includes(`2 de ${CASES.length} casos vistos`)) fail(`count: ${intro}`);
+  const rows = modalBox.locator('.logbook-case');
+  if (JSON.stringify(await rows.evaluateAll((els) => els.map((el) => el.dataset.case))) !== JSON.stringify([MISSED, DONE])) fail('rows are not missed first');
+  const missedRow = rows.nth(0), doneRow = rows.nth(1);
+  if (!/Para refazer/.test(await missedRow.textContent()) || /Para refazer: abaixo/.test(await doneRow.textContent())) fail('the "Para refazer" tag is on the wrong rows');
+  if (!(await missedRow.textContent()).includes('⭐') || (await missedRow.textContent()).includes('⭐⭐') || !(await doneRow.textContent()).includes('⭐⭐⭐')) fail('best stars');
+  if (await modalBox.locator('[data-retry]').count() !== 2) fail('every finished case has "Tentar de novo"');
+  const bronch = CASES.find((c) => c.id === MISSED);
+  if ((await modalBox.textContent()).includes(bronch.diagnosis.options.find((o) => o.kind === 'correct').label)) fail('the list shows the right diagnosis');
+  if (!await inScrollBox(missedRow.locator('[data-retry]'))) fail('the first retry button is not in view');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/31a-logbook-${label}.png` });
+
+  // the teaching: text and references
+  await press(missedRow.getByRole('button', { name: /Ver ensino/ }));
+  const teachModal = p.locator('.modal-back.history-modal').last();
+  await teachModal.locator('.teach').first().waitFor();
+  if (!(await teachModal.locator('.teach').first().textContent()).includes(bronch.teaching.slice(0, 40))) fail('teaching text');
+  if (await teachModal.locator('.refs li').count() !== bronch.references.length) fail('references');
+  await p.keyboard.press('Escape');
+  await teachModal.locator('.teach').first().waitFor({ state: 'detached' }).catch(() => {});
+  if (await p.locator('.modal-back').count() !== 1) fail('closing the teaching did not return to the logbook');
+
+  // a retry: the case alone, no events or Splins; a right answer raises the best and nothing else
+  await press(missedRow.locator('[data-retry]'));
+  await p.waitForSelector('.game');
+  const sh = await p.evaluate(() => { const s = window.__plantao.shift; return { practice: window.__plantao.practice, cases: s.encounters.map((e) => e.base.id), events: s.pendingEvents.length, splins: s.splinsOn }; });
+  if (sh.practice !== MISSED || JSON.stringify(sh.cases) !== JSON.stringify([MISSED]) || sh.events || sh.splins) fail(`retry shift: ${JSON.stringify(sh)}`);
+  if (keep(await stored()) !== keep(saved)) fail('starting a retry changed the save');
+  await press(p.locator('.qcard button:not([disabled])').first());
+  const right = await p.evaluate(() => { const c = window.__plantao.shift.current.c; return { dx: c.diagnosis.options.find((o) => o.kind === 'correct').id, cd: c.conduct.options.find((o) => o.kind === 'correct').id }; });
+  await press(p.getByRole('tab', { name: /Decisão/ }));
+  await p.locator(`input[name=dx][value="${right.dx}"]`).check();
+  await p.locator(`input[name=cd][value="${right.cd}"]`).check();
+  await press(p.getByRole('button', { name: /Finalizar atendimento/ }));
+  await press(p.locator('[data-step=finish-confirm]'));
+  await p.waitForSelector('.modal-back.feedback');
+  if (!/treino: sem XP/.test(await p.locator('.modal-back.feedback').textContent())) fail('the feedback does not say the retry pays no XP');
+  if (await p.locator('[data-step=feedback-next]').textContent() !== 'Encerrar treino') fail('the feedback button does not end the retry');
+  const stars = await p.evaluate(() => window.__plantao.shift.results[0].result.stars);
+  const after = await stored();
+  if (after.cases[MISSED] !== Math.max(1, stars)) fail(`best stars ${after.cases[MISSED]} after a ${stars}-star retry`);
+  if (keep(after) !== keep(saved)) fail(`a retry changed more than the best stars:\n${keep(saved)}\n${keep(after)}`);
+  await press(p.locator('.modal-back.feedback .btn.primary'));
+  const summary = p.locator('.modal-back.practice-summary');
+  await summary.waitFor();
+  if (!/Fim do treino/.test(await summary.textContent()) || !/não dá XP/.test(await summary.textContent())) fail('practice summary text');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/31b-logbook-retry-${label}.png` });
+  // back to the logbook: the new best shows; the menu still offers the saved shift
+  await press(summary.getByRole('button', { name: /Voltar ao diário/ }));
+  await modalBox.waitFor();
+  if (stars === 3 && /Para refazer: abaixo/.test(await modalBox.locator(`[data-case="${MISSED}"]`).textContent())) fail('a 3-star retry kept the tag');
+  await p.keyboard.press('Escape');
+  await p.locator('.resume-card').waitFor();
+
+  // leaving a retry from the top bar keeps the saved shift, and so does a reload in the middle of one
+  await press(p.getByRole('button', { name: /Diário de casos/ }));
+  await press(modalBox.locator(`[data-retry="${DONE}"]`));
+  await p.waitForSelector('.game');
+  await press(p.getByRole('button', { name: 'Sair do plantão' }));
+  await press(p.locator('.modal').getByRole('button', { name: 'Sair', exact: true }));
+  await p.locator('.resume-card').waitFor();
+  if (JSON.stringify((await stored()).activeShift) !== JSON.stringify(saved.activeShift)) fail('leaving a retry changed the saved shift');
+  await press(p.getByRole('button', { name: /Diário de casos/ }));
+  await press(modalBox.locator(`[data-retry="${DONE}"]`));
+  await p.waitForSelector('.game');
+  await p.reload();
+  await p.locator('.resume-card').waitFor();
+  if (JSON.stringify((await stored()).activeShift) !== JSON.stringify(saved.activeShift)) fail('a reload during a retry changed the saved shift');
+  await ctx.close();
+  console.log(`✔ logbook (${label}): missed first with the tag, teaching, a retry that raises only the best stars, the saved shift kept`);
 }
 
 async function resumeAfterReload() {
