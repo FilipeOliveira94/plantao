@@ -720,7 +720,7 @@ export default [
     },
     previousNote: {
       title: 'Passagem de caso — Emergência e Neurocirurgia (Dra. Aline)',
-      text: 'Escolar atropelado de bicicleta há 4 h. Glasgow 6 na chegada, intubado na emergência. TC: pequenas contusões frontais e edema difuso, sem hematoma cirúrgico. Neurocirurgia instalou cateter de PIC: abertura 24 mmHg. “Deixei a ventilação com frequência alta pra baixar o CO2 e proteger o cérebro.” Sem sedação contínua: “fiz midazolam em bolus quando ele brigou com o tubo”.',
+      text: 'Escolar atropelado de bicicleta há 4 h. Glasgow 6 na chegada, antes da intubação na emergência. TC: pequenas contusões frontais e edema difuso, sem hematoma cirúrgico. Neurocirurgia instalou cateter de PIC: abertura 24 mmHg. “Deixei a ventilação com frequência alta pra baixar o CO2 e proteger o cérebro.” Sem sedação contínua: “fiz midazolam em bolus quando ele brigou com o tubo”.',
     },
     opening: '(pai) Ele tava indo pra escola de bicicleta, doutor(a)… o carro pegou ele no cruzamento. Ele vai acordar?',
     questions: [
@@ -767,7 +767,9 @@ export default [
     },
     // TODO(medical review): 'hiperventilar' is flagged harmful; the guideline says prophylactic hyperventilation to
     // PaCO2 < 30 mmHg in the first 48 h "is not suggested" and asks for ischemia monitoring if it is used, without
-    // calling it harmful. Confirm the flag. No Brazilian guideline on pediatric severe TBI was found; add one if available.
+    // calling it harmful. 'dexa' (corticosteroids "not suggested") and 'hipotermia' (prophylactic hypothermia "not
+    // recommended", barbiturates only for refractory ICP, plus fluid restriction with dextrose 5%) carry no flag.
+    // Confirm the flags as a set. No Brazilian guideline on pediatric severe TBI was found; add one if available.
     // The vital signs and lab values are illustrative.
     teaching: 'No TCE grave a TC inicial sem lesão cirúrgica não afasta hipertensão intracraniana; a PIC acima de 20 mmHg pede tratamento. O cuidado de base vem antes de tudo e vale com ou sem hipertensão: cabeceira a 30° com a cabeça neutra, sedação e analgesia contínuas, oxigenação adequada, ventilação para pCO2 de 35–40 mmHg, normotermia e euvolemia com soro fisiológico, mantendo a pressão de perfusão cerebral em pelo menos 40 mmHg (alvo de 40–50 mmHg). Para a PIC elevada, a salina hipertônica a 3% em bolus de 2–5 mL/kg em 10–20 minutos é a terapia hiperosmolar recomendada; o manitol é usado, mas sem estudos pediátricos que o sustentem. Hiperventilação profilática com pCO2 abaixo de 30 mmHg nas primeiras 48 horas não é sugerida, e bolus de midazolam ou fentanil durante crises de PIC devem ser evitados pelo risco de hipoperfusão cerebral. Corticosteroide não é sugerido para reduzir a PIC nem melhorar o desfecho, hipotermia profilática não é recomendada, e barbitúricos em dose alta ficam para a hipertensão intracraniana refratária em paciente estável.',
     references: [
@@ -833,16 +835,19 @@ export default [
     },
     conduct: {
       options: [
-        { id: 'sta_ttt', label: 'O2 para SpO2 > 95%; cefalosporina de 3ª geração EV + macrolídeo; transfusão simples de hemácias; analgesia eficaz; espirometria de incentivo; evitar hiper-hidratação.', kind: 'correct' },
-        { id: 'exsanguineo', label: 'O2 para SpO2 > 95%; exsanguineotransfusão de urgência por aférese; cefalosporina de 3ª geração EV; analgesia eficaz; repouso no leito até a febre ceder.', kind: 'plausible' },
-        { id: 'dexa_hiper', label: 'O2 para SpO2 > 95%; dexametasona EV; manter soro a 2 vezes a manutenção para reduzir a falcização; cefalosporina de 3ª geração EV; analgesia com opioide.', kind: 'plausible', harmful: true },
+        { id: 'sta_ttt', label: 'O2 para SpO2 ≥ 93%; cefalosporina de 3ª geração EV + macrolídeo; transfusão simples de hemácias; analgesia eficaz; espirometria de incentivo; evitar hiper-hidratação.', kind: 'correct' },
+        { id: 'exsanguineo', label: 'O2 para SpO2 ≥ 93%; exsanguineotransfusão de urgência por aférese; cefalosporina de 3ª geração EV; analgesia eficaz; repouso no leito até a febre ceder.', kind: 'plausible' },
+        { id: 'dexa_hiper', label: 'O2 para SpO2 ≥ 93%; dexametasona EV; manter soro a 2 vezes a manutenção para reduzir a falcização; cefalosporina de 3ª geração EV; analgesia com opioide.', kind: 'plausible', harmful: true },
         { id: 'alta', label: 'Amoxicilina oral por 7 dias e alta para casa com dipirona e ácido fólico, com retorno ao ambulatório de hematologia em 48 h.', kind: 'clearly-wrong', harmful: true },
       ],
     },
-    // TODO(medical review): the transfusion volume (10 mL/kg, up to 300 mL in a child) is in the teaching only, from
-    // the Hemocentro-DF guide and NHLBI; the PCDT gives a formula instead. 'dexa_hiper' is flagged harmful for the
-    // over-hydration (Hemocentro-DF: avoid over-hydration and positive balance); confirm. Vitals and labs are illustrative.
-    teaching: 'Febre, dor torácica, taquipneia e hipoxemia com infiltrado pulmonar novo em quem tem doença falciforme definem síndrome torácica aguda, uma das principais causas de morte na doença; o que seria pneumonia em outra criança costuma ser STA aqui, e a internação é obrigatória. O tratamento combina cefalosporina de 3ª geração EV e macrolídeo, O2 para manter SpO2 acima de 95%, analgesia eficaz (a dor que limita a respiração piora a hipoxemia) e hidratação sem hiper-hidratar, pelo risco de congestão pulmonar. Queda de hemoglobina acima de 1 g/dL em relação à basal, ou necessidade crescente de O2, indica transfusão simples de concentrado de hemácias (na criança, 10 mL/kg); a exsanguineotransfusão fica para SpO2 abaixo de 90% apesar do O2, hematócrito acima de 25% ou progressão apesar da transfusão simples. A espirometria de incentivo, 10 inspirações máximas a cada 2 horas acordado, reduz a STA em crianças internadas por crise vaso-oclusiva e deve ser mantida durante o episódio. O papel do corticoide é incerto, com mais tempo de internação nos estudos observacionais. Reticulócitos altos afastam crise aplástica.',
+    // TODO(medical review): the sources differ on two numbers. SpO2 target: PCDT 2024 (7.4.4) says 93% or more, or within
+    // 3% of baseline; Hemocentro-DF and NHLBI say above 95%. The options follow the PCDT. Transfusion trigger: PCDT says
+    // an Hb fall of 1.5 g/dL or more; Hemocentro-DF and NHLBI say more than 1 g/dL (this patient meets both). The volume
+    // (10 mL/kg, up to 300 mL in a child) is in the teaching only, from Hemocentro-DF and NHLBI. 'dexa_hiper' is flagged
+    // harmful for the over-hydration (PCDT 7.4.4: avoid excessive hydration and routine IV boluses); confirm.
+    // Hemocentro-DF also lists drug thromboprophylaxis, left out of the options. Vitals and labs are illustrative.
+    teaching: 'Febre, dor torácica, taquipneia e hipoxemia com infiltrado pulmonar novo em quem tem doença falciforme definem síndrome torácica aguda, uma das principais causas de morte na doença; o que seria pneumonia em outra criança costuma ser STA aqui, e a internação é obrigatória, em UTI se a SpO2 está abaixo de 93%. O tratamento combina cefalosporina de 3ª geração EV e macrolídeo, O2 para manter a SpO2 em 93% ou mais (ou até 3% abaixo da basal; outras diretrizes usam acima de 95%), analgesia eficaz (a dor que limita a respiração piora a hipoxemia) e hidratação sem hiper-hidratar, pelo risco de congestão pulmonar. Queda de hemoglobina de 1,5 g/dL ou mais em relação à basal (1 g/dL em outras fontes), ou necessidade crescente de O2, indica transfusão simples de concentrado de hemácias (na criança, 10 mL/kg); a exsanguineotransfusão fica para SpO2 abaixo de 90% apesar do O2, hematócrito acima de 25% ou progressão apesar da transfusão simples. A espirometria de incentivo, 10 inspirações máximas a cada 2 horas acordado, reduz a STA em crianças internadas por crise vaso-oclusiva e deve ser mantida durante o episódio. O papel do corticoide é incerto, com mais tempo de internação nos estudos observacionais. Reticulócitos altos afastam crise aplástica.',
     references: [
       'Brasil. Ministério da Saúde. Protocolo Clínico e Diretrizes Terapêuticas da Doença Falciforme. Portaria Conjunta SAES/SECTICS nº 16, de 1º de novembro de 2024.',
       'Fundação Hemocentro de Brasília. Condutas em complicações agudas da doença falciforme. 1. ed. Brasília: Secretaria de Estado de Saúde do Distrito Federal, 2021.',
