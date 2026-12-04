@@ -8,6 +8,7 @@ import { ShiftClock } from './game/clock.js';
 import { clockLabelAt } from './game/time.js';
 import { consultTarget } from './game/encounter.js';
 import { consultBar, patienceBar, examProgress, waitSnapshot, jumpImpact, queueSummary } from './game/timebars.js';
+import { ensureGoals, goalProgress, payGoals, periodKeys, leftLabel } from './game/goals.js';
 import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyShift, recordShift, historyCaseData, HISTORY_MAX, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
 import { BUILD } from './build-info.js';
 import { shownVersion, devBadgeText, hasNews, latestVersion, dateLabel } from './game/changelog.js';
@@ -94,12 +95,49 @@ function revealStart() {
   app.querySelector('[data-focus="start"]')?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 
+// Daily and weekly goals (PLT-62). The goals clock is the real one; on a local server, ?goalsNow=<ms> fixes it so a
+// test draws a known set of goals (goalsNowAt, next to manualClock).
+const goalsNow = () => (goalsNowAt != null ? new Date(goalsNowAt) : new Date());
+let goalsTimer = null;
+
+/** The menu's goals card: today's goals and the week's, with progress and the time left. */
+function goalsCard() {
+  const g = goalProgress(state, goalsNow());
+  const col = (period, title) => h('div', { class: 'goals-col' },
+    h('div', { class: 'goals-head' }, h('h3', {}, title), h('span', { class: 'small muted', 'data-goals-left': period }, `termina em ${leftLabel(g[period].left)}`)),
+    h('ul', { class: 'goal-list' }, g[period].items.map((it) => h('li', { class: `goal${it.done ? ' done' : ''}`, 'data-goal': it.id },
+      h('span', { class: 'goal-check', 'aria-hidden': 'true' }, it.done ? '✓' : '○'),
+      h('span', { class: 'goal-label' }, it.label),
+      h('span', { class: 'goal-progress small' }, it.done ? 'cumprida' : `${it.count}/${it.target}`),
+      h('span', { class: 'goal-xp small' }, `+${it.xp} XP`)))));
+  return h('section', { class: 'goals-card', 'aria-label': 'Metas' }, col('day', '🎯 Metas de hoje'), col('week', '📅 Meta da semana'));
+}
+
+/** While the menu is open, the time left counts down each minute and a new day or week redraws the card. */
+function watchGoals() {
+  clearInterval(goalsTimer);
+  const keys = periodKeys(goalsNow());
+  goalsTimer = setInterval(() => {
+    if (shift || !app.querySelector('.menu')) { clearInterval(goalsTimer); return; }
+    const now = periodKeys(goalsNow());
+    if (now.day !== keys.day || now.week !== keys.week) { renderMenu(); return; }
+    const g = goalProgress(state, goalsNow());
+    for (const period of ['day', 'week']) {
+      const el = app.querySelector(`[data-goals-left="${period}"]`);
+      if (el) el.textContent = `termina em ${leftLabel(g[period].left)}`;
+    }
+  }, 60_000);
+}
+
 function renderMenuNow() {
   stopTutorial();
   clearArrivals();
   scene = null;
   music.stop();
   const lvl = levelOf(state.xp);
+  // the day's and the week's goals are fixed when first seen (PLT-62)
+  if (ensureGoals(state, goalsNow(), lvl.number)) save(state);
+  watchGoals();
   const levelPop = menuLevelUp;
   if (levelPop) { menuLevelUp = false; sfx.levelUp(); }
   const unitCards = UNITS.map((u) => {
@@ -149,6 +187,7 @@ function renderMenuNow() {
         motionToggle(),
       ),
     ),
+    goalsCard(),
     careerNoticeCard(),
     state.tutorial == null ? tutorialOffer() : null,
     state.activeShift ? resumeCard(state.activeShift) : null,
@@ -515,6 +554,7 @@ function showHelp() {
       h('li', {}, 'Os pacientes nem sempre sabem contar a história nem o nome dos remédios. Pergunte de novo, peça a receita, a caixinha.'),
       h('li', {}, 'Feche com diagnóstico e conduta. A nota considera acerto, itens-chave, exames desnecessários, tempo de espera e janelas críticas. Itens-chave só valem inteiros com diagnóstico e conduta certos.'),
       h('li', {}, 'A satisfação com a espera mede só a espera: cai com pacientes impacientes, reclamações e quem vai embora. Ela mexe um pouco no bônus de fechamento e não avalia diagnóstico nem conduta.'),
+      h('li', {}, 'Metas: três por dia e uma por semana, iguais para quem tem as mesmas unidades liberadas. Mudam à meia-noite de Brasília (a da semana, na segunda-feira); cada meta cumprida dá XP no fim do plantão.'),
     ),
     h('p', { class: 'small muted' }, 'Dica: em casos graves, o relógio conta. Decida rápido, mas não às cegas.'),
     h('h3', { class: 'help-keys-title' }, '⌨️ Teclado'),
@@ -854,6 +894,7 @@ function renderTopNow({ ifChanged = false } = {}) {
 const CLOCK_INTERVAL_MS = 250;
 const localDev = ['localhost', '127.0.0.1'].includes(location.hostname);
 const manualClock = localDev && new URLSearchParams(location.search).get('clock') === 'manual';
+const goalsNowAt = localDev && Number(new URLSearchParams(location.search).get('goalsNow')) || null;
 
 function syncClockHolds() {
   if (!clock) return;
@@ -2026,7 +2067,8 @@ function showSummaryNow() {
   const prev = levelOf(state.xp).number;
   const closing = applyShift(state, shift);
   const { earned, blocked, bonus, walkedOut, seen, resolved, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus } = closing;
-  recordShift(state, shift, closing); // the shift history (P3-20), saved in the same write
+  recordShift(state, shift, closing, goalsNow()); // the shift history (P3-20), saved in the same write
+  const goalsPaid = payGoals(state, goalsNow(), prev); // goals this shift completed (PLT-62), in the same write
   if (state.tutorial == null) state.tutorial = 'skipped'; // played a shift without it: stop offering it, as the v3 migration does
   const unseen = shift.unseen();
   persist(); // the closing bonus and the end of the saved shift, in one write (P3-14)
@@ -2055,6 +2097,9 @@ function showSummaryNow() {
         : `Bônus de fechamento (${resolved}/${seen} caso${seen === 1 ? '' : 's'} resolvido${seen === 1 ? '' : 's'}${unseen.length || satisfactionBonus < 0 ? '; após descontos, mínimo 0' : ''})`), h('span', { class: bonus ? 'pos' : 'muted' }, `+${bonus}`)),
       h('li', {}, h('b', {}, 'Total'), h('b', {}, `+${total} XP`)),
     ),
+    // goals this shift completed (PLT-62): their XP is apart from the shift's total
+    goalsPaid.length ? h('div', { class: 'goals-done' }, h('h3', { style: { marginBottom: '8px' } }, 'Metas cumpridas'),
+      h('ul', { class: 'score-lines' }, goalsPaid.map((g) => h('li', { 'data-goal': g.id }, h('span', {}, `${g.period === 'day' ? '🎯' : '📅'} ${g.label}`), h('span', { class: 'pos' }, `+${g.xp} XP`))))) : null,
     earned.length ? h('div', {}, h('h3', { style: { marginBottom: '8px' } }, 'Conquistas'), h('div', { class: 'badges' }, earned.map((id) => h('div', { class: 'badge new rv', ...rv(true, 'badge', 450) }, h('span', { class: 'ic' }, BADGES[id].icon), h('div', {}, h('b', {}, BADGES[id].name)))))) : null,
     // shift-wide badges withheld because patients went unseen (P1-15)
     blocked.length ? h('ul', { class: 'blocked-badges small muted' }, blocked.map((b) => h('li', {}, `${BADGES[b.id].icon} ${BADGES[b.id].name}: não liberada, ${b.unseen} paciente${b.unseen > 1 ? 's ficaram' : ' ficou'} sem atendimento.`))) : null,
