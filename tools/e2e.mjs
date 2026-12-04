@@ -221,6 +221,24 @@ try {
     await page.waitForSelector('.menu');
     console.log(`✔ version ${want} on the home screen and in "Sobre o jogo"; "Novidades" lists ${entries.length} releases; the "novo" mark shows once after an update`);
   }
+  // requested features (PLT-110): the menu's "Sugestões" lists every entry of the data file, grouped by status, and
+  // the request link opens the feature-request issue form, which labels it, with the version prefilled
+  {
+    const { FEATURES } = await page.evaluate(() => import('./src/data/features.js').then((m) => ({ FEATURES: m.FEATURES })));
+    await page.locator('.menu').getByRole('button', { name: /Sugestões/ }).click();
+    const list = page.locator('.modal-back.features-modal');
+    await list.waitFor();
+    const shown = await list.locator('.feature').evaluateAll((els) => els.map((el) => Number(el.dataset.issue)).sort((a, b) => a - b));
+    const want = FEATURES.map((f) => f.issue).sort((a, b) => a - b);
+    if (JSON.stringify(shown) !== JSON.stringify(want)) throw new Error(`"Sugestões" lists ${shown}, expected ${want}`);
+    const href = new URL(await list.locator('a.feature-request').getAttribute('href'));
+    if (!href.pathname.endsWith('/issues/new') || href.searchParams.get('template') !== 'feature-request.yml' || !href.searchParams.get('version')) throw new Error(`the request link is ${href}`);
+    if (!(await list.getByText('Sugerir uma funcionalidade').isVisible())) throw new Error('the request button is not visible');
+    if (await list.locator('[data-status="done"]').count()) throw new Error('"Sugestões" lists shipped features');
+    await page.keyboard.press('Escape');
+    await list.waitFor({ state: 'detached' });
+    console.log(`✔ "Sugestões" lists ${shown.length} features and links a prefilled feature request`);
+  }
   // guided first shift (P2-04): a fresh save offers it inline; it follows the next step with a coach card, holds the
   // clock while the coach is up, pays the case's XP on the first run only, and can be skipped and replayed from the menu
   {
