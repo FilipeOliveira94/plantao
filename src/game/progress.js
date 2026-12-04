@@ -25,6 +25,7 @@ const MAX_STATES = 27;
 const MAX_NAME = 40;
 const CASE_ID = /^[a-z0-9-]{1,64}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export const RATINGS_PER_CASE = 10;
 const UF = /^[A-Z]{2}$/;
 const KNOWN_CASES = new Set(CASES.map((c) => c.id));
 const KNOWN_UFS = new Set(UNITS.map((u) => u.uf));
@@ -96,8 +97,8 @@ const fresh = () => ({
   seenChangelog: latestVersion(),
   // the last HISTORY_MAX finished shifts, newest first (P3-20); see recordShift for an entry's fields
   history: [],
-  // the player's optional 1-5 star rating of a case (PLT-109): case id → { stars, at: 'YYYY-MM-DD' }, the latest only.
-  // Local only; an older save has no field, which reads as no ratings, so no migration is needed.
+  // the player's optional 1-5 star ratings of a case (PLT-109): case id → [{ stars, at: 'YYYY-MM-DD' }], oldest first,
+  // the last RATINGS_PER_CASE. Local only; an older save has no field, which reads as no ratings, so no migration.
   ratings: {},
 });
 
@@ -211,9 +212,10 @@ function normalize(raw, strict) {
   }
   if (has('ratings')) {
     if (isObj(raw.ratings) && Object.keys(raw.ratings).length <= MAX_CASES) {
-      for (const [id, r] of Object.entries(raw.ratings)) {
-        if (!CASE_ID.test(id) || !isObj(r) || !isScore(r.stars, 5) || r.stars < 1 || typeof r.at !== 'string' || !DAY.test(r.at)) { bad('ratings'); continue; }
-        if (KNOWN_CASES.has(id)) out.ratings[id] = { stars: r.stars, at: r.at };
+      const okRating = (r) => isObj(r) && isScore(r.stars, 5) && r.stars >= 1 && typeof r.at === 'string' && DAY.test(r.at);
+      for (const [id, list] of Object.entries(raw.ratings)) {
+        if (!CASE_ID.test(id) || !Array.isArray(list) || !list.length || list.length > RATINGS_PER_CASE || !list.every(okRating)) { bad('ratings'); continue; }
+        if (KNOWN_CASES.has(id)) out.ratings[id] = list.map((r) => ({ stars: r.stars, at: r.at }));
       }
     } else bad('ratings');
   }
@@ -318,11 +320,19 @@ export function parseImport(input) {
   }
 }
 
-/** Sets the player's 1-5 rating of a case (PLT-109), dated with the local day, or clears it when `stars` is null. */
-export function rateCase(state, caseId, stars, now = new Date()) {
-  if (stars === null) { delete state.ratings[caseId]; return; }
-  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  state.ratings[caseId] = { stars, at: day };
+/**
+ * Records the player's 1-5 rating of a case (PLT-109), dated with the local day, as a new line of its history.
+ * replace: the line added last (on the same feedback screen) gives way to this one; stars null only removes it.
+ */
+export function rateCase(state, caseId, stars, replace = false, now = new Date()) {
+  const list = state.ratings[caseId] ?? [];
+  if (replace) list.pop();
+  if (stars !== null) {
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    list.push({ stars, at: day });
+  }
+  if (list.length > RATINGS_PER_CASE) list.splice(0, list.length - RATINGS_PER_CASE);
+  if (list.length) state.ratings[caseId] = list; else delete state.ratings[caseId];
 }
 
 export function reset() {

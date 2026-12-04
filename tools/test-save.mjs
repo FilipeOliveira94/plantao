@@ -302,26 +302,38 @@ test('history entries for content that left the game are dropped without rejecti
   assert.deepEqual(r.state.history, [ENTRY]);
 });
 
-// the optional case rating (PLT-109): local, per case, the latest value and its day
-test('case ratings: an older save has none, a rating round-trips, a bad one falls back on load and fails import', async () => {
-  const { rateCase } = await import('../src/game/progress.js');
+// the optional case ratings (PLT-109): local, per case, a history of { stars, at } with the newest last
+test('case ratings: none on an older save; a history that round-trips, replaces on one screen, caps, and is checked', async () => {
+  const { rateCase, RATINGS_PER_CASE } = await import('../src/game/progress.js');
   const id = CASES[0].id;
+  const day = (d) => new Date(2026, 11, d, 23, 30);
   assert.deepEqual(fromStored(JSON.stringify(V1)).ratings, {});
   const s = fromStored(JSON.stringify(V1));
-  rateCase(s, id, 4, new Date(2026, 11, 4, 23, 30));
-  assert.deepEqual(s.ratings[id], { stars: 4, at: '2026-12-04' });
-  assert.deepEqual(fromStored(JSON.stringify(s)).ratings, { [id]: { stars: 4, at: '2026-12-04' } });
-  assert.deepEqual(parseImport(exportSave(s)).state.ratings, { [id]: { stars: 4, at: '2026-12-04' } });
-  rateCase(s, id, null);
+  rateCase(s, id, 4, false, day(4));
+  rateCase(s, id, 2, true, day(4)); // a second click on the same screen replaces its line
+  assert.deepEqual(s.ratings[id], [{ stars: 2, at: '2026-12-04' }]);
+  rateCase(s, id, 5, false, day(9)); // "Mudar" on a later screen adds a line
+  const two = [{ stars: 2, at: '2026-12-04' }, { stars: 5, at: '2026-12-09' }];
+  assert.deepEqual(s.ratings[id], two);
+  assert.deepEqual(fromStored(JSON.stringify(s)).ratings, { [id]: two });
+  assert.deepEqual(parseImport(exportSave(s)).state.ratings, { [id]: two });
+  rateCase(s, id, null, true); // "Limpar" removes only this screen's line
+  assert.deepEqual(s.ratings[id], [two[0]]);
+  rateCase(s, id, null, true);
   assert.deepEqual(s.ratings, {});
+  for (let i = 0; i < RATINGS_PER_CASE + 3; i++) rateCase(s, id, 1 + (i % 5), false, day(1));
+  assert.equal(s.ratings[id].length, RATINGS_PER_CASE);
+  assert.equal(s.ratings[id].at(-1).stars, 1 + ((RATINGS_PER_CASE + 2) % 5));
   // a case that left the game is dropped quietly
-  assert.deepEqual(fromStored(JSON.stringify({ ...V1, ratings: { 'gone-case': { stars: 3, at: '2026-12-04' } } })).ratings, {});
+  assert.deepEqual(fromStored(JSON.stringify({ ...V1, ratings: { 'gone-case': [{ stars: 3, at: '2026-12-04' }] } })).ratings, {});
   for (const bad of [0, 6, 2.5, '3', null]) {
-    const r = { [id]: { stars: bad, at: '2026-12-04' } };
+    const r = { [id]: [{ stars: bad, at: '2026-12-04' }] };
     assert.deepEqual(fromStored(JSON.stringify({ ...V1, ratings: r })).ratings, {});
     assert.equal(parseImport(exported({ ratings: r })).ok, false);
   }
-  for (const r of [[], 'x', { [id]: { stars: 3, at: '4/12/2026' } }, { [id]: 3 }, { 'Bad Id': { stars: 3, at: '2026-12-04' } }]) {
-    assert.equal(parseImport(exported({ ratings: r })).ok, false);
+  const tooMany = Array.from({ length: RATINGS_PER_CASE + 1 }, () => ({ stars: 3, at: '2026-12-04' }));
+  for (const r of [[], 'x', { [id]: [] }, { [id]: tooMany }, { [id]: { stars: 3, at: '2026-12-04' } }, { [id]: [{ stars: 3, at: '4/12/2026' }] },
+    { 'Bad Id': [{ stars: 3, at: '2026-12-04' }] }]) {
+    assert.equal(parseImport(exported({ ratings: r })).ok, false, JSON.stringify(r));
   }
 });

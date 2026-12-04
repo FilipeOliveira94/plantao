@@ -1892,6 +1892,7 @@ function showFeedback(enc, r, earned, leveled) {
   const paysXp = !tutorial || tutorial.firstRun;
   const streak = right && !tutorial ? shift.streak() : 0;
   const count = right ? { 'data-count': String(r.points) } : {};
+  const report = h('p', { class: 'small report-case' }, h('a', { href: reportUrl(c, r.chosen), target: '_blank', rel: 'noopener noreferrer' }, '⚠️ Relatar um problema neste caso'), ' (abre uma issue pública no GitHub; precisa de conta)');
   const m = modal(h('div', {},
     h('div', { class: 'stars', 'aria-label': `${r.stars} de 3 estrelas` }, [1, 2, 3].map((i) => h('span', {
       class: rvClass(right, i <= r.stars ? '' : 'off'), ...rv(right, i <= r.stars ? `star:${i}` : '', 260),
@@ -1914,8 +1915,8 @@ function showFeedback(enc, r, earned, leveled) {
     h('div', { class: 'teach' }, c.teaching),
     r.deteriorated ? h('div', { class: 'teach' }, enc.base.deterioration.teaching) : null,
     h('details', {}, h('summary', { class: 'small' }, 'Referências'), h('ol', { class: 'refs' }, c.references.map((ref) => h('li', {}, ref)))),
-    ratingRow({ value: state.ratings[c.id]?.stars ?? null, reportHref: reportUrl(c, r.chosen), onChange: (n) => { rateCase(state, c.id, n); save(state); } }),
-    h('p', { class: 'small report-case' }, h('a', { href: reportUrl(c, r.chosen), target: '_blank', rel: 'noopener noreferrer' }, '⚠️ Relatar um problema neste caso'), ' (abre uma issue pública no GitHub; precisa de conta)'),
+    ratingRow({ past: state.ratings[c.id]?.at(-1) ?? null, report, onChange: (n, replace) => { rateCase(state, c.id, n, replace); save(state); } }),
+    report,
     earned.length ? h('div', { style: { marginTop: '12px' } }, h('h3', { style: { marginBottom: '8px' } }, 'Nova conquista!'), h('div', { class: 'badges' }, earned.map((id) => h('div', { class: rvClass(right, 'badge new'), ...rv(right, 'badge', 450) }, h('span', { class: 'ic' }, BADGES[id].icon), h('div', {}, h('b', {}, BADGES[id].name), h('div', { class: 'small muted' }, BADGES[id].desc)))))) : null,
     leveled ? h('p', { class: rvClass(right, 'level-up'), style: { marginTop: '12px' }, ...rv(right, 'levelUp', 500) }, `🎉 Subiu para o nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}!`) : null,
     h('div', { class: 'menu-actions', style: { marginTop: '16px' } }, h('button', { class: 'btn primary', 'data-step': 'feedback-next', onclick: () => m.close() }, shift.done ? 'Encerrar plantão' : 'Próximo paciente')),

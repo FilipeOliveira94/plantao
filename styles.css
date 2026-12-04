@@ -375,7 +375,10 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 /* the filled shape, not only the color, marks the chosen stars */
 .rate-star.on { color: var(--warning-ink); }
 .rate-star:hover { background: var(--gold-soft); }
-.rate-clear[hidden], .rate-low[hidden] { display: none; }
+.rate-clear[hidden], .rate-change[hidden], .rate-stars[hidden], .rate-shown[hidden], .rate-low[hidden] { display: none; }
+.rate-shown { color: var(--warning-ink); font-size: var(--fs-lg); letter-spacing: 2px; }
+/* a low rating points at the existing report link */
+.report-case.highlight { background: var(--warning-soft); border-left: 4px solid var(--warning-ink); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); }
 .rate-low { margin: var(--sp-1) 0 0; }
 .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--sp-3); }
 .badge { display: flex; gap: var(--sp-3); align-items: center; border: 2px solid var(--line); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); background: var(--surface-white); }
