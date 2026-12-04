@@ -11,6 +11,7 @@ import { buildSite } from './build-site.mjs';
 import { clockLabelAt } from '../src/game/time.js';
 import { consultTarget } from '../src/game/encounter.js';
 import { ACTION_COST, UNITS } from '../src/data/catalog.js';
+import { drawGoals, periodKeys, DAILY_XP } from '../src/game/goals.js';
 
 const require = createRequire(import.meta.url);
 let chromium, devices;
@@ -543,7 +544,7 @@ try {
 
   // save: the menu says progress lives in this browser; the v1 seed above was migrated
   if (!/só neste navegador/.test(await page.locator('.save-notice').textContent())) throw new Error('menu misses the browser-only save notice');
-  if (await page.evaluate(() => window.__plantao.state.version) !== 6) throw new Error('v1 save was not migrated to version 6');
+  if (await page.evaluate(() => window.__plantao.state.version) !== 7) throw new Error('v1 save was not migrated to version 7');
   // export as a code, reset, import the code back
   await page.getByRole('button', { name: /Exportar progresso/ }).click();
   const code = await page.locator('.modal .save-code').inputValue();
@@ -1534,6 +1535,7 @@ try {
   await desktopStart();
   await accessibility();
   await resumeAfterReload();
+  await goalsRun();
   await logbookRun({ viewport: { width: 1366, height: 820 } }, 'desktop');
   await logbookRun(devices['Pixel 7'], 'phone');
   await splinsRun();
@@ -1932,7 +1934,8 @@ async function desktopStart() {
   }
 
   // tall enough to show the button after the pick (which adds the specialty row), short enough that the page can scroll
-  const { ctx, p, start } = await open({ viewport: { width: 1366, height: 1200 } });
+  // 1400: the goals card (PLT-62) sits above the units
+  const { ctx, p, start } = await open({ viewport: { width: 1366, height: 1400 } });
   await p.locator('.unit:not(.locked)').first().click();
   await p.waitForTimeout(700); // room for a smooth scroll that should not happen
   if (!await inScrollBox(start)) fail('the start button is off screen in a tall window, so the no-scroll check proves nothing');
@@ -2375,7 +2378,7 @@ async function resumeAfterReload() {
   await p.evaluate(() => window.__plantao.seedNextShift(314));
   await p.getByRole('button', { name: /Começar plantão/ }).click();
   await p.waitForSelector('.game');
-  if ((await stored()).version !== 6) fail('the save was not migrated to v6');
+  if ((await stored()).version !== 7) fail('the save was not migrated to v7');
   await p.locator('.qcard button:not([disabled])').first().click();
   await p.getByRole('tab', { name: /Anamnese/ }).click();
   await p.locator('.pane .opt').first().click();
@@ -2470,6 +2473,77 @@ async function resumeAfterReload() {
   if (await p.evaluate(() => window.__plantao.state.xp) !== xp) fail('a broken snapshot lost the progress');
   await ctx.close();
   console.log('✔ resume after a reload: same shift back, XP counted once, popup before discarding, cleared at the end, broken snapshot dropped');
+}
+
+// Daily and weekly goals (PLT-62): the menu card on desktop and on a phone, and a goal paid once at the end of the
+// shift that completes it. The goals clock is fixed at noon in Brasília on a day whose draw has "a UBS shift".
+async function goalsRun() {
+  const fail = (msg) => { throw new Error(`goals: ${msg}`); };
+  let noon = Date.UTC(2026, 11, 1, 15);
+  while (!drawGoals('day', periodKeys(new Date(noon)).day, 1).includes('unit-ubs')) noon += 86_400_000;
+  const ubs = UNITS.find((u) => u.type === 'ubs');
+  const open = async (opts) => {
+    const ctx = await browser.newContext(opts);
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`goals: ${e.message}`));
+    await p.goto(`${SITE}?clock=manual&goalsNow=${noon}`);
+    await p.evaluate((k) => localStorage.setItem(k, JSON.stringify({ version: 7, tutorial: 'done', xp: 0 })), await p.evaluate(() => window.__plantao.saveKey));
+    await p.reload();
+    return { ctx, p };
+  };
+  const checkCard = async (p, where) => {
+    const card = p.locator('.goals-card');
+    await card.scrollIntoViewIfNeeded();
+    if (!await inScrollBox(card)) fail(`${where}: the card is not in view`);
+    const cols = card.locator('.goals-col');
+    if (await cols.nth(0).locator('.goal').count() !== 3 || await cols.nth(1).locator('.goal').count() !== 1) fail(`${where}: not 3 daily goals and 1 weekly goal`);
+    const text = await card.textContent();
+    if (!/Metas de hoje.*termina em 12 h 0 min/.test(text) || !/Meta da semana.*termina em \d+ d \d+ h/.test(text)) fail(`${where}: time left: ${text}`);
+    if (!/0\/1/.test(text) || !text.includes(`+${DAILY_XP} XP`)) fail(`${where}: progress or XP missing: ${text}`);
+    const box = await card.boundingBox();
+    if (box.x < 0 || box.x + box.width > (p.viewportSize().width + 1)) fail(`${where}: the card is wider than the screen`);
+  };
+
+  const { ctx, p } = await open({ viewport: { width: 1366, height: 820 } });
+  const arrival = p.locator('.popup.arrival:not(.out)');
+  await p.addLocatorHandler(arrival, async () => { await arrival.getByRole('button', { name: 'Depois' }).click(); }, { noWaitAfter: true });
+  const event = p.locator('.popup.event:not(.out)');
+  await p.addLocatorHandler(event, async () => { await event.getByRole('button', { name: 'Entendi' }).click(); }, { noWaitAfter: true });
+  await checkCard(p, 'desktop');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/40a-goals-menu.png` });
+  const ubsGoal = p.locator('.goals-card [data-goal="unit-ubs"]');
+  if (/cumprida/.test(await ubsGoal.textContent())) fail('the UBS goal is done before any shift');
+  // a UBS shift that runs to its end pays the goal in the summary
+  const play = async () => {
+    await p.locator(`[data-focus="unit:${ubs.id}"]`).click();
+    await p.getByRole('button', { name: /Começar plantão/ }).click();
+    await p.waitForSelector('.game');
+    await p.evaluate(() => { const s = window.__plantao.shift; s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+    await p.waitForSelector('.modal-back.summary', { timeout: 3000 });
+  };
+  const xp = await p.evaluate(() => window.__plantao.state.xp);
+  await play();
+  const line = p.locator('.modal-back.summary .goals-done [data-goal="unit-ubs"]');
+  if (!await line.count() || !(await line.textContent()).includes(`+${DAILY_XP} XP`)) fail('the summary does not list the UBS goal with its XP');
+  const gained = await p.evaluate(() => window.__plantao.state.xp) - xp;
+  if (gained < DAILY_XP) fail(`the XP rose by ${gained}`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/40b-goals-summary.png` });
+  await p.locator('[data-step=summary-menu]').click();
+  await p.waitForSelector('.menu');
+  if (!await p.locator('.goals-card .goal.done[data-goal="unit-ubs"]').count() || !/cumprida/.test(await ubsGoal.textContent())) fail('the menu does not mark the UBS goal done');
+  // a second UBS shift does not pay it again, and the goals survive a reload
+  await play();
+  if (await p.locator('.modal-back.summary .goals-done [data-goal="unit-ubs"]').count()) fail('the UBS goal paid twice');
+  await p.locator('[data-step=summary-menu]').click();
+  await p.reload();
+  if (!await p.locator('.goals-card .goal.done[data-goal="unit-ubs"]').count()) fail('the paid goal is not done after a reload');
+  await ctx.close();
+
+  const phone = await open({ ...devices['Pixel 7'] });
+  await checkCard(phone.p, 'Pixel 7');
+  if (SHOTS) await phone.p.screenshot({ path: `${SHOTS}/40c-goals-phone.png` });
+  await phone.ctx.close();
+  console.log('✔ goals: menu card with 3 daily goals, the weekly goal and the time left on desktop and Pixel 7; a UBS shift pays its goal once, shown in the summary and the card');
 }
 
 // Splins (P2-20): a wrong case costs one, a right one gives it back, and at 0 Claudio takes over: his card, then a
