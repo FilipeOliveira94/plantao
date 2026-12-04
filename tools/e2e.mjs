@@ -292,6 +292,30 @@ try {
     let sv = await saved();
     if (paid.xp !== xp0 + paid.pts || sv.xp !== paid.xp || sv.tutorial !== 'done') throw new Error(`tutorial first run: ${JSON.stringify({ xp0, ...paid, saved: sv })}`);
     if (sv.shifts !== 0 || Object.keys(sv.cases).length || sv.badges.length || sv.states.length) throw new Error(`the tutorial must pay XP only: ${JSON.stringify(sv)}`);
+    // the optional case rating (PLT-109): nothing chosen at first, a labelled group of 5 stars; a low rating points at
+    // the existing report link (no second link), a higher one stops; the keyboard works; one screen saves one line
+    const rating = page.locator('.modal-back.feedback .case-rating');
+    const rate = async () => rating.evaluate((el) => ({
+      pressed: [...el.querySelectorAll('.rate-star')].map((b) => b.getAttribute('aria-pressed')).join(''),
+      labels: [...el.querySelectorAll('.rate-star')].map((b) => b.getAttribute('aria-label')).join('|'),
+      group: document.getElementById(el.querySelector('[role=group]').getAttribute('aria-labelledby'))?.textContent,
+      stars: !el.querySelector('.rate-stars').hidden, change: !el.querySelector('.rate-change').hidden, clear: !el.querySelector('.rate-clear').hidden,
+      low: !el.querySelector('.rate-low').hidden, links: el.querySelectorAll('a').length,
+      hl: document.querySelector('.modal-back.feedback .report-case').classList.contains('highlight'),
+      status: el.querySelector('.rate-status').textContent,
+    }));
+    let rt = await rate();
+    if (rt.pressed !== 'falsefalsefalsefalsefalse' || rt.labels !== '1 estrela|2 estrelas|3 estrelas|4 estrelas|5 estrelas' || !/Avalie este caso/.test(rt.group)
+      || !rt.stars || rt.change || rt.low || rt.hl || rt.clear || rt.status) throw new Error(`rating row before rating: ${JSON.stringify(rt)}`);
+    await rating.getByRole('button', { name: '2 estrelas' }).click();
+    rt = await rate();
+    if (rt.pressed !== 'falsetruefalsefalsefalse' || !rt.low || !rt.hl || rt.links || !rt.clear || rt.status !== 'Sua avaliação: 2 de 5') throw new Error(`a 2-star rating: ${JSON.stringify(rt)}`);
+    await rating.getByRole('button', { name: '4 estrelas' }).focus();
+    await page.keyboard.press('Enter');
+    rt = await rate();
+    const today = await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+    if (rt.pressed !== 'falsefalsefalsetruefalse' || rt.low || rt.hl || !await page.locator('.modal-back.feedback').isVisible()) throw new Error(`a 4-star rating by keyboard: ${JSON.stringify(rt)}`);
+    if (JSON.stringify((await saved()).ratings) !== JSON.stringify({ 'im-cystitis': [{ stars: 4, at: today }] })) throw new Error(`rating not saved as one line: ${JSON.stringify((await saved()).ratings)}`);
     await page.locator('[data-step=feedback-next]').click();
     await page.waitForSelector('.modal-back.summary');
     await expectStep('summary-menu', 'tutorial summary');
@@ -319,6 +343,20 @@ try {
     await page.locator('[data-step=finish-confirm]').click(); // finishing asks for confirmation (P1-08)
     await page.waitForSelector('.modal-back.feedback');
     if (!/não dá XP/.test(await page.locator('.modal-back.feedback .coach-note').textContent())) throw new Error('the replay feedback does not say it pays no XP');
+    // after the reload the case shows its past rating with "Mudar"; a change adds a line; "Limpar" takes back only that line
+    rt = await rate();
+    const dmy = today.split('-').reverse().join('/');
+    if (rt.stars || !rt.change || rt.clear || rt.status !== `Sua avaliação: 4 de 5 · em ${dmy}`) throw new Error(`past rating after reload: ${JSON.stringify(rt)}`);
+    await rating.getByRole('button', { name: 'Mudar' }).click();
+    rt = await rate();
+    if (!rt.stars || rt.change || rt.pressed !== 'falsefalsefalsefalsefalse' || !await page.evaluate(() => document.activeElement?.matches('.case-rating .rate-star'))) throw new Error(`"Mudar": ${JSON.stringify(rt)}`);
+    await rating.getByRole('button', { name: '5 estrelas' }).click();
+    if (JSON.stringify((await saved()).ratings['im-cystitis']) !== JSON.stringify([{ stars: 4, at: today }, { stars: 5, at: today }])) throw new Error(`a changed rating should add a line: ${JSON.stringify((await saved()).ratings)}`);
+    await rating.getByRole('button', { name: 'Limpar' }).click();
+    rt = await rate();
+    if (rt.stars || !rt.change || rt.clear || rt.status !== `Sua avaliação: 4 de 5 · em ${dmy}`) throw new Error(`"Limpar" should go back to the past rating: ${JSON.stringify(rt)}`);
+    if (JSON.stringify((await saved()).ratings['im-cystitis']) !== JSON.stringify([{ stars: 4, at: today }])) throw new Error(`"Limpar" should remove only this screen's line: ${JSON.stringify((await saved()).ratings)}`);
+    if (!await page.evaluate(() => document.activeElement?.matches('.case-rating .rate-change'))) throw new Error('"Limpar" dropped the keyboard focus');
     if ((await saved()).xp !== paid.xp) throw new Error('a tutorial replay paid XP');
     // skip mid-shift from the coach card: back to the menu; a finished tutorial stays done
     await page.locator('[data-step=feedback-next]').click();

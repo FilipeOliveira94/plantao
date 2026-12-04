@@ -369,6 +369,17 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .pos { color: var(--success); font-weight: var(--fw-heavy); } .neg { color: var(--danger); font-weight: var(--fw-heavy); }
 .teach { background: var(--accent-soft); border-left: 5px solid var(--accent); padding: var(--sp-3) 14px; border-radius: var(--r-sm); margin: var(--sp-3) 0; font-size: var(--fs-base); }
 .refs { font-size: var(--fs-xs); color: var(--ink-muted); padding-left: 18px; }
+.case-rating { margin: var(--sp-3) 0 0; }
+.rate-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.rate-star { background: none; border: 0; padding: 0; min-width: var(--touch); min-height: var(--touch); font-size: var(--fs-lg); line-height: 1; color: var(--ink-muted); cursor: pointer; border-radius: var(--r-sm); }
+/* the filled shape, not only the color, marks the chosen stars */
+.rate-star.on { color: var(--warning-ink); }
+.rate-star:hover { background: var(--gold-soft); }
+.rate-clear[hidden], .rate-change[hidden], .rate-stars[hidden], .rate-shown[hidden], .rate-low[hidden] { display: none; }
+.rate-shown { color: var(--warning-ink); font-size: var(--fs-lg); letter-spacing: 2px; }
+/* a low rating points at the existing report link */
+.report-case.highlight { background: var(--warning-soft); border-left: 4px solid var(--warning-ink); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); }
+.rate-low { margin: var(--sp-1) 0 0; }
 .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--sp-3); }
 .badge { display: flex; gap: var(--sp-3); align-items: center; border: 2px solid var(--line); border-radius: var(--r-md); padding: var(--sp-2) var(--sp-3); background: var(--surface-white); }
 .badge .ic { font-size: var(--fs-xl); }
