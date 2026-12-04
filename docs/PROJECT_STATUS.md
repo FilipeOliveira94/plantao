@@ -10,7 +10,7 @@ Current state only; no history (that is in PRs, release notes and `docs/history/
 
 ## What the game has
 
-31 cases (12 internal medicine, 8 pediatrics, 11 PICU), 5 units, a Manchester-ordered queue on a fictitious 12-hour shift clock, tests that take time, random events, follow-up visits with counter-referral, a working hypothesis before lab and imaging, Splins (lives per shift), XP, a 10-title career ladder and achievements, a guided first shift, resume after a reload, a history of the last 50 shifts, an intro trailer, the "Novidades" screen, save schema v6, an isometric Canvas 2D scene, WebAudio sounds and chiptune music per unit.
+35 cases (12 internal medicine, 12 pediatrics, 11 PICU), 5 units, a Manchester-ordered queue on a fictitious 12-hour shift clock, tests that take time, random events, follow-up visits with counter-referral, a working hypothesis before lab and imaging, Splins (lives per shift), XP, a 10-title career ladder and achievements, a guided first shift, resume after a reload, a history of the last 50 shifts, an intro trailer, the "Novidades" screen, save schema v6, an isometric Canvas 2D scene, WebAudio sounds and chiptune music per unit.
 
 ## Health
 

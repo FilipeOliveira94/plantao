@@ -20,7 +20,7 @@ test('a v1 save (no version) migrates and keeps every field', () => {
   assert.equal(s.version, SAVE_VERSION);
   // v3 (P2-04): someone who already played a shift is not offered the guided first shift;
   // v4 (P3-12): 1234 XP was Residente R2 (level 3) on the old ladder, so the career notice is due
-  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', careerNotice: 3, activeShift: null, seenChangelog: null, history: [], ratings: {}, version: undefined });
+  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', careerNotice: 3, activeShift: null, seenChangelog: null, history: [], ratings: {}, goals: { day: null, week: null }, version: undefined });
 });
 
 test('v3 → v4 keeps the XP and records the old level for the career notice (P3-12)', () => {
@@ -268,7 +268,7 @@ const HC = { id: CASES[0].id, dx: CASES[0].diagnosis.options[0].id, cd: CASES[0]
 const ENTRY = { at: '2026-11-30T12:00:00.000Z', unit: UNITS[0].id, spec: 'internal-medicine', clock: 720, seen: 1, unseen: 4, left: 1, sat: 80, xp: 150, bonus: 0, out: false, cases: [HC] };
 
 test('v5 → v6 starts an empty shift history; a v6 save is not migrated again', () => {
-  assert.equal(SAVE_VERSION, 6);
+  assert.ok(SAVE_VERSION >= 6); // v7 (PLT-62) adds the goals on top
   assert.deepEqual(fromStored(JSON.stringify({ ...V1, version: 5, history: [ENTRY] })).history, []);
   assert.deepEqual(fromStored(JSON.stringify({ ...V1, version: 5 })).history, []);
   assert.deepEqual(fromStored(JSON.stringify({ ...V1, version: 6, history: [ENTRY] })).history, [ENTRY]);

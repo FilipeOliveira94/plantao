@@ -7,13 +7,14 @@ import { worsenedCase } from './deterioration.js';
 import { BUILD } from '../build-info.js';
 import { validSnapshot } from './shift-save.js';
 import { latestVersion, VERSION_RE } from './changelog.js';
+import { GOALS, GOAL_ID, DAY_KEY, WEEK_KEY, DAILY_COUNT } from './goals.js';
 
 // The key keeps its historical name; the schema version lives in the save's `version` field.
 // The dev build of main shares the release's origin (P0-08), so it keeps its progress under its own key.
 export const saveKey = (channel) => (channel === 'dev' ? 'plantao.dev.save.v1' : 'plantao.save.v1');
 const KEY = saveKey(BUILD.channel);
 const APP = 'plantao';
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 // a full save with HISTORY_MAX shifts stays well under this (tools/test-history.mjs checks a worst case)
 export const MAX_IMPORT_BYTES = 128 * 1024;
 // the shift history (P3-20) keeps the last this many finished shifts, newest first
@@ -100,6 +101,8 @@ const fresh = () => ({
   // the player's optional 1-5 star ratings of a case (PLT-109): case id → [{ stars, at: 'YYYY-MM-DD' }], oldest first,
   // the last RATINGS_PER_CASE. Local only; an older save has no field, which reads as no ratings, so no migration.
   ratings: {},
+  // the day's and the week's goals (PLT-62): { key, ids, paid } each, drawn when first seen; null before that
+  goals: { day: null, week: null },
 });
 
 // MIGRATIONS[n] turns a version-n save into version n+1. A schema change bumps SAVE_VERSION and adds one entry.
@@ -115,6 +118,8 @@ const MIGRATIONS = {
   4: (s) => ({ ...s, version: 5, activeShift: null }),
   // v6 adds the shift history (P3-20); older saves start with none
   5: (s) => ({ ...s, version: 6, history: [] }),
+  // v7 adds the daily and weekly goals (PLT-62); the menu draws them on the next visit
+  6: (s) => ({ ...s, version: 7, goals: { day: null, week: null } }),
 };
 
 function legacyNotice(xp) {
@@ -220,6 +225,13 @@ function normalize(raw, strict) {
       }
     } else bad('ratings');
   }
+  if (has('goals')) {
+    const g = raw.goals;
+    const day = isObj(g) ? goalsPeriod(g.day, 'day', DAY_KEY, DAILY_COUNT) : undefined;
+    const week = isObj(g) ? goalsPeriod(g.week, 'week', WEEK_KEY, 1) : undefined;
+    if (day === undefined || week === undefined) bad('goals');
+    else out.goals = { day, week };
+  }
   // a stored shift in progress is kept only when it restores cleanly; an imported one is ignored (strict mode is import)
   if (!strict && has('activeShift') && validSnapshot(raw.activeShift)) out.activeShift = raw.activeShift;
   return out;
@@ -228,6 +240,16 @@ function normalize(raw, strict) {
 const isScore = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 const isId = (v, re) => typeof v === 'string' && re.test(v);
 const optId = (v) => v === null || isId(v, OPTION_ID);
+
+/** One period of the goals (PLT-62): the checked copy, null when not drawn yet, undefined when malformed.
+ *  Goal ids the game no longer has are dropped; a paid id must be one of the period's goals. */
+function goalsPeriod(p, period, keyRe, max) {
+  if (p === null || p === undefined) return null;
+  if (!isObj(p) || !isId(p.key, keyRe) || !Array.isArray(p.ids) || p.ids.length > max || !Array.isArray(p.paid)
+    || p.paid.length > max || ![...p.ids, ...p.paid].every((id) => isId(id, GOAL_ID))) return undefined;
+  const ids = [...new Set(p.ids)].filter((id) => GOALS[id]?.period === period);
+  return { key: p.key, ids, paid: [...new Set(p.paid)].filter((id) => ids.includes(id)) };
+}
 
 /** One case of a history entry: the checked copy, null when its case left the game, undefined when malformed. */
 function historyCase(c) {
