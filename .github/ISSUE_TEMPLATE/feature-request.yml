@@ -1,0 +1,22 @@
+# Feature request from the game's "Sugestões" screen (PLT-110). The form applies the label for every account;
+# a labels= URL parameter only works for accounts that can triage the repo. Player-facing text in pt-BR.
+# The game prefills `version` through the URL (src/game/features.js).
+name: Sugestão de funcionalidade
+description: Peça algo novo para o Plantão.
+title: "[Sugestão] "
+labels: ["type:user-requested"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: O que você gostaria de ver no jogo?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Como isso ajudaria no jogo (ou no seu plantão)?
+  - type: input
+    id: version
+    attributes:
+      label: Versão do jogo
