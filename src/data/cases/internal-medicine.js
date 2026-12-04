@@ -710,6 +710,7 @@ export default [
       { id: 'remedios', cat: 'Medicações', q: 'Tomou algum remédio?', a: 'Dipirona e um emplastro que a vizinha deu. Alivia um pouco.' },
       { id: 'comorbidades', cat: 'Antecedentes', q: 'Tem problema de estômago, de rim, de coração ou pressão?', a: 'Pressão boa, estômago bom. Nunca tive úlcera nem problema de rim.', key: true },
       { id: 'trabalho', cat: 'Hábitos', q: 'O que você faz? Precisa parar de trabalhar?', a: 'Sou diarista. Se eu parar, não ganho. Mas tô com medo de piorar trabalhando.' },
+      { id: 'atestado', cat: 'Hábitos', q: 'Quer um atestado para ficar em casa de repouso?', a: 'Se o(a) doutor(a) achar que precisa… Mas uma semana parada são quatro faxinas perdidas. A patroa de quinta já ligou.', requires: 'trabalho' },
     ],
     physical: [
       { id: 'lombar', label: 'Coluna lombar', finding: 'Contratura e dor à palpação da musculatura paravertebral lombar, bilateral; sem dor à percussão das vértebras.', key: true },
@@ -773,7 +774,7 @@ export default [
       { id: 'internacoes', cat: 'Antecedentes', q: 'Já precisou ficar internado por isso?', a: '(filha) Ano passado ficou três dias aqui na UPA, no oxigênio.', requires: 'dpoc' },
       { id: 'remedios', cat: 'Medicações', q: 'Que remédios ele usa?', a: '(filha) Uma bombinha de todo dia e a azul quando aperta. Essa semana ele usou a azul toda hora.', key: true },
       { id: 'tabaco', cat: 'Hábitos', q: 'Ainda fuma?', a: 'Parei… (filha) Pai! (ele) Tá bom… uns três por dia.' },
-      { id: 'peito', cat: 'Sinais de alarme', q: 'Tem dor no peito? As pernas incham? Dorme com quantos travesseiros?', a: 'Dor não… perna não incha. Durmo com um, mas essa semana sentado na cadeira.', key: true },
+      { id: 'peito', cat: 'Sinais de alarme', q: 'Tem dor no peito? As pernas incham? Dorme com quantos travesseiros?', a: 'Dor não… perna não incha. Durmo com um travesseiro, sempre foi assim.', key: true },
       { id: 'mental', cat: 'Sinais de alarme', q: 'Ele está sonolento ou confuso?', a: '(filha) Não, tá do jeito dele, só muito cansado.' },
     ],
     physical: [
@@ -784,10 +785,11 @@ export default [
     ],
     exams: {
       blood_gas: { result: 'Gasometria arterial em ar ambiente: pH 7,37 · PaCO2 48 mmHg · PaO2 52 mmHg · HCO3 27 mEq/L.', relevance: 'key' },
-      chest_xray: { result: 'Hiperinsuflação pulmonar; sem consolidação, sem derrame pleural, área cardíaca normal.', relevance: 'key' },
+      chest_xray: { result: 'Hiperinsuflação pulmonar; sem consolidação, sem congestão, sem derrame pleural, área cardíaca normal.', relevance: 'key' },
       ecg: { result: 'Taquicardia sinusal, sem alterações isquêmicas.', relevance: 'useful' },
       cbc: { result: 'Leucócitos 11.200/mm³, sem desvio; Hb 15,1 g/dL.', relevance: 'neutral' },
-      troponin: { result: 'Normal.', relevance: 'unnecessary' },
+      troponin: { result: 'Normal.', relevance: 'neutral' },
+      rapid_dengue: { result: 'NS1 e IgM não reagentes.', relevance: 'unnecessary' },
       blood_culture: { result: 'Coletada. Resultado em 24–72 h.', relevance: 'unnecessary' },
     },
     diagnosis: {
@@ -800,20 +802,22 @@ export default [
     },
     conduct: {
       options: [
-        { id: 'gold', label: 'Broncodilatador de curta ação, prednisona 40 mg/dia por 5 dias, antibiótico por 5 dias e oxigênio titulado para SpO2 88–92%, com nova gasometria.', kind: 'correct' },
+        { id: 'gold', label: 'Broncodilatador de curta ação, prednisona 40 mg/dia por 5 dias, antibiótico por 5 dias, oxigênio titulado para SpO2 88–92% com nova gasometria, e internar.', kind: 'correct' },
         { id: 'o2_alto', label: 'Broncodilatador de curta ação, prednisona por 5 dias, antibiótico e oxigênio em máscara não reinalante a 15 L/min para manter a SpO2 acima de 96%.', kind: 'plausible', harmful: true },
         { id: 'aminofilina', label: 'Aminofilina endovenosa de ataque e manutenção, hidrocortisona e oxigênio titulado para SpO2 88–92%, sem antibiótico por ser provável quadro viral.', kind: 'plausible' },
         { id: 'iot', label: 'Intubação orotraqueal imediata e ventilação mecânica invasiva sob sedação contínua, com pedido de vaga em UTI antes de qualquer broncodilatador.', kind: 'clearly-wrong' },
         { id: 'furosemida', label: 'Furosemida endovenosa, nitrato sublingual e restrição hídrica para edema agudo de pulmão, com oxigênio por cateter nasal e retorno em uma semana.', kind: 'clearly-wrong' },
       ],
     },
-    teaching: 'Piora da dispneia com aumento do volume e da purulência do escarro em paciente com DPOC é exacerbação; radiografia sem consolidação nem congestão e exame sem edema afastam pneumonia e insuficiência cardíaca, que podem imitar ou agravar o quadro. O tratamento inicial é broncodilatador de curta ação (beta-2 agonista com ou sem anticolinérgico de curta ação) e corticoide sistêmico, 40 mg/dia de prednisona por 5 dias. Com os três sintomas cardinais (mais dispneia, mais escarro, escarro purulento) está indicado antibiótico por cerca de 5 dias, escolhido pelo perfil local (aminopenicilina com clavulanato, macrolídeo ou tetraciclina). O oxigênio é titulado para SpO2 de 88–92%, com gasometria para vigiar retenção de CO2 e acidose; oxigênio sem alvo pode piorar a hipercapnia. Metilxantinas não são recomendadas, e a ventilação não invasiva é a primeira opção se houver insuficiência respiratória com hipercapnia e acidose. O PCDT lista os critérios de internação, como PaO2 abaixo de 50 mmHg, pH abaixo de 7,3, alteração mental e resposta ruim ao tratamento.',
+    teaching: 'Piora da dispneia com aumento do volume e da purulência do escarro em paciente com DPOC é exacerbação; radiografia sem consolidação nem congestão e exame sem edema afastam pneumonia e insuficiência cardíaca, que podem imitar ou agravar o quadro. O tratamento inicial é broncodilatador de curta ação (beta-2 agonista com ou sem anticolinérgico de curta ação) e corticoide sistêmico, 40 mg/dia de prednisona por 5 dias. Com os três sintomas cardinais (mais dispneia, mais escarro, escarro purulento) está indicado antibiótico por cerca de 5 dias, escolhido pelo perfil local (aminopenicilina com clavulanato, macrolídeo ou tetraciclina). O oxigênio é titulado para SpO2 de 88–92%, com gasometria para vigiar retenção de CO2 e acidose; oxigênio sem alvo pode piorar a hipercapnia. Metilxantinas não são recomendadas, e a ventilação não invasiva é a primeira opção se houver insuficiência respiratória com hipercapnia e acidose. Pelo PCDT ele deve ser internado: a piora importante da dispneia é um dos critérios, ao lado de PaO2 abaixo de 50 mmHg, pH abaixo de 7,3, alteração mental, resposta ruim ao tratamento ambulatorial e falta de suporte em casa.',
     references: [
       'Global Initiative for Chronic Obstructive Lung Disease. Global Strategy for the Diagnosis, Management, and Prevention of Chronic Obstructive Pulmonary Disease: 2025 Report. GOLD, 2025. Chapter 4: Management of exacerbations.',
       'Brasil. Ministério da Saúde. Protocolo Clínico e Diretrizes Terapêuticas da Doença Pulmonar Obstrutiva Crônica. Portaria Conjunta SAES/SCTIE nº 29, de 27 de novembro de 2025.',
     ],
   },
   {
+    // TODO(medical review): transfusion threshold for a patient with coronary disease (prior MI): only the ACG 2021
+    // abstract (7 g/dL for hospitalized patients) was read; check the ESGE 2021 full text before review.
     id: 'im-upper-gi-bleeding',
     specialty: 'internal-medicine',
     type: 'new',
@@ -865,14 +869,14 @@ export default [
     },
     conduct: {
       options: [
-        { id: 'esge', label: 'Internar, ressuscitação volêmica, sem transfusão com Hb 9,1 (limiar de 7 g/dL), IBP endovenoso, suspender o diclofenaco, manter o AAS e endoscopia digestiva alta em até 24 h.', kind: 'correct' },
+        { id: 'esge', label: 'Internar, ressuscitação volêmica, sem transfusão por ora, IBP endovenoso, suspender o diclofenaco, manter o AAS e endoscopia digestiva alta em até 24 h.', kind: 'correct' },
         { id: 'transfundir', label: 'Internar, transfundir dois concentrados de hemácias para Hb acima de 10 g/dL, IBP endovenoso, suspender o AAS e o diclofenaco e endoscopia em até 24 h.', kind: 'plausible' },
         { id: 'alta', label: 'Alta com omeprazol oral em dose dobrada, suspender o diclofenaco, manter o AAS e marcar endoscopia ambulatorial, já que parou de vomitar e está lúcido.', kind: 'plausible' },
         { id: 'octreotida', label: 'Octreotida e ceftriaxona endovenosas por sangramento varicoso, com balão esofágico e lactulose para prevenir encefalopatia, e endoscopia em até 12 h.', kind: 'clearly-wrong' },
         { id: 'cate', label: 'Dupla antiagregação com AAS e clopidogrel, heparina plena e cateterismo cardíaco de urgência pela taquicardia e pelo infarto prévio.', kind: 'clearly-wrong', harmful: true },
       ],
     },
-    teaching: 'Melena, vômito em borra de café, taquicardia e tontura em paciente que usa AAS e um AINE configuram hemorragia digestiva alta, e úlcera péptica ligada a anti-inflamatórios e antiagregantes é a causa provável; sem hepatopatia, álcool atual ou estigmas de cirrose, varizes são menos prováveis. O escore de Glasgow-Blatchford (hemoglobina, ureia, pulso, pressão sistólica, melena, síncope, hepatopatia e insuficiência cardíaca) estratifica o risco: só quem tem 0–1 pode ser conduzido ambulatorialmente, e este paciente está longe disso. Após a ressuscitação, a endoscopia é feita em até 24 h; antes de 12 h só se ele seguir instável apesar da ressuscitação. A transfusão é restritiva, com limiar de 7 g/dL, e o IBP endovenoso em dose alta pode ser feito antes da endoscopia sem atrasá-la. O AINE é suspenso, mas o AAS em dose baixa usado como prevenção secundária cardiovascular não deve ser interrompido; se for, volta em até 3–5 dias.',
+    teaching: 'Melena, vômito em borra de café, taquicardia e tontura em paciente que usa AAS e um AINE configuram hemorragia digestiva alta, e úlcera péptica ligada a anti-inflamatórios e antiagregantes é a causa provável; sem hepatopatia, álcool atual ou estigmas de cirrose, varizes são menos prováveis. O escore de Glasgow-Blatchford (hemoglobina, ureia, pulso, pressão sistólica, melena, síncope, hepatopatia e insuficiência cardíaca) estratifica o risco: só quem tem 0–1 pode ser conduzido ambulatorialmente, e este paciente está longe disso. Após a ressuscitação, a endoscopia é feita em até 24 h; antes de 12 h só se ele seguir instável apesar da ressuscitação. A transfusão é restritiva (o ACG sugere limiar de 7 g/dL para quem está internado; com Hb 9,1 não há indicação agora), e o IBP endovenoso em dose alta pode ser feito antes da endoscopia sem atrasá-la. O AINE é suspenso, mas o AAS em dose baixa usado como prevenção secundária cardiovascular não deve ser interrompido; se for, volta em até 3–5 dias.',
     references: [
       'Gralnek IM, Stanley AJ, Morris AJ, et al. Endoscopic diagnosis and management of nonvariceal upper gastrointestinal hemorrhage (NVUGIH): European Society of Gastrointestinal Endoscopy (ESGE) Guideline – Update 2021. Endoscopy. 2021;53(3):300–332.',
       'Gralnek IM, Morris J, Laursen SB, et al. Endoscopic diagnosis and management of peptic ulcer bleeding: European Society of Gastrointestinal Endoscopy (ESGE) Guideline – Update 2026. Endoscopy. 2026;58(8):899–924.',
