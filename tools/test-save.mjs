@@ -321,9 +321,18 @@ test('case ratings: none on an older save; a history that round-trips, replaces 
   assert.deepEqual(s.ratings[id], [two[0]]);
   rateCase(s, id, null, true);
   assert.deepEqual(s.ratings, {});
-  for (let i = 0; i < RATINGS_PER_CASE + 3; i++) rateCase(s, id, 1 + (i % 5), false, day(1));
-  assert.equal(s.ratings[id].length, RATINGS_PER_CASE);
-  assert.equal(s.ratings[id].at(-1).stars, 1 + ((RATINGS_PER_CASE + 2) % 5));
+  // the cap: a new line over it drops the oldest only on the next new line, so "Limpar" never loses a past line
+  for (let i = 0; i < RATINGS_PER_CASE; i++) rateCase(s, id, 1 + (i % 5), false, day(1 + i));
+  const full = structuredClone(s.ratings[id]);
+  rateCase(s, id, 5, false, day(20));
+  rateCase(s, id, null, true);
+  assert.deepEqual(s.ratings[id], full);
+  rateCase(s, id, 5, false, day(20));
+  assert.equal(fromStored(JSON.stringify(s)).ratings[id].length, RATINGS_PER_CASE); // load trims the extra line
+  assert.deepEqual(parseImport(exportSave(s)).state.ratings[id], [...full.slice(1), { stars: 5, at: '2026-12-20' }]);
+  rateCase(s, id, 3, false, day(21));
+  assert.equal(s.ratings[id].length, RATINGS_PER_CASE + 1);
+  assert.deepEqual(s.ratings[id][0], full[1]);
   // a case that left the game is dropped quietly
   assert.deepEqual(fromStored(JSON.stringify({ ...V1, ratings: { 'gone-case': [{ stars: 3, at: '2026-12-04' }] } })).ratings, {});
   for (const bad of [0, 6, 2.5, '3', null]) {
@@ -331,7 +340,7 @@ test('case ratings: none on an older save; a history that round-trips, replaces 
     assert.deepEqual(fromStored(JSON.stringify({ ...V1, ratings: r })).ratings, {});
     assert.equal(parseImport(exported({ ratings: r })).ok, false);
   }
-  const tooMany = Array.from({ length: RATINGS_PER_CASE + 1 }, () => ({ stars: 3, at: '2026-12-04' }));
+  const tooMany = Array.from({ length: RATINGS_PER_CASE + 2 }, () => ({ stars: 3, at: '2026-12-04' }));
   for (const r of [[], 'x', { [id]: [] }, { [id]: tooMany }, { [id]: { stars: 3, at: '2026-12-04' } }, { [id]: [{ stars: 3, at: '4/12/2026' }] },
     { 'Bad Id': [{ stars: 3, at: '2026-12-04' }] }]) {
     assert.equal(parseImport(exported({ ratings: r })).ok, false, JSON.stringify(r));

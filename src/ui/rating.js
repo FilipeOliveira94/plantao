@@ -48,7 +48,8 @@ export function ratingRow({ past, onChange, report }) {
     clear.hidden = added === null;
     status.textContent = added !== null ? `Sua avaliação: ${added} de 5`
       : !editing ? `Sua avaliação: ${past.stars} de 5 · em ${dayLabel(past.at)}` : '';
-    const isLow = value !== null && value <= LOW;
+    // only a rating given on this screen points at the report link, not a past one shown again
+    const isLow = added !== null && added <= LOW;
     low.hidden = !isLow;
     report?.classList.toggle('highlight', isLow);
   }

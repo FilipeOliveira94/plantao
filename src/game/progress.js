@@ -214,8 +214,9 @@ function normalize(raw, strict) {
     if (isObj(raw.ratings) && Object.keys(raw.ratings).length <= MAX_CASES) {
       const okRating = (r) => isObj(r) && isScore(r.stars, 5) && r.stars >= 1 && typeof r.at === 'string' && DAY.test(r.at);
       for (const [id, list] of Object.entries(raw.ratings)) {
-        if (!CASE_ID.test(id) || !Array.isArray(list) || !list.length || list.length > RATINGS_PER_CASE || !list.every(okRating)) { bad('ratings'); continue; }
-        if (KNOWN_CASES.has(id)) out.ratings[id] = list.map((r) => ({ stars: r.stars, at: r.at }));
+        // rateCase may leave one line over the cap until the next rating; the oldest lines go here
+        if (!CASE_ID.test(id) || !Array.isArray(list) || !list.length || list.length > RATINGS_PER_CASE + 1 || !list.every(okRating)) { bad('ratings'); continue; }
+        if (KNOWN_CASES.has(id)) out.ratings[id] = list.slice(-RATINGS_PER_CASE).map((r) => ({ stars: r.stars, at: r.at }));
       }
     } else bad('ratings');
   }
@@ -327,11 +328,13 @@ export function parseImport(input) {
 export function rateCase(state, caseId, stars, replace = false, now = new Date()) {
   const list = state.ratings[caseId] ?? [];
   if (replace) list.pop();
+  // the oldest lines go only when a new line comes, never on a replace or "Limpar", so taking back this screen's
+  // line can't lose a past one; the list may hold one line over the cap until then (normalize trims it on load)
+  else if (stars !== null && list.length > RATINGS_PER_CASE) list.splice(0, list.length - RATINGS_PER_CASE);
   if (stars !== null) {
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     list.push({ stars, at: day });
   }
-  if (list.length > RATINGS_PER_CASE) list.splice(0, list.length - RATINGS_PER_CASE);
   if (list.length) state.ratings[caseId] = list; else delete state.ratings[caseId];
 }
 
