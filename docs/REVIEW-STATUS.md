@@ -46,6 +46,10 @@ grep -rn "TODO(medical review)" src/data
 | `peds-febrile-uti-infant` | Pediatrics | `main` | pending | - |
 | `peds-anaphylaxis` | Pediatrics | `main` | pending | - |
 | `peds-minor-head-trauma-pecarn` | Pediatrics | `main` | pending | - |
+| `peds-cap-outpatient` | Pediatrics | `main` | pending | - |
+| `peds-impetigo` | Pediatrics | `main` | pending | - |
+| `peds-croup` | Pediatrics | `main` | pending | - |
+| `peds-intussusception` | Pediatrics | `main` | pending | - |
 | `picu-septic-shock` | PICU | `main` | pending | - |
 | `picu-dka` | PICU | `main` | pending | - |
 | `picu-severe-bronchiolitis` | PICU | `main` | pending | - |
@@ -56,4 +60,4 @@ grep -rn "TODO(medical review)" src/data
 
 Deterioration paths (P1-07) are reviewed with their case and stay `pending` with it: `im-dengue-warning-signs` (Group C to Group D shock when left waiting), `peds-gastroenteritis-plan-b` (some dehydration to severe dehydration, Plan C) and `peds-asthma` (moderate to severe exacerbation). The path's choices that need a physician's word carry `TODO(medical review)` in the case.
 
-The open questions for the reviewer of the nine cases added in November 2026 are in the descriptions of PRs #2 (internal medicine), #3 (pediatrics) and #4 (PICU). The questions for the four internal medicine cases added in December 2026 are in the PLT-192 PR description.
+The open questions for the reviewer of the nine cases added in November 2026 are in the descriptions of PRs #2 (internal medicine), #3 (pediatrics) and #4 (PICU). The questions for the four internal medicine cases added in December 2026 are in the PLT-192 PR description. The questions for the four pediatrics cases added in December 2026 are in the PLT-219 PR description.
