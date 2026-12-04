@@ -112,6 +112,7 @@ Unscheduled work, no milestone, by type. A new issue joins a milestone only when
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PLT-215](https://github.com/FilipeOliveira94/plantao/issues/215) | Apply open change-ledger lessons (L86, L92, L93, L107, L114, L124, L139) | release | maintenance | - | Hi/- | Sm/- | Planned |
+| [PLT-224](https://github.com/FilipeOliveira94/plantao/issues/224) | Validate enforces the requires and unnecessary-test checklist items | case-library | maintenance | - | Hi/- | Md/- | Planned |
 
 ### Research
 
