@@ -37,9 +37,11 @@ Value: players have reasons to come back: a daily shift, goals, unlocks at every
 | [PLT-109](https://github.com/FilipeOliveira94/plantao/issues/109) | Optional 1-5 star rating of a case | community | planned | v0.3.0 Keep the player | Lo/- | Sm/- | Planned |
 | [PLT-110](https://github.com/FilipeOliveira94/plantao/issues/110) | Requested features page | community | planned | v0.3.0 Keep the player | Lo/- | Sm/- | Planned |
 | [PLT-140](https://github.com/FilipeOliveira94/plantao/issues/140) | Waiting and test-time rule gaps | shift-time | fix | v0.3.0 Keep the player | Med/- | Md/- | Planned |
-| [PLT-192](https://github.com/FilipeOliveira94/plantao/issues/192) | Four more cases per specialty | case-library | user-requested | v0.3.0 Keep the player | Hi/- | Lg/- | Planned |
+| [PLT-192](https://github.com/FilipeOliveira94/plantao/issues/192) | Four more internal medicine cases | case-library | user-requested | v0.3.0 Keep the player | Hi/- | Lg/- | Planned |
 | [PLT-197](https://github.com/FilipeOliveira94/plantao/issues/197) | A release tag on the deployed commit never goes live | release | fix | v0.3.0 Keep the player | Hi/Hi | Sm/Sm | Delivered |
 | [PLT-200](https://github.com/FilipeOliveira94/plantao/issues/200) | CI: skip heavy jobs on docs-only PRs | release | infrastructure | v0.3.0 Keep the player | Med/Med | Sm/Sm | Delivered |
+| [PLT-219](https://github.com/FilipeOliveira94/plantao/issues/219) | Four more pediatrics cases | case-library | user-requested | v0.3.0 Keep the player | Hi/- | Md/- | Planned |
+| [PLT-220](https://github.com/FilipeOliveira94/plantao/issues/220) | Four more PICU cases | case-library | user-requested | v0.3.0 Keep the player | Hi/- | Md/- | Planned |
 
 ## [v0.4.0 A new look and a sense of place](https://github.com/FilipeOliveira94/plantao/milestone/4)
 
