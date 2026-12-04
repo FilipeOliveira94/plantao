@@ -15,7 +15,7 @@ export const REGIONS = [
 const BY_REGION = {
   general: ['geral', 'neuro', 'neuromuscular', 'pele', 'hidratacao', 'prega', 'odor', 'corpo', 'spo2', 'pa', 'pa_postural', 'pa_bilat', 'pa_bracos', 'pa_repetida'],
   head: ['cabeca', 'cranio', 'base', 'olhos', 'pupilas', 'nariz', 'oro', 'orofaringe', 'linfonodos', 'meningeo', 'cervical'],
-  chest: ['resp', 'pulmao', 'secrecoes', 'via_aerea', 'cardio'],
+  chest: ['resp', 'pulmao', 'secrecoes', 'via_aerea', 'cardio', 'paroxismo'],
   abdomen: ['abdome', 'giordano', 'cintura', 'lombar', 'toque', 'genitalia'],
   limbs: ['mmii', 'edema', 'pes', 'panturrilhas', 'lasegue', 'pulso', 'pulsos', 'perfusao'],
 };

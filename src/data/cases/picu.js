@@ -552,4 +552,306 @@ export default [
       'Global Initiative for Asthma (GINA). Global Strategy for Asthma Management and Prevention, 2024 update.',
     ],
   },
+
+  {
+    id: 'picu-dengue-shock',
+    specialty: 'picu',
+    type: 'new',
+    settings: ['picu'],
+    difficulty: 3,
+    timeCritical: { minutes: 30, reason: 'No choque da dengue (grupo D), a expansão com SF 0,9% 20 mL/kg em até 20 minutos deve começar imediatamente, sem esperar exames; o choque é de instalação rápida e pode levar ao óbito em 12 a 24 horas.' },
+    patient: {
+      name: 'Gabriel Rocha', age: '8 anos', sex: 'M',
+      look: { skin: '#d9a77f', hair: '#3a2416', shirt: '#cdd5df', figure: 'm', build: 'child', inBed: true },
+      companion: { name: 'Juliana (mãe)', look: { skin: '#d9a77f', hair: '#5a3a22', shirt: '#e07a5f', figure: 'f', build: 'adult' } },
+    },
+    triage: {
+      complaint: 'Admissão: dengue, dor abdominal, vômitos e sonolência depois que a febre baixou.',
+      priority: 'red',
+      vitals: { FC: '138 bpm', FR: '32 irpm', PA: '98/84 mmHg', Tax: '36,4 °C', SpO2: '96%', TEC: '4 s', Peso: '26 kg' },
+      note: 'Transferência regulada de UPA da região metropolitana. Acesso periférico único, soro de manutenção.',
+    },
+    previousNote: {
+      title: 'Passagem de caso — UPA (Dra. Patrícia)',
+      text: 'Escolar previamente hígido, febre alta desde 4 dias atrás, “parou ontem”. Hoje dor abdominal forte, vômitos repetidos, sonolento. Prova do laço positiva. Mantido em soro de manutenção aguardando a vaga. Sem hemograma: “o laboratório daqui só libera amanhã”.',
+    },
+    opening: '(mãe) A febre passou ontem e eu achei que ele tava melhorando, doutor(a)… hoje ele não para de vomitar e tá com a mão gelada.',
+    questions: [
+      { id: 'febre', cat: 'HDA', q: 'Quando começou a febre e quando passou?', a: '(mãe) Começou no dia seguinte que a gente voltou de viagem, faz quatro dias. Febre alta, 39, 40. Ontem à tarde parou.', key: true },
+      { id: 'alarme', cat: 'Sinais de alarme', q: 'Tem dor na barriga? Vomitou quantas vezes? Sangrou gengiva ou nariz?', a: '(mãe) Desde a madrugada reclama de dor forte na barriga, que não passa. Vomitou umas seis vezes, não para nada no estômago. Sangue não vi.', key: true },
+      { id: 'diurese', cat: 'Sinais de alarme', q: 'Quando ele urinou pela última vez?', a: '(mãe) De manhã cedinho, pouquinho e escuro.', key: true },
+      { id: 'casa', cat: 'Epidemiologia', q: 'Alguém em casa teve dengue ou febre? Vocês viajaram nas últimas semanas?', a: '(mãe) Aqui em casa ninguém. A gente passou as férias na casa da minha mãe, em Fortaleza. Voltamos faz cinco dias.' },
+      { id: 'viagem', cat: 'Epidemiologia', q: 'E lá em Fortaleza, tinha gente com dengue?', a: '(mãe) Tinha! O primo dele teve, a vizinha da minha mãe também… o bairro tava cheio de dengue.', requires: 'casa', key: true },
+      { id: 'meds', cat: 'Medicações', q: 'Deu algum remédio para a febre ou para a dor?', a: '(mãe) Dipirona. A vizinha falou pra dar ibuprofeno, mas na UPA disseram que não pode, aí não dei.' },
+      { id: 'comorb', cat: 'Antecedentes', q: 'Ele tem alguma doença, alergia ou usa remédio contínuo?', a: '(mãe) Nada, é saudável. Alergia não tem.' },
+    ],
+    physical: [
+      { id: 'perfusao', label: 'Perfusão e pulsos', finding: 'Extremidades frias, pulsos periféricos finos. TEC 4 s.', key: true },
+      { id: 'pa', label: 'Pressão arterial', finding: 'PA 98/84 mmHg em duas medidas: pressão de pulso de 14 mmHg, convergente.', key: true },
+      { id: 'abdome', label: 'Abdome', finding: 'Doloroso à palpação difusa, sem defesa. Fígado palpável a 3 cm do rebordo costal direito.' },
+      { id: 'resp', label: 'Aparelho respiratório', finding: 'Taquipneico, sem esforço importante. Murmúrio diminuído na base direita.' },
+      { id: 'neuro', label: 'Neurológico', finding: 'Sonolento, mas desperta e responde ao chamado. Sem rigidez de nuca.' },
+      { id: 'pele', label: 'Pele e mucosas', finding: 'Mucosas secas. Sem petéquias espontâneas nem púrpura.' },
+    ],
+    exams: {
+      cbc: { result: 'Ht 48% · Hb 16,0 g/dL · Leucócitos 2.900/mm³ · Plaquetas 42.000/mm³.', relevance: 'key', note: 'Hemoconcentração com leucopenia e plaquetopenia: extravasamento plasmático da dengue.' },
+      rapid_dengue: { result: 'NS1 reagente.', relevance: 'useful', note: 'Confirma a dengue, mas não muda a conduta: a expansão não espera exame.' },
+      chest_xray: { result: 'Pequeno derrame pleural à direita. Sem consolidação.', relevance: 'useful' },
+      abdominal_us: { result: 'Líquido livre em pequena quantidade na pelve e no espaço hepatorrenal.', relevance: 'useful' },
+      liver_enzymes: { result: 'TGO 168 U/L · TGP 112 U/L.', relevance: 'useful' },
+      blood_gas: { result: 'Gasometria venosa: pH 7,31 · pCO2 30 mmHg · HCO3 16 mEq/L · BE −8.', relevance: 'neutral' },
+      lactate: { result: 'Lactato 3,4 mmol/L.', relevance: 'neutral' },
+      head_ct: { result: 'Sem alterações.', relevance: 'unnecessary' },
+      csf: { result: 'Punção não realizada: sem sinal de meningite, sem indicação.', relevance: 'unnecessary' },
+      urine_culture: { result: 'Coletada. Resultado em 48–72 h.', relevance: 'unnecessary' },
+    },
+    diagnosis: {
+      options: [
+        { id: 'dengue_d', label: 'Dengue grave (grupo D): choque por extravasamento plasmático na fase crítica, após a defervescência', kind: 'correct' },
+        { id: 'dengue_c', label: 'Dengue com sinais de alarme (grupo C): dor abdominal, vômitos persistentes e hepatomegalia, ainda sem choque', kind: 'plausible' },
+        { id: 'septico', label: 'Choque séptico bacteriano, provável meningococcemia, com febre recente e rebaixamento do nível de consciência', kind: 'plausible' },
+        { id: 'gea', label: 'Gastroenterite aguda viral com desidratação leve, a ser hidratada por via oral em casa', kind: 'clearly-wrong' },
+        { id: 'apendicite', label: 'Apendicite aguda com peritonite localizada, com indicação de avaliação cirúrgica imediata', kind: 'clearly-wrong' },
+      ],
+    },
+    conduct: {
+      options: [
+        { id: 'expansao', label: 'SF 0,9% 20 mL/kg em até 20 min, repetido até 3 vezes conforme reavaliação clínica a cada 15–30 min; O2; hematócrito a cada 2 h e monitorização contínua.', kind: 'correct' },
+        { id: 'volume_c', label: 'SF 0,9% 10 mL/kg na primeira hora e mais 10 mL/kg na segunda; reavaliar sinais vitais e diurese após a primeira hora e hematócrito depois de 2 h.', kind: 'plausible' },
+        { id: 'albumina', label: 'Albumina 1 g/kg EV e dobutamina já na admissão, sem cristaloide, pelo derrame pleural e pela ascite; O2 e reavaliação clínica a cada 15–30 min.', kind: 'plausible' },
+        { id: 'diuretico', label: 'Restrição hídrica e furosemida EV pelo derrame pleural e pelo líquido livre; manter soro de manutenção, O2 e reavaliação clínica a cada 2 h.', kind: 'clearly-wrong', harmful: true },
+        { id: 'plaquetas', label: 'Transfusão de plaquetas pela plaquetopenia, ibuprofeno para a dor abdominal e dexametasona EV; soro de manutenção e novo hemograma em 6 h.', kind: 'clearly-wrong', harmful: true },
+      ],
+    },
+    // TODO(medical review): 'volume_c' (group C expansion in a child in shock) and 'albumina' (colloid before any
+    // crystalloid) delay the group D expansion but are not flagged harmful; the manual does not call them harmful.
+    // The vital signs and lab values are illustrative, chosen to match the manual's description of compensated shock.
+    teaching: 'A febre que cede entre o 3º e o 7º dia abre a fase crítica da dengue, quando surgem os sinais de alarme e o extravasamento plasmático pode levar ao choque, em geral no 4º ou 5º dia. Taquicardia, extremidades frias, pulso fino, enchimento capilar lento, pressão convergente (diferença de 20 mmHg ou menos) com sistólica ainda normal e oligúria definem choque compensado: é dengue grave, grupo D, mesmo sem hipotensão, que só aparece tarde. A conduta é expansão imediata com SF 0,9% 20 mL/kg em até 20 minutos, em qualquer nível de atenção e sem esperar exames, com reavaliação clínica a cada 15–30 minutos, hematócrito a cada 2 horas e repetição até três vezes; O2 em todo choque. Se o hematócrito sobe apesar da reposição adequada, entra albumina; se cai com choque persistente, investigar sangramento. Derrame pleural e ascite fazem parte do extravasamento e não indicam diurético enquanto há choque; anti-inflamatórios, salicilatos e corticoide não devem ser usados. Na criança o agravamento costuma ser súbito, e a anamnese deve buscar casos na família ou na comunidade e viagem recente a área endêmica nos 14 dias antes dos sintomas.',
+    references: [
+      'Brasil. Ministério da Saúde. Secretaria de Vigilância em Saúde e Ambiente. Dengue: diagnóstico e manejo clínico: adulto e criança. 6. ed. Brasília: Ministério da Saúde, 2024.',
+    ],
+  },
+
+  {
+    id: 'picu-pertussis-infant',
+    specialty: 'picu',
+    type: 'new',
+    settings: ['picu'],
+    difficulty: 2,
+    patient: {
+      name: 'Helena Souza', age: '6 semanas', sex: 'F',
+      look: { skin: '#f1cda9', hair: '#5a3a22', shirt: '#f4d6e0', figure: 'f', build: 'infant', inBed: true },
+      companion: { name: 'Bianca (mãe)', look: { skin: '#f1cda9', hair: '#5a3a22', shirt: '#6c9a8b', figure: 'f', build: 'adult' } },
+    },
+    triage: {
+      complaint: 'Admissão: crises de tosse com cianose e pausas respiratórias.',
+      priority: 'red',
+      vitals: { FC: '162 bpm', FR: '48 irpm', Tax: '36,9 °C', SpO2: '95% (cateter nasal)', Peso: '4,6 kg' },
+      note: 'Na emergência, duas crises de tosse com cianose e apneia, revertidas com estímulo e O2.',
+    },
+    previousNote: {
+      title: 'Passagem de caso — Emergência Pediátrica (Dr. Marcos)',
+      text: 'Lactente de 6 semanas, tosse há 12 dias, há 5 dias com acessos de tosse, cianose e vômitos. Afebril. Duas apneias na emergência. Pedimos vaga pela idade e pelas apneias. Sem exames.',
+    },
+    opening: '(mãe) Ela tosse, tosse, tosse sem parar, doutor(a), fica roxinha e parece que esquece de respirar… depois vomita o leite todo.',
+    questions: [
+      { id: 'inicio', cat: 'HDA', q: 'Há quanto tempo começou a tosse? Como era no início?', a: '(mãe) Faz uns doze dias. No começo era só o nariz escorrendo e uma tossinha. De uns cinco dias pra cá vieram essas crises.', key: true },
+      { id: 'crise', cat: 'HDA', q: 'Como são as crises?', a: '(mãe) Ela tosse um monte de vez seguida, sem conseguir puxar o ar, fica vermelha, depois roxa… no fim faz um barulhinho fino pra puxar o ar. Depois vomita.', key: true },
+      { id: 'apneia', cat: 'Sinais de alarme', q: 'Ela já parou de respirar ou ficou molinha?', a: '(mãe) Duas vezes em casa ela ficou paradinha, roxa, e eu tive que sacudir. Fiquei apavorada.', key: true },
+      { id: 'febre', cat: 'HDA', q: 'Teve febre?', a: '(mãe) Não, febre nenhuma.' },
+      { id: 'casa', cat: 'Epidemiologia', q: 'Alguém em casa está tossindo ou resfriado?', a: '(mãe) Só o pai dela, que tá com uma tosse chata.' },
+      { id: 'pai', cat: 'Epidemiologia', q: 'Há quanto tempo o pai está tossindo? Como é essa tosse?', a: '(mãe) Umas três semanas. Ele tosse até ficar sem ar, às vezes até vomita. Achou que era gripe e nem foi ao médico.', requires: 'casa', key: true },
+      { id: 'vacinas', cat: 'Antecedentes', q: 'Ela já tomou alguma vacina? E a senhora, tomou vacina na gravidez?', a: '(mãe) Ela só tomou as da maternidade. Eu comecei o pré-natal tarde… a vacina da tosse comprida eu não tomei.', key: true },
+      { id: 'nascimento', cat: 'Antecedentes', q: 'Nasceu a termo? Teve algum problema ao nascer?', a: '(mãe) Nasceu de 39 semanas, parto normal, sem problema nenhum. Mama no peito.' },
+    ],
+    physical: [
+      { id: 'paroxismo', label: 'Observação de uma crise', finding: 'Durante o exame, acesso de tosse com várias tossidas seguidas numa só expiração, congestão facial e cianose perioral, seguido de pausa respiratória curta que cede com estímulo e O2. Guincho inspiratório discreto ao final.', key: true },
+      { id: 'resp', label: 'Aparelho respiratório', finding: 'Entre as crises, sem esforço respiratório. Murmúrio presente bilateralmente, sem sibilos nem estertores.', key: true },
+      { id: 'olhos', label: 'Olhos', finding: 'Hemorragia subconjuntival bilateral.' },
+      { id: 'geral', label: 'Estado geral', finding: 'Afebril, ativa entre as crises. Mucosas levemente secas.' },
+    ],
+    exams: {
+      cbc: { result: 'Leucócitos 32.000/mm³, com 72% de linfócitos.', relevance: 'key', note: 'Leucocitose com linfocitose reforça a suspeita de coqueluche; a ausência não a exclui.' },
+      chest_xray: { result: 'Contorno da silhueta cardíaca borrado por infiltrado peri-hilar. Sem consolidação.', relevance: 'useful' },
+      capillary_glucose: { result: '88 mg/dL.', relevance: 'neutral' },
+      crp: { result: '4 mg/L.', relevance: 'neutral' },
+      blood_culture: { result: 'Coletada. Resultado em 24–72 h.', relevance: 'unnecessary' },
+      csf: { result: 'Punção não realizada: sem febre nem sinal de meningite, sem indicação.', relevance: 'unnecessary' },
+      urine_culture: { result: 'Coletada. Resultado em 48–72 h.', relevance: 'unnecessary' },
+    },
+    diagnosis: {
+      options: [
+        { id: 'coqueluche', label: 'Coqueluche em lactente jovem não vacinado, na fase paroxística, com apneias', kind: 'correct' },
+        { id: 'bronquiolite', label: 'Bronquiolite viral aguda com apneias, comum nos primeiros meses de vida', kind: 'plausible' },
+        { id: 'pneumonia', label: 'Pneumonia bacteriana aguda com insuficiência respiratória e crises de hipoxemia', kind: 'plausible' },
+        { id: 'asma', label: 'Crise de asma com broncoespasmo grave, desencadeada por infecção viral', kind: 'clearly-wrong' },
+      ],
+    },
+    conduct: {
+      options: [
+        { id: 'macrolideo', label: 'UTI com monitorização de apneia e SpO2, isolamento e O2; swab de nasofaringe e azitromicina 10 mg/kg/dia por 5 dias; notificar e fazer quimioprofilaxia dos contatos.', kind: 'correct' },
+        { id: 'aguarda_pcr', label: 'UTI com monitorização de apneia e SpO2, isolamento e O2; swab de nasofaringe e azitromicina; notificar e fazer quimioprofilaxia dos contatos só se a PCR confirmar.', kind: 'plausible' },
+        { id: 'suporte', label: 'UTI com monitorização de apneia e SpO2, O2, aspiração e hidratação, como na bronquiolite viral; sem antibiótico, que não muda a evolução; reavaliar em 24 h.', kind: 'plausible' },
+        { id: 'alta', label: 'Amoxicilina oral por 7 dias e alta com orientação de retorno se houver febre ou piora; lavagem nasal com soro e cabeceira elevada para dormir.', kind: 'clearly-wrong', harmful: true },
+      ],
+    },
+    teaching: 'Lactente com menos de 6 meses e tosse há 10 dias ou mais, com paroxismos, cianose, vômitos após a tosse ou apneia, é caso suspeito de coqueluche, e esse quadro basta para confirmá-lo pelo critério clínico. Os menores de 6 meses têm as formas mais graves, com apneia, parada respiratória e convulsões, e precisam de internação, isolamento e vigilância permanente, com O2, aspiração e suporte ventilatório se necessário. O tratamento é com macrolídeo: a azitromicina, 10 mg/kg uma vez ao dia por 5 dias, é a preferida abaixo de 6 meses, e a eritromicina não deve ser usada antes de 1 mês. O swab de nasofaringe para cultura ou PCR deve ser colhido antes ou nos primeiros 3 dias de antibiótico, sem atrasá-lo. A coqueluche é de notificação compulsória, e a quimioprofilaxia, com os mesmos esquemas do tratamento, é indicada aos comunicantes, como os menores de 1 ano e quem trabalha com crianças, sem esperar a PCR; o pai, com tosse paroxística há três semanas e vômitos após a tosse, atende à definição de caso suspeito e deve ser notificado e tratado. Leucocitose com linfocitose reforça a suspeita, e a mãe deveria ter recebido a dTpa na gestação, a partir da 20ª semana, para proteger o bebê antes da primeira dose de penta, aos 2 meses.',
+    references: [
+      'Brasil. Ministério da Saúde. Secretaria de Vigilância em Saúde e Ambiente. Guia de Vigilância em Saúde: volume 1. 6. ed. Brasília: Ministério da Saúde, 2023. Capítulo Coqueluche.',
+    ],
+  },
+
+  {
+    id: 'picu-severe-tbi',
+    specialty: 'picu',
+    type: 'new',
+    settings: ['picu'],
+    difficulty: 3,
+    patient: {
+      name: 'Matheus Oliveira', age: '9 anos', sex: 'M',
+      look: { skin: '#e9c3a0', hair: '#7a4a24', shirt: '#cdd5df', figure: 'm', build: 'child', inBed: true },
+      companion: { name: 'Cláudio (pai)', look: { skin: '#e9c3a0', hair: '#4a3020', shirt: '#3d5a80', figure: 'm', build: 'adult' } },
+    },
+    triage: {
+      complaint: 'Admissão: TCE grave, intubado, com cateter de PIC.',
+      priority: 'red',
+      vitals: { FC: '96 bpm', FR: '28 irpm (VM)', PA: '112/64 mmHg', Tax: '37,2 °C', SpO2: '99%', PIC: '25 mmHg', Peso: '30 kg' },
+      note: 'Chegou do centro cirúrgico com cateter de PIC. Cabeceira a zero no transporte.',
+    },
+    previousNote: {
+      title: 'Passagem de caso — Emergência e Neurocirurgia (Dra. Aline)',
+      text: 'Escolar atropelado de bicicleta há 4 h. Glasgow 6 na chegada, antes da intubação na emergência. TC: pequenas contusões frontais e edema difuso, sem hematoma cirúrgico. Neurocirurgia instalou cateter de PIC: abertura 24 mmHg. “Deixei a ventilação com frequência alta pra baixar o CO2 e proteger o cérebro.” Sem sedação contínua: “fiz midazolam em bolus quando ele brigou com o tubo”.',
+    },
+    opening: '(pai) Ele tava indo pra escola de bicicleta, doutor(a)… o carro pegou ele no cruzamento. Ele vai acordar?',
+    questions: [
+      { id: 'mecanismo', cat: 'HDA', q: 'Como foi o acidente? Ele bateu a cabeça?', a: '(pai) O carro pegou de lado, ele voou longe e bateu a cabeça no meio-fio. Quem viu disse que ele apagou na hora.', key: true },
+      { id: 'capacete', cat: 'HDA', q: 'Ele estava de capacete?', a: '(pai) Não… o capacete ficou pendurado na garagem. Eu sempre falava pra ele usar.', requires: 'mecanismo' },
+      { id: 'consciencia', cat: 'HDA', q: 'Ele chegou a falar ou abrir o olho depois do acidente?', a: '(pai) Não. Desde a rua ele não acordou mais.', key: true },
+      { id: 'vomito', cat: 'Sinais de alarme', q: 'Ele vomitou ou teve convulsão depois do acidente?', a: '(pai) Vomitou uma vez lá na rua, me disseram. Convulsão ninguém falou.' },
+      { id: 'outras', cat: 'HDA', q: 'Ele se machucou em outro lugar?', a: '(pai) Ralou o braço e a perna. O médico de lá disse que a barriga e o peito estavam bem.' },
+      { id: 'antecedentes', cat: 'Antecedentes', q: 'Ele tem alguma doença, alergia ou usa remédio?', a: '(pai) Nada. Alergia também não.' },
+    ],
+    physical: [
+      { id: 'neuro', label: 'Neurológico', finding: 'Sem sedação contínua. Sem abertura ocular, flexão anormal dos membros à dor, sem lateralização.', key: true },
+      { id: 'pupilas', label: 'Pupilas', finding: 'Isocóricas, 3 mm, fotorreagentes.', key: true },
+      { id: 'cabeca', label: 'Crânio', finding: 'Hematoma subgaleal frontal direito, sem afundamento palpável. Cateter de PIC fixado.' },
+      { id: 'resp', label: 'Aparelho respiratório', finding: 'Intubado, expansão simétrica, murmúrio presente bilateralmente.' },
+      { id: 'cardio', label: 'Cardiovascular', finding: 'Ritmo regular, pulsos cheios, TEC 2 s.' },
+      { id: 'pele', label: 'Pele e membros', finding: 'Escoriações em braço e perna direitos.' },
+    ],
+    exams: {
+      blood_gas: { result: 'Gasometria arterial: pH 7,52 · pCO2 26 mmHg · pO2 168 mmHg · HCO3 21 mEq/L.', relevance: 'key', note: 'pCO2 abaixo de 30 mmHg nas primeiras 48 h: hiperventilação profilática, que as diretrizes não sugerem.' },
+      electrolytes: { result: 'Na 139 mEq/L · K 3,6 mEq/L · Cl 104 mEq/L.', relevance: 'useful' },
+      cbc: { result: 'Hb 10,4 g/dL · Leucócitos 14.200/mm³ · Plaquetas 210.000/mm³.', relevance: 'useful' },
+      capillary_glucose: { result: '112 mg/dL.', relevance: 'useful' },
+      lactate: { result: 'Lactato 1,2 mmol/L.', relevance: 'neutral' },
+      head_ct: { result: 'Sem mudança em relação à TC de 4 h atrás: contusões frontais e edema difuso, sem lesão cirúrgica.', relevance: 'neutral' },
+      csf: { result: 'Punção lombar não realizada pela equipe: sem indicação.', relevance: 'unnecessary' },
+      abdominal_us: { result: 'Sem líquido livre, sem lesão de víscera.', relevance: 'unnecessary' },
+    },
+    diagnosis: {
+      options: [
+        { id: 'tce_hic', label: 'TCE grave (Glasgow ≤ 8) com hipertensão intracraniana: PIC sustentada acima de 20 mmHg', kind: 'correct' },
+        { id: 'tce_sem_hic', label: 'TCE grave sem hipertensão intracraniana, já que a TC inicial não mostra lesão cirúrgica', kind: 'plausible' },
+        { id: 'epidural', label: 'Hematoma epidural em expansão, com indicação de drenagem neurocirúrgica imediata', kind: 'plausible' },
+        { id: 'hipoglicemia', label: 'Coma hipoglicêmico sem relação com o trauma, a ser tratado com glicose EV', kind: 'clearly-wrong' },
+      ],
+    },
+    conduct: {
+      options: [
+        { id: 'basal_hss', label: 'Cabeceira a 30° e cabeça neutra, sedoanalgesia contínua, pCO2 35–40 mmHg, normotermia, SF para euvolemia e salina 3% 2–5 mL/kg em 10–20 min; PPC 40–50 mmHg.', kind: 'correct' },
+        { id: 'hiperventilar', label: 'Manter a hiperventilação com pCO2 de 25–30 mmHg nas primeiras 48 h para baixar a PIC, cabeceira a 30°, sedoanalgesia contínua, normotermia e SF para euvolemia.', kind: 'plausible', harmful: true },
+        { id: 'dexa', label: 'Dexametasona EV para reduzir o edema cerebral e manitol em bolus, cabeceira a 30°, sedoanalgesia contínua, pCO2 35–40 mmHg e SF para euvolemia.', kind: 'plausible' },
+        { id: 'hipotermia', label: 'Hipotermia profilática a 32–33 °C por 48 h e coma barbitúrico desde a admissão, cabeceira a zero e restrição hídrica com soro glicosado a 5%.', kind: 'clearly-wrong' },
+      ],
+    },
+    // TODO(medical review): 'hiperventilar' is flagged harmful; the guideline says prophylactic hyperventilation to
+    // PaCO2 < 30 mmHg in the first 48 h "is not suggested" and asks for ischemia monitoring if it is used, without
+    // calling it harmful. 'dexa' (corticosteroids "not suggested") and 'hipotermia' (prophylactic hypothermia "not
+    // recommended", barbiturates only for refractory ICP, plus fluid restriction with dextrose 5%) carry no flag.
+    // Confirm the flags as a set. No Brazilian guideline on pediatric severe TBI was found; add one if available.
+    // The vital signs and lab values are illustrative.
+    teaching: 'No TCE grave a TC inicial sem lesão cirúrgica não afasta hipertensão intracraniana; a PIC acima de 20 mmHg pede tratamento. O cuidado de base vem antes de tudo e vale com ou sem hipertensão: cabeceira a 30° com a cabeça neutra, sedação e analgesia contínuas, oxigenação adequada, ventilação para pCO2 de 35–40 mmHg, normotermia e euvolemia com soro fisiológico, mantendo a pressão de perfusão cerebral em pelo menos 40 mmHg (alvo de 40–50 mmHg). Para a PIC elevada, a salina hipertônica a 3% em bolus de 2–5 mL/kg em 10–20 minutos é a terapia hiperosmolar recomendada; o manitol é usado, mas sem estudos pediátricos que o sustentem. Hiperventilação profilática com pCO2 abaixo de 30 mmHg nas primeiras 48 horas não é sugerida, e bolus de midazolam ou fentanil durante crises de PIC devem ser evitados pelo risco de hipoperfusão cerebral. Corticosteroide não é sugerido para reduzir a PIC nem melhorar o desfecho, hipotermia profilática não é recomendada, e barbitúricos em dose alta ficam para a hipertensão intracraniana refratária em paciente estável.',
+    references: [
+      'Kochanek PM, Tasker RC, Carney N, et al. Guidelines for the Management of Pediatric Severe Traumatic Brain Injury, Third Edition: Update of the Brain Trauma Foundation Guidelines, Executive Summary. Pediatr Crit Care Med. 2019;20(3):280–289.',
+      'Kochanek PM, Tasker RC, Bell MJ, et al. Management of Pediatric Severe Traumatic Brain Injury: 2019 Consensus and Guidelines-Based Algorithm for First and Second Tier Therapies. Pediatr Crit Care Med. 2019;20(3):269–279.',
+    ],
+  },
+
+  {
+    id: 'picu-acute-chest-syndrome',
+    specialty: 'picu',
+    type: 'new',
+    settings: ['picu'],
+    difficulty: 3,
+    patient: {
+      name: 'Yasmin Ferreira', age: '7 anos', sex: 'F',
+      look: { skin: '#7a4a30', hair: '#1f140d', shirt: '#cdd5df', figure: 'f', build: 'child', inBed: true },
+      companion: { name: 'Rosângela (avó)', look: { skin: '#7a4a30', hair: '#9a9a9a', shirt: '#b5838d', figure: 'f', build: 'elder' } },
+    },
+    triage: {
+      complaint: 'Transferência da enfermaria: doença falciforme com febre, dor no peito e queda da saturação.',
+      priority: 'red',
+      vitals: { FC: '128 bpm', FR: '38 irpm', PA: '102/60 mmHg', Tax: '38,6 °C', SpO2: '91% (ar ambiente)', Peso: '22 kg' },
+      note: 'Internada há 2 dias na enfermaria por crise de dor nas pernas.',
+    },
+    previousNote: {
+      title: 'Passagem de caso — Enfermaria de Pediatria (Dr. Felipe)',
+      text: 'Escolar com anemia falciforme (HbSS), internada há 2 dias por crise vaso-oclusiva em membros inferiores, em dipirona e morfina. Hoje: febre, dor torácica à direita, taquipneia, SpO2 caindo de 97% para 91% em ar ambiente. Hb basal na caderneta: 8,2 g/dL. Soro venoso correndo a 2 vezes a manutenção “pra ajudar na dor”.',
+    },
+    opening: '(avó) Ela tava melhorando da dor nas pernas, doutor(a)… aí hoje começou essa febre e ela diz que dói pra respirar.',
+    questions: [
+      { id: 'dor_peito', cat: 'HDA', q: 'Onde dói? Piora para respirar?', a: '(Yasmin) Aqui do lado… dói quando eu puxo o ar.', key: true },
+      { id: 'tosse', cat: 'HDA', q: 'Está com tosse ou falta de ar?', a: '(avó) Começou uma tossinha hoje cedo. E tá respirando rápido.', key: true },
+      { id: 'internacao', cat: 'HDA', q: 'Como foram esses dois dias na enfermaria?', a: '(avó) Com a dor ela ficou quietinha na cama o tempo todo, nem levantava pra ir ao banheiro.' },
+      { id: 'espirometria', cat: 'HDA', q: 'Ela fez exercício de respiração, com aquele aparelhinho de soprar?', a: '(avó) Ninguém falou disso pra gente. Ela só ficou deitada.', requires: 'internacao', key: true },
+      { id: 'historia', cat: 'Antecedentes', q: 'Ela já teve problema no pulmão antes? Já precisou de transfusão?', a: '(avó) Teve uma pneumonia com 4 anos, ficou internada. Transfusão já tomou duas vezes.' },
+      { id: 'meds', cat: 'Medicações', q: 'Ela toma algum remédio todo dia? As vacinas estão em dia?', a: '(avó) Toma ácido fólico e a hidroxiureia. As vacinas estão todas em dia, até as especiais.' },
+    ],
+    physical: [
+      { id: 'resp', label: 'Aparelho respiratório', finding: 'Taquipneica, tiragem subcostal leve. Estertores crepitantes e murmúrio diminuído no terço médio do hemitórax direito.', key: true },
+      { id: 'spo2', label: 'Oximetria com O2', finding: 'SpO2 91% em ar ambiente; 96% com O2 por cateter nasal.', key: true },
+      { id: 'pele', label: 'Pele e mucosas', finding: 'Palidez cutaneomucosa, icterícia leve nas escleras.' },
+      { id: 'abdome', label: 'Abdome', finding: 'Baço não palpável. Fígado a 2 cm do rebordo costal direito.' },
+      { id: 'mmii', label: 'Membros inferiores', finding: 'Dor leve à palpação das tíbias, sem edema nem calor local.' },
+    ],
+    exams: {
+      chest_xray: { result: 'Infiltrado novo no lobo médio direito, sem derrame pleural.', relevance: 'key' },
+      cbc: { result: 'Hb 6,6 g/dL · Reticulócitos 9% · Leucócitos 19.400/mm³ · Plaquetas 310.000/mm³.', relevance: 'key', note: 'Hb 1,6 g/dL abaixo da basal, com reticulócitos altos.' },
+      blood_gas: { result: 'Gasometria arterial em ar ambiente: pH 7,41 · pO2 62 mmHg · pCO2 36 mmHg · HCO3 23 mEq/L.', relevance: 'useful' },
+      blood_culture: { result: 'Coletada antes do antibiótico. Resultado em 24–72 h.', relevance: 'useful' },
+      crp: { result: '48 mg/L.', relevance: 'neutral' },
+      head_ct: { result: 'Sem alterações.', relevance: 'unnecessary' },
+      csf: { result: 'Punção não realizada: sem sinal de meningite, sem indicação.', relevance: 'unnecessary' },
+      abdominal_us: { result: 'Baço pequeno, sem sinais de sequestro.', relevance: 'unnecessary' },
+    },
+    diagnosis: {
+      options: [
+        { id: 'sta', label: 'Síndrome torácica aguda: infiltrado pulmonar novo com febre, dor torácica e hipoxemia na doença falciforme', kind: 'correct' },
+        { id: 'pac', label: 'Pneumonia comunitária comum, a tratar como em criança sem doença falciforme, com amoxicilina oral', kind: 'plausible' },
+        { id: 'cvo_toracica', label: 'Crise vaso-oclusiva com dor costal, sem acometimento pulmonar, com hipoventilação pela dor', kind: 'plausible' },
+        { id: 'aplasia', label: 'Crise aplástica por parvovírus B19, com queda da hemoglobina e reticulócitos baixos', kind: 'clearly-wrong' },
+      ],
+    },
+    conduct: {
+      options: [
+        { id: 'sta_ttt', label: 'O2 para SpO2 ≥ 93%; cefalosporina de 3ª geração EV + macrolídeo; transfusão simples de hemácias; analgesia eficaz; espirometria de incentivo; evitar hiper-hidratação.', kind: 'correct' },
+        { id: 'exsanguineo', label: 'O2 para SpO2 ≥ 93%; exsanguineotransfusão de urgência por aférese; cefalosporina de 3ª geração EV; analgesia eficaz; repouso no leito até a febre ceder.', kind: 'plausible' },
+        { id: 'dexa_hiper', label: 'O2 para SpO2 ≥ 93%; dexametasona EV; manter soro a 2 vezes a manutenção para reduzir a falcização; cefalosporina de 3ª geração EV; analgesia com opioide.', kind: 'plausible', harmful: true },
+        { id: 'alta', label: 'Amoxicilina oral por 7 dias e alta para casa com dipirona e ácido fólico, com retorno ao ambulatório de hematologia em 48 h.', kind: 'clearly-wrong', harmful: true },
+      ],
+    },
+    // TODO(medical review): the sources differ on two numbers. SpO2 target: PCDT 2024 (7.4.4) says 93% or more, or within
+    // 3% of baseline; Hemocentro-DF and NHLBI say above 95%. The options follow the PCDT. Transfusion trigger: PCDT says
+    // an Hb fall of 1.5 g/dL or more; Hemocentro-DF and NHLBI say more than 1 g/dL (this patient meets both). The volume
+    // (10 mL/kg, up to 300 mL in a child) is in the teaching only, from Hemocentro-DF and NHLBI. 'dexa_hiper' is flagged
+    // harmful for the over-hydration (PCDT 7.4.4: avoid excessive hydration and routine IV boluses); confirm.
+    // Hemocentro-DF also lists drug thromboprophylaxis, left out of the options. Vitals and labs are illustrative.
+    teaching: 'Febre, dor torácica, taquipneia e hipoxemia com infiltrado pulmonar novo em quem tem doença falciforme definem síndrome torácica aguda, uma das principais causas de morte na doença; o que seria pneumonia em outra criança costuma ser STA aqui, e a internação é obrigatória, em UTI se a SpO2 está abaixo de 93%. O tratamento combina cefalosporina de 3ª geração EV e macrolídeo, O2 para manter a SpO2 em 93% ou mais (ou até 3% abaixo da basal; outras diretrizes usam acima de 95%), analgesia eficaz (a dor que limita a respiração piora a hipoxemia) e hidratação sem hiper-hidratar, pelo risco de congestão pulmonar. Queda de hemoglobina de 1,5 g/dL ou mais em relação à basal (1 g/dL em outras fontes), ou necessidade crescente de O2, indica transfusão simples de concentrado de hemácias (na criança, 10 mL/kg); a exsanguineotransfusão fica para SpO2 abaixo de 90% apesar do O2, hematócrito acima de 25% ou progressão apesar da transfusão simples. A espirometria de incentivo, 10 inspirações máximas a cada 2 horas acordado, reduz a STA em crianças internadas por crise vaso-oclusiva e deve ser mantida durante o episódio. O papel do corticoide é incerto, com mais tempo de internação nos estudos observacionais. Reticulócitos altos afastam crise aplástica.',
+    references: [
+      'Brasil. Ministério da Saúde. Protocolo Clínico e Diretrizes Terapêuticas da Doença Falciforme. Portaria Conjunta SAES/SECTICS nº 16, de 1º de novembro de 2024.',
+      'Fundação Hemocentro de Brasília. Condutas em complicações agudas da doença falciforme. 1. ed. Brasília: Secretaria de Estado de Saúde do Distrito Federal, 2021.',
+      'National Heart, Lung, and Blood Institute. Evidence-Based Management of Sickle Cell Disease: Expert Panel Report, 2014. Summarized in: Yawn BP, Buchanan GR, Afenyi-Annan AN, et al. JAMA. 2014;312(10):1033–1048.',
+    ],
+  },
 ];
