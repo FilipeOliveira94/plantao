@@ -1469,6 +1469,8 @@ try {
   await desktopStart();
   await accessibility();
   await resumeAfterReload();
+  await logbookRun({ viewport: { width: 1366, height: 820 } }, 'desktop');
+  await logbookRun(devices['Pixel 7'], 'phone');
   await splinsRun();
   await trailerRun();
   // PICU scene
@@ -2173,6 +2175,113 @@ async function shiftHistory(page) {
   for (let i = 0; i < 3; i++) await page.keyboard.press('Escape');
   await page.locator('.modal-back').first().waitFor({ state: 'detached' });
   console.log('✔ shift history: the finished shift is listed after a reload, opens to its cases and their teaching');
+}
+
+// Case logbook (PLT-33): the finished cases with their best stars, missed ones first and tagged; the teaching; a retry
+// that plays the case alone, raises the best stars and changes nothing else in the save; a saved shift in progress
+// is left alone. Runs on desktop and on the Pixel 7 profile.
+async function logbookRun(device, label) {
+  const ctx = await browser.newContext(device);
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`logbook (${label}): ${e.message}`));
+  const fail = (msg) => { throw new Error(`logbook (${label}): ${msg}`); };
+  const press = (loc) => (label === 'phone' ? loc.tap() : loc.click());
+  const arrival = p.locator('.popup.arrival:not(.out)');
+  await p.addLocatorHandler(arrival, async () => { await arrival.getByRole('button', { name: 'Depois' }).click(); }, { noWaitAfter: true });
+  const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem(window.__plantao.saveKey)));
+  const MISSED = 'peds-bronchiolitis', DONE = 'im-cap';
+  await p.goto(`${SITE}?clock=manual`);
+  await p.evaluate((v) => localStorage.setItem(window.__plantao.saveKey, v), JSON.stringify({ version: 6, tutorial: 'skipped', xp: 400, shifts: 2,
+    badges: ['first_shift'], states: ['PE'], counters: { cleanStreak: 2 }, cases: { [DONE]: 3, [MISSED]: 1 } }));
+  await p.reload();
+
+  // leave a shift in progress, which no retry may touch
+  await press(p.locator('.unit:not(.locked)').first());
+  await press(p.getByRole('button', { name: /Começar plantão/ }));
+  await p.waitForSelector('.game');
+  await p.evaluate(() => window.__plantao.clock.step(5_000));
+  await p.reload();
+  await p.locator('.resume-card').waitFor();
+  const saved = await stored();
+  if (!saved.activeShift) fail('no shift in progress to keep');
+  const keep = (sv) => JSON.stringify({ ...sv, cases: null });
+
+  // the list: counts, missed first with the visible tag, every case retryable, no right answer shown
+  await press(p.getByRole('button', { name: /Diário de casos/ }));
+  const modalBox = p.locator('.modal-back.logbook-modal');
+  await modalBox.waitFor();
+  const { CASES } = await import('../src/data/cases/index.js');
+  const intro = await modalBox.locator('p.small.muted').first().textContent();
+  if (!intro.includes(`2 de ${CASES.length} casos vistos`)) fail(`count: ${intro}`);
+  const rows = modalBox.locator('.logbook-case');
+  if (JSON.stringify(await rows.evaluateAll((els) => els.map((el) => el.dataset.case))) !== JSON.stringify([MISSED, DONE])) fail('rows are not missed first');
+  const missedRow = rows.nth(0), doneRow = rows.nth(1);
+  if (!/Para refazer/.test(await missedRow.textContent()) || /Para refazer: abaixo/.test(await doneRow.textContent())) fail('the "Para refazer" tag is on the wrong rows');
+  if (!(await missedRow.textContent()).includes('⭐') || (await missedRow.textContent()).includes('⭐⭐') || !(await doneRow.textContent()).includes('⭐⭐⭐')) fail('best stars');
+  if (await modalBox.locator('[data-retry]').count() !== 2) fail('every finished case has "Tentar de novo"');
+  const bronch = CASES.find((c) => c.id === MISSED);
+  if ((await modalBox.textContent()).includes(bronch.diagnosis.options.find((o) => o.kind === 'correct').label)) fail('the list shows the right diagnosis');
+  if (!await inScrollBox(missedRow.locator('[data-retry]'))) fail('the first retry button is not in view');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/31a-logbook-${label}.png` });
+
+  // the teaching: text and references
+  await press(missedRow.getByRole('button', { name: /Ver ensino/ }));
+  const teachModal = p.locator('.modal-back.history-modal').last();
+  await teachModal.locator('.teach').first().waitFor();
+  if (!(await teachModal.locator('.teach').first().textContent()).includes(bronch.teaching.slice(0, 40))) fail('teaching text');
+  if (await teachModal.locator('.refs li').count() !== bronch.references.length) fail('references');
+  await p.keyboard.press('Escape');
+  await teachModal.locator('.teach').first().waitFor({ state: 'detached' }).catch(() => {});
+  if (await p.locator('.modal-back').count() !== 1) fail('closing the teaching did not return to the logbook');
+
+  // a retry: the case alone, no events or Splins; a right answer raises the best and nothing else
+  await press(missedRow.locator('[data-retry]'));
+  await p.waitForSelector('.game');
+  const sh = await p.evaluate(() => { const s = window.__plantao.shift; return { practice: window.__plantao.practice, cases: s.encounters.map((e) => e.base.id), events: s.pendingEvents.length, splins: s.splinsOn }; });
+  if (sh.practice !== MISSED || JSON.stringify(sh.cases) !== JSON.stringify([MISSED]) || sh.events || sh.splins) fail(`retry shift: ${JSON.stringify(sh)}`);
+  if (keep(await stored()) !== keep(saved)) fail('starting a retry changed the save');
+  await press(p.locator('.qcard button:not([disabled])').first());
+  const right = await p.evaluate(() => { const c = window.__plantao.shift.current.c; return { dx: c.diagnosis.options.find((o) => o.kind === 'correct').id, cd: c.conduct.options.find((o) => o.kind === 'correct').id }; });
+  await press(p.getByRole('tab', { name: /Decisão/ }));
+  await p.locator(`input[name=dx][value="${right.dx}"]`).check();
+  await p.locator(`input[name=cd][value="${right.cd}"]`).check();
+  await press(p.getByRole('button', { name: /Finalizar atendimento/ }));
+  await press(p.locator('[data-step=finish-confirm]'));
+  await p.waitForSelector('.modal-back.feedback');
+  if (!/treino: sem XP/.test(await p.locator('.modal-back.feedback').textContent())) fail('the feedback does not say the retry pays no XP');
+  if (await p.locator('[data-step=feedback-next]').textContent() !== 'Encerrar treino') fail('the feedback button does not end the retry');
+  const stars = await p.evaluate(() => window.__plantao.shift.results[0].result.stars);
+  const after = await stored();
+  if (after.cases[MISSED] !== Math.max(1, stars)) fail(`best stars ${after.cases[MISSED]} after a ${stars}-star retry`);
+  if (keep(after) !== keep(saved)) fail(`a retry changed more than the best stars:\n${keep(saved)}\n${keep(after)}`);
+  await press(p.locator('.modal-back.feedback .btn.primary'));
+  const summary = p.locator('.modal-back.practice-summary');
+  await summary.waitFor();
+  if (!/Fim do treino/.test(await summary.textContent()) || !/não dá XP/.test(await summary.textContent())) fail('practice summary text');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/31b-logbook-retry-${label}.png` });
+  // back to the logbook: the new best shows; the menu still offers the saved shift
+  await press(summary.getByRole('button', { name: /Voltar ao diário/ }));
+  await modalBox.waitFor();
+  if (stars === 3 && /Para refazer: abaixo/.test(await modalBox.locator(`[data-case="${MISSED}"]`).textContent())) fail('a 3-star retry kept the tag');
+  await p.keyboard.press('Escape');
+  await p.locator('.resume-card').waitFor();
+
+  // leaving a retry from the top bar keeps the saved shift, and so does a reload in the middle of one
+  await press(p.getByRole('button', { name: /Diário de casos/ }));
+  await press(modalBox.locator(`[data-retry="${DONE}"]`));
+  await p.waitForSelector('.game');
+  await press(p.getByRole('button', { name: 'Sair do plantão' }));
+  await press(p.locator('.modal').getByRole('button', { name: 'Sair', exact: true }));
+  await p.locator('.resume-card').waitFor();
+  if (JSON.stringify((await stored()).activeShift) !== JSON.stringify(saved.activeShift)) fail('leaving a retry changed the saved shift');
+  await press(p.getByRole('button', { name: /Diário de casos/ }));
+  await press(modalBox.locator(`[data-retry="${DONE}"]`));
+  await p.waitForSelector('.game');
+  await p.reload();
+  await p.locator('.resume-card').waitFor();
+  if (JSON.stringify((await stored()).activeShift) !== JSON.stringify(saved.activeShift)) fail('a reload during a retry changed the saved shift');
+  await ctx.close();
+  console.log(`✔ logbook (${label}): missed first with the tag, teaching, a retry that raises only the best stars, the saved shift kept`);
 }
 
 async function resumeAfterReload() {

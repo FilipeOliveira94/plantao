@@ -758,3 +758,9 @@ kbd { font-family: var(--mono); font-size: var(--fs-xs); background: var(--surfa
 .history-case { border: 2px solid var(--line); border-radius: var(--r-md); padding: var(--sp-3); }
 .history-case p { margin: 4px 0; }
 .history-empty { margin-top: var(--sp-3); }
+
+/* Case logbook (PLT-33) */
+.logbook-modal section { margin-top: var(--sp-4); }
+.logbook-modal .section-title { margin-bottom: 0; }
+.logbook-case .menu-actions { margin-top: var(--sp-2); }
+.logbook-tag { color: var(--danger-ink); font-weight: var(--fw-bold); }
