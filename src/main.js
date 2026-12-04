@@ -1556,7 +1556,7 @@ function renderChartNow() {
         h('div', { class: 'empty-icon', 'aria-hidden': 'true' }, shift.unit.type === 'picu' ? '🛏️' : '🚪'),
         h('h2', {}, shift.done ? 'Plantão encerrado' : 'Consultório livre'),
         h('p', { class: 'muted free-room-hint' }, freeRoomText(next)),
-        shift.done ? h('button', { class: 'btn', 'data-step': 'end-shift', onclick: showShiftSummary }, 'Encerrar plantão') : null,
+        shift.done ? h('button', { class: 'btn', 'data-step': 'end-shift', onclick: showShiftSummary }, practicing() ? 'Encerrar treino' : 'Encerrar plantão') : null,
         next ? h('button', { class: 'btn', 'data-step': 'call', onclick: () => callPatient(next) }, CALL_LABEL[callKind(next)]) : null,
       )));
     pruneLive();
@@ -2009,7 +2009,7 @@ function showFeedback(enc, r, earned, leveled) {
     h('p', { class: 'small report-case' }, h('a', { href: reportUrl(c, r.chosen), target: '_blank', rel: 'noopener noreferrer' }, '⚠️ Relatar um problema neste caso'), ' (abre uma issue pública no GitHub; precisa de conta)'),
     earned.length ? h('div', { style: { marginTop: '12px' } }, h('h3', { style: { marginBottom: '8px' } }, 'Nova conquista!'), h('div', { class: 'badges' }, earned.map((id) => h('div', { class: rvClass(right, 'badge new'), ...rv(right, 'badge', 450) }, h('span', { class: 'ic' }, BADGES[id].icon), h('div', {}, h('b', {}, BADGES[id].name), h('div', { class: 'small muted' }, BADGES[id].desc)))))) : null,
     leveled ? h('p', { class: rvClass(right, 'level-up'), style: { marginTop: '12px' }, ...rv(right, 'levelUp', 500) }, `🎉 Subiu para o nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}!`) : null,
-    h('div', { class: 'menu-actions', style: { marginTop: '16px' } }, h('button', { class: 'btn primary', 'data-step': 'feedback-next', onclick: () => m.close() }, shift.done ? 'Encerrar plantão' : 'Próximo paciente')),
+    h('div', { class: 'menu-actions', style: { marginTop: '16px' } }, h('button', { class: 'btn primary', 'data-step': 'feedback-next', onclick: () => m.close() }, shift.done ? (practicing() ? 'Encerrar treino' : 'Encerrar plantão') : 'Próximo paciente')),
   ), {
     className: 'feedback',
     onClose: () => {
@@ -2040,7 +2040,7 @@ function showSplins() {
   modal(h('div', { class: 'splins-info' },
     h('h2', {}, 'Splins'),
     h('p', { class: 'splins-now' }, splinMeter(s.splins, s.maxSplins), ` ${s.splins} de ${s.maxSplins}`),
-    s.splinsOn ? null : h('p', { class: 'small muted' }, 'No plantão guiado, os Splins não mudam.'),
+    s.splinsOn ? null : h('p', { class: 'small muted' }, practicing() ? 'No treino do diário, os Splins não mudam.' : 'No plantão guiado, os Splins não mudam.'),
     h('p', {}, `Os Splins são as suas vidas no plantão. Você começa com ${s.maxSplins}: sempre 60% do total de pacientes; no plantão padrão de 5 pacientes, são 3.`),
     h('ul', { class: 'splins-rules' },
       h('li', {}, h('b', {}, '−1'), ' por caso errado: diagnóstico nem correto nem aceitável, ou conduta errada. Uma conduta danosa é destacada.'),

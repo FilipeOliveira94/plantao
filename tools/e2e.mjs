@@ -2249,6 +2249,7 @@ async function logbookRun(device, label) {
   await press(p.locator('[data-step=finish-confirm]'));
   await p.waitForSelector('.modal-back.feedback');
   if (!/treino: sem XP/.test(await p.locator('.modal-back.feedback').textContent())) fail('the feedback does not say the retry pays no XP');
+  if (await p.locator('[data-step=feedback-next]').textContent() !== 'Encerrar treino') fail('the feedback button does not end the retry');
   const stars = await p.evaluate(() => window.__plantao.shift.results[0].result.stars);
   const after = await stored();
   if (after.cases[MISSED] !== Math.max(1, stars)) fail(`best stars ${after.cases[MISSED]} after a ${stars}-star retry`);
