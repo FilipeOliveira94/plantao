@@ -8,7 +8,7 @@ import { ShiftClock } from './game/clock.js';
 import { clockLabelAt } from './game/time.js';
 import { consultTarget } from './game/encounter.js';
 import { consultBar, patienceBar, examProgress, waitSnapshot, jumpImpact, queueSummary } from './game/timebars.js';
-import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyShift, recordShift, historyCaseData, HISTORY_MAX, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
+import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyPractice, applyShift, recordShift, historyCaseData, HISTORY_MAX, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
 import { BUILD } from './build-info.js';
 import { shownVersion, devBadgeText, hasNews, latestVersion, dateLabel } from './game/changelog.js';
 import { IsoScene, WaitingRoom } from './render/iso.js';
@@ -29,6 +29,7 @@ import { showCoordinator } from './ui/coordinator.js';
 import { hotspotView, hotspotHint } from './game/hotspots.js';
 import { correctOption } from './game/answers.js';
 import { CASES } from './data/cases/index.js';
+import { logbookEntries, logbookCounts, practiceUnit } from './game/logbook.js';
 import { regionsFor } from './game/regions.js';
 import { playTrailer, trailerOpen } from './ui/trailer.js';
 import { trailerSound } from './audio/trailer.js';
@@ -140,6 +141,7 @@ function renderMenuNow() {
         h('button', { class: 'btn', onclick: startTutorial }, '🧭 Tutorial'),
         h('button', { class: 'btn', onclick: showCareer }, '🎓 Carreira'),
         h('button', { class: 'btn', 'data-focus': 'history', onclick: showHistory }, '📜 Histórico'),
+        h('button', { class: 'btn', 'data-focus': 'logbook', onclick: showLogbook }, '📒 Diário de casos'),
         h('button', { class: 'btn', onclick: showBadges }, '🏅 Conquistas'),
         h('button', { class: 'btn', onclick: showHelp }, '❓ Como jogar'),
         h('button', { class: 'btn', 'data-focus': 'news', onclick: showChangelog }, '📰 Novidades', newMark()),
@@ -383,17 +385,58 @@ function showHistoryShift(e) {
 }
 
 function showHistoryTeaching(hc) {
-  const c = historyCaseData(hc);
   // a stored `det` on a case with no worsened version shows only the base teaching
   const worse = hc.det ? CASE_BY_ID.get(hc.id).deterioration?.teaching : null;
+  teachingModal(historyCaseData(hc), worse);
+}
+
+/** A case's teaching: the right answers, the teaching text, an extra text (the worsened case's) and the references. */
+function teachingModal(c, worse, worseTitle = null) {
   modal(h('div', {},
     h('h2', {}, `📖 ${c.patient.name}`),
     h('p', {}, h('b', {}, 'Diagnóstico: '), correctOption(c.diagnosis).label),
     h('p', {}, h('b', {}, 'Conduta esperada: '), correctOption(c.conduct).label),
     h('div', { class: 'teach' }, c.teaching),
+    worse && worseTitle ? h('p', { class: 'small' }, h('b', {}, worseTitle)) : null,
     worse ? h('div', { class: 'teach' }, worse) : null,
     h('details', {}, h('summary', { class: 'small' }, 'Referências'), h('ol', { class: 'refs' }, c.references.map((ref) => h('li', {}, ref)))),
   ), { back: true, className: 'history-modal' });
+}
+
+// ----------------------------------------------------------------------
+// Case logbook (PLT-33): every finished case with its best stars, its teaching and a retry. A retry plays the case
+// alone (startPractice); it raises the best stars and changes nothing else in the save. PLT-63 builds on it.
+// ----------------------------------------------------------------------
+const starsText = (n) => '⭐'.repeat(n) || '—';
+
+function showLogbook() {
+  const entries = logbookEntries(state);
+  const { seen, total } = logbookCounts(state);
+  const groups = Object.keys(SPECIALTIES).map((s) => [s, entries.filter((e) => e.case.specialty === s)]).filter(([, l]) => l.length);
+  // missed cases come first, in their own group, so they are never below a long list of mastered ones
+  const missed = entries.filter((e) => e.missed);
+  const row = (e) => h('li', { class: 'history-case logbook-case', 'data-case': e.id },
+    h('div', { class: 'history-head' },
+      h('b', {}, e.case.patient.name),
+      h('span', { 'aria-label': `Melhor resultado: ${e.stars} de 3 estrelas` }, starsText(e.stars))),
+    h('p', { class: 'small muted' }, `${SPECIALTIES[e.case.specialty].icon} ${e.case.triage.complaint}`),
+    e.missed ? h('p', { class: 'small logbook-tag' }, '🔁 Para refazer: abaixo de 3 estrelas') : null,
+    h('div', { class: 'menu-actions' },
+      h('button', { type: 'button', class: 'btn', onclick: () => teachingModal(e.case, e.case.deterioration?.teaching, 'Se o quadro piorar na espera:') }, '📖 Ver ensino'),
+      h('button', { type: 'button', class: `btn${e.missed ? ' primary' : ''}`, 'data-retry': e.id, onclick: () => { m.close(); startPractice(e.id); } }, '🔁 Tentar de novo')));
+  const m = modal(h('div', {},
+    h('h2', {}, '📒 Diário de casos'),
+    h('p', { class: 'small muted' }, `${seen} de ${total} casos vistos. Cada caso concluído num plantão entra aqui com o seu melhor resultado. "Tentar de novo" atende o caso sozinho, sem XP: só a melhor nota do diário pode subir.`),
+    entries.length
+      ? h('div', {},
+        missed.length ? h('section', {}, h('p', { class: 'section-title' }, `Para refazer (${missed.length})`), h('ol', { class: 'history-cases' }, missed.map(row))) : null,
+        groups.map(([s, list]) => {
+          const done = list.filter((e) => !e.missed);
+          return done.length ? h('section', {}, h('p', { class: 'section-title' }, `${SPECIALTIES[s].icon} ${SPECIALTIES[s].label} (${done.length})`), h('ol', { class: 'history-cases' }, done.map(row))) : null;
+        }))
+      : h('p', { class: 'history-empty' }, 'Nenhum caso concluído ainda. Termine um atendimento num plantão e ele aparece aqui, com o ensino e as referências.'),
+  ), { back: true, className: 'history-modal logbook-modal' });
+  return m;
 }
 
 function toggleMute() {
@@ -548,13 +591,34 @@ function startShift(unit, specialty) {
   toast(`Plantão iniciado: ${unit.name} (${unit.city}/${unit.uf}). ${unit.flavor}`, 6000);
 }
 
+/** A logbook retry (PLT-33): the case alone, in the unit practiceUnit picks, with no random events, deterioration or
+ *  Splins; the clock and the score work as in a shift. It is never saved as a shift in progress (liveShift), so a
+ *  saved shift stays as it was, and it pays no XP (finishEncounter, showPracticeSummary). */
+function startPractice(caseId) {
+  const c = CASE_BY_ID.get(caseId);
+  const unit = c && practiceUnit(c, levelOf(state.xp).number, state.history);
+  if (!unit) { toast('Este caso não está disponível agora.'); return; }
+  stopTutorial();
+  sfx.unlock();
+  clearArrivals();
+  shift = new Shift({ unit, specialty: c.specialty, caseIds: [caseId], events: false, deterioration: false, splins: false });
+  shift.practice = caseId;
+  clock = new ShiftClock(shift);
+  clock.subscribe(onClockTick);
+  music.play(unit.music);
+  renderGame();
+  toast(`Treino: ${c.patient.name} em ${unit.name} (${unit.city}/${unit.uf}). Sem XP; só a melhor nota do diário pode subir.`, 6000);
+}
+
+const practicing = () => !!shift?.practice;
+
 // ----------------------------------------------------------------------
 // A shift in progress survives a reload or a closed tab (P3-14). The save holds a snapshot of it
 // (game/shift-save.js), written with every clock minute, every action and when the tab is hidden. A finished case's
 // XP and the end-of-shift bonus go out in the same write as the snapshot that marks them done, so nothing counts
 // twice. The guided first shift is never saved, and leaves a saved one alone.
 // ----------------------------------------------------------------------
-const liveShift = () => !!shift && clock?.shift === shift && !tutorial;
+const liveShift = () => !!shift && clock?.shift === shift && !tutorial && !shift.practice;
 
 /** Writes the save, with the shift in progress when one is on the board. Returns false when storage refused it. */
 function persist() {
@@ -711,6 +775,34 @@ function showTutorialSummary() {
   ), { closable: false, className: 'summary' });
 }
 
+/** The end of a logbook retry (PLT-33): this try's stars against the best, then retry, the logbook or the menu. */
+function showPracticeSummary() {
+  const finished = shift;
+  const caseId = finished.practice;
+  const { enc, result } = finished.results[0] ?? {};
+  const best = state.cases[caseId] ?? 0;
+  const name = CASE_BY_ID.get(caseId).patient.name;
+  const close = () => document.querySelector('.modal-back.practice-summary')?.remove();
+  const toMenu = (then) => { close(); shift = null; renderMenu(); then?.(); };
+  modal(h('div', {},
+    h('h2', {}, '🔁 Fim do treino'),
+    h('p', { class: 'muted' }, `${finished.unit.name} · ${finished.unit.city}/${finished.unit.uf} · encerrado às ${finished.clockLabel}`),
+    h('ul', { class: 'score-lines' },
+      enc
+        ? h('li', {}, h('span', {}, `${enc.c.patient.name}, desta vez`), h('span', {}, starsText(result.stars), ` · ${result.points} pontos`))
+        : h('li', {}, h('span', {}, name), h('span', { class: 'neg' }, 'não atendido')),
+      h('li', {}, h('b', {}, 'Melhor resultado no diário'), h('b', {}, starsText(best)))),
+    h('p', { class: 'small practice-note' }, result?.bestRose
+      ? `Sua melhor nota neste caso subiu para ${best} de 3 estrelas. O treino não dá XP nem conquistas e não entra no histórico de plantões.`
+      : 'O treino não dá XP nem conquistas e não entra no histórico de plantões; só a melhor nota do diário pode subir.'),
+    h('div', { class: 'menu-actions', style: { marginTop: '14px' } },
+      h('button', { class: 'btn primary', 'data-step': 'summary-menu', onclick: () => toMenu(showLogbook) }, '📒 Voltar ao diário'),
+      h('button', { class: 'btn', onclick: () => { close(); startPractice(caseId); } }, '🔁 Tentar de novo'),
+      h('button', { class: 'btn', onclick: () => toMenu() }, 'Menu'),
+    ),
+  ), { closable: false, className: 'summary practice-summary' });
+}
+
 function renderGame() {
   ui = {};
   ui.top = h('div', { class: 'topbar' });
@@ -802,7 +894,7 @@ function renderTopNow({ ifChanged = false } = {}) {
   const lvl = levelOf(state.xp);
   // a clock tick swaps only the clock face, so the volume slider and the buttons keep focus and drags
   const face = ui.top.querySelector('.clock');
-  const streak = tutorial ? 0 : shift.streak();
+  const streak = tutorial || practicing() ? 0 : shift.streak();
   const sig = JSON.stringify([shift.results.length, shift.over, shift.done, state.xp, state.settings.muted, shift.current?.c.id ?? null, shift.splins]);
   if (ifChanged && face && ui.topSig === sig) {
     face.firstChild.textContent = shift.clockLabel;
@@ -1797,7 +1889,8 @@ function finishEncounter(enc) {
     // the tutorial (P2-04): the first finished run pays the case's XP, nothing else; replays pay nothing
     if (tutorial.firstRun) state.xp += result.points;
     state.tutorial = 'done';
-  } else earned = applyCase(state, enc.c, result);
+  } else if (practicing()) result.bestRose = applyPractice(state, enc.base.id, result.stars); // a retry (PLT-33): best stars only
+  else earned = applyCase(state, enc.c, result);
   persist(); // the XP and the snapshot with this case done, in one write (P3-14)
   const leveled = levelOf(state.xp).number > prevLevel;
   if (leveled) menuLevelUp = true;
@@ -1888,15 +1981,15 @@ function showFeedback(enc, r, earned, leveled) {
   const correctDx = correctOption(c.diagnosis).label;
   const cdLabel = correctOption(c.conduct).label;
   const right = r.dxOk && r.cdOk;
-  const paysXp = !tutorial || tutorial.firstRun;
-  const streak = right && !tutorial ? shift.streak() : 0;
+  const paysXp = !practicing() && (!tutorial || tutorial.firstRun);
+  const streak = right && !tutorial && !practicing() ? shift.streak() : 0;
   const count = right ? { 'data-count': String(r.points) } : {};
   const m = modal(h('div', {},
     h('div', { class: 'stars', 'aria-label': `${r.stars} de 3 estrelas` }, [1, 2, 3].map((i) => h('span', {
       class: rvClass(right, i <= r.stars ? '' : 'off'), ...rv(right, i <= r.stars ? `star:${i}` : '', 260),
     }, '⭐'))),
     h('h2', {}, right ? 'Muito bem!' : r.harmful ? 'Atenção: conduta com risco ao paciente' : 'Reveja este caso'),
-    h('p', { class: 'muted' }, `${c.patient.name} · `, h('span', count, paysXp ? `+${r.points} XP` : `${r.points} pontos`), paysXp ? '' : ' (sem XP: tutorial já concluído)'),
+    h('p', { class: 'muted' }, `${c.patient.name} · `, h('span', count, paysXp ? `+${r.points} XP` : `${r.points} pontos`), paysXp ? '' : practicing() ? ' (treino: sem XP)' : ' (sem XP: tutorial já concluído)'),
     tutorial ? coachNote(tutorialPrompt('feedback-next', tutorial)) : null,
     h('ul', { class: 'score-lines' }, r.lines.map((l) => h('li', { class: rvClass(right), ...rv(right, l.v > 0 ? 'gain' : l.v < 0 ? 'loss' : '', 160) },
       h('span', {}, l.label), h('span', { class: l.v > 0 ? 'pos' : l.v < 0 ? 'neg' : 'muted' }, l.v > 0 ? `+${l.v}` : String(l.v))))),
@@ -2023,6 +2116,7 @@ function showSummaryNow() {
   if (!shift || shift._summaryShown) return;
   shift._summaryShown = true;
   if (tutorial) { showTutorialSummary(); return; }
+  if (practicing()) { showPracticeSummary(); return; }
   const prev = levelOf(state.xp).number;
   const closing = applyShift(state, shift);
   const { earned, blocked, bonus, walkedOut, seen, resolved, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus } = closing;
@@ -2201,6 +2295,8 @@ window.__plantao = {
   // exposed so the stronger highlight of the guided first shift (P2-04) can be checked
   setNextStepEmphasis,
   get tutorial() { return tutorial && { firstRun: tutorial.firstRun }; },
+  // the logbook retry on the board (PLT-33): its case id, or null
+  get practice() { return shift?.practice ?? null; },
   // the intro trailer (P4-07): on screen, and whether its sound bus is still connected
   get trailer() { return { open: trailerOpen(), sounding: trailerSound.on }; },
   saveKey: saveKey(BUILD.channel),

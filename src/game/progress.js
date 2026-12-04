@@ -376,6 +376,15 @@ export function applyCase(state, caseData, result) {
   return earned;
 }
 
+/** Applies a logbook retry (PLT-33): the case's best stars rise when higher, and nothing else in the save changes
+ *  (no XP, badges, clean streak, shift count, states or history). Returns true when the best result rose. */
+export function applyPractice(state, caseId, stars) {
+  const old = state.cases[caseId] ?? 0;
+  if (Object.hasOwn(state.cases, caseId) && stars <= old) return false;
+  state.cases[caseId] = Math.max(old, stars);
+  return stars > old;
+}
+
 // XP taken from the closing bonus for each patient not seen by the end of the shift.
 export const UNSEEN_PENALTY = 30;
 // The closing bonus's share for results (P1-15): this many XP times the share of seen patients resolved.
