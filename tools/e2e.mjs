@@ -769,7 +769,13 @@ try {
   // mount() skips empty children: no stray "null" where the clock-jump chip is absent
   if (/\bnull\b|\bfalse\b/.test(await page.locator('.topbar').textContent())) throw new Error(`top bar shows a stray null or false: ${await page.locator('.topbar').textContent()}`);
   await page.locator('.qcard button:not([disabled])').first().click();
-  const xpBefore = await page.evaluate(() => { const s = window.__plantao.shift; s.advance(s.endsAt - s.clock); return window.__plantao.state.xp; });
+  // the others arrive just before the end, so none leaves unseen and the coordinator never takes the shift (P2-20)
+  const xpBefore = await page.evaluate(() => {
+    const s = window.__plantao.shift;
+    for (const e of s.encounters) if (e !== s.current) e.arrivedAt = Math.max(e.arrivedAt, s.endsAt - 1);
+    s.advance(s.endsAt - s.clock);
+    return window.__plantao.state.xp;
+  });
   await page.getByRole('tab', { name: /Anamnese/ }).click();
   await page.locator('.pane .opt').first().click(); // any action re-renders and announces the end
   await page.getByText(/fim do turno/).first().waitFor();
@@ -971,7 +977,7 @@ try {
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
   }
   // waiting has consequences (P1-06): a green patient left waiting complains, then leaves unseen,
-  // and the summary shows the departure and a lower satisfaction. UBS internal medicine always has the green cystitis case.
+  // and the summary shows the departure and a lower satisfaction. UBS internal medicine always has a green case.
   // the green patient must wait while someone else is seen: restart until another patient is in the queue at 07:00
   for (let tries = 0; ; tries++) {
     await page.locator('.unit').first().click();
@@ -988,6 +994,9 @@ try {
     const g = s.encounters.find((e) => e.c.triage.priority === 'green');
     if (!g) return null;
     g.arrivedAt = 0; // waiting from 07:00
+    // the others arrive just before the end, so nobody else leaves unseen: each departure costs a Splin, and at 0 the
+    // coordinator would take the shift (P2-20, tested in splinsRun)
+    for (const e of s.encounters) if (e !== g && e.arrivedAt > 0) e.arrivedAt = s.endsAt - 1;
     s.waitRnd = Object.assign(() => 0, { state: () => 0 }); // every impatient patient complains, so the toast is deterministic; state() for the autosave (P3-14)
     return { name: g.c.patient.name, impatientAt: impatienceAt('green'), leaveAt: leaveAt('green') };
   });
@@ -1445,8 +1454,8 @@ try {
   if (SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${SHOTS}/12d-next-arrival-later.png` }); }
   await arrivalCard.getByRole('button', { name: 'Depois' }).click();
   await arrivalCard.waitFor({ state: 'detached' });
-  // end of the shift: the summary takes the step
-  await page.evaluate(() => { const s = window.__plantao.shift; s.advance(s.endsAt - s.clock); });
+  // end of the shift: the summary takes the step (waiting patients held off, so none leaves and ends the shift, P2-20)
+  await page.evaluate(() => { const s = window.__plantao.shift; for (const e of s.encounters) if (e !== s.current && e.status === 'waiting') e.arrivedAt = Math.max(e.arrivedAt, s.endsAt - 1); s.advance(s.endsAt - s.clock); });
   await page.getByRole('tab', { name: /Decisão/ }).click();
   await finishRight();
   await page.waitForSelector('.modal-back.summary', { timeout: 3000 });
@@ -2276,7 +2285,8 @@ async function resumeAfterReload() {
 
   // the end of the shift clears the snapshot; Descartar on the card does too
   // a minute before the end with no one in the room: the next clock minute closes the shift and opens its summary
-  await p.evaluate(() => { const s = window.__plantao.shift; s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+  // the patients arrive just before the end, so none leaves unseen and the coordinator never takes the shift (P2-20)
+  await p.evaluate(() => { const s = window.__plantao.shift; for (const e of s.encounters) e.arrivedAt = Math.max(e.arrivedAt, s.endsAt - 1); s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
   await p.waitForSelector('text=Fim de plantão', { timeout: 3000 });
   if ((await stored()).activeShift !== null) fail('the end of the shift left a saved shift');
   await p.reload();
@@ -2339,13 +2349,13 @@ async function splinsRun() {
   const next = async () => { await p.locator('[data-step=feedback-next]').click(); await p.waitForSelector('.modal-back.feedback', { state: 'detached' }); };
 
   await start();
-  // a fresh save's first shift has 4 patients (the UBS follow-up waits): 60% of 4 is 2 Splins (P2-26)
-  if (await meter() !== 'Splins: 2 de 2') fail(`start: ${await meter()}`);
+  // a fresh save's first shift has 5 patients (the UBS follow-up waits, PLT-192): 60% of 5 is 3 Splins (P2-26)
+  if (await meter() !== 'Splins: 3 de 3') fail(`start: ${await meter()}`);
   let r = await finish(false);
-  if (!/−1 Splin/.test(r.note) || !/1 de 2/.test(r.note)) fail(`wrong case note: ${r.note}`);
+  if (!/−1 Splin/.test(r.note) || !/2 de 3/.test(r.note)) fail(`wrong case note: ${r.note}`);
   if (r.harmful !== await p.locator('.modal-back.feedback .splin-note.harmful').count() > 0) fail('a harmful management is not marked');
   await next();
-  if (await meter() !== 'Splins: 1 de 2') fail(`after a wrong case: ${await meter()}`);
+  if (await meter() !== 'Splins: 2 de 3') fail(`after a wrong case: ${await meter()}`);
   if (!await p.locator('.topbar .chip.splins .splin.fx-loss').count()) fail('the lost gem does not animate');
   // the meter opens the details: by click, then by keyboard; the clock holds while they are open
   const clockAt = () => p.evaluate(() => window.__plantao.shift.clock);
@@ -2353,7 +2363,7 @@ async function splinsRun() {
   const info = p.locator('.modal-back.splins-modal');
   await info.waitFor({ timeout: 3000 });
   const it = await info.textContent();
-  if (!/1 de 2/.test(it) || !/Neste plantão/.test(it) || !/−1 · Caso errado/.test(it) || !/coordenador assume/.test(it)) fail(`details: ${it}`);
+  if (!/2 de 3/.test(it) || !/Neste plantão/.test(it) || !/−1 · Caso errado/.test(it) || !/coordenador assume/.test(it)) fail(`details: ${it}`);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/39-splins-details.png` });
   const held = await clockAt();
   await p.evaluate(() => window.__plantao.clock.step?.(5_000));
@@ -2368,9 +2378,11 @@ async function splinsRun() {
   r = await finish(true);
   if (!/\+1 Splin/.test(r.note) || !await p.locator('.modal-back.feedback .splin-note.gain.rv').count()) fail(`right case note: ${r.note}`);
   await next();
-  if (await meter() !== 'Splins: 2 de 2') fail(`after a right case: ${await meter()}`);
+  if (await meter() !== 'Splins: 3 de 3') fail(`after a right case: ${await meter()}`);
   await finish(false); await next();
-  if (await meter() !== 'Splins: 1 de 2') fail(`after another wrong case: ${await meter()}`);
+  if (await meter() !== 'Splins: 2 de 3') fail(`after another wrong case: ${await meter()}`);
+  await finish(false); await next();
+  if (await meter() !== 'Splins: 1 de 3') fail(`after a third wrong case: ${await meter()}`);
   // one Splin left, so the last patient's wrong case runs them out
   const xpBefore = await p.evaluate(() => window.__plantao.state.xp);
   r = await finish(false);
