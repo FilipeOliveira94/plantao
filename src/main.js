@@ -894,7 +894,10 @@ function renderTopNow({ ifChanged = false } = {}) {
 const CLOCK_INTERVAL_MS = 250;
 const localDev = ['localhost', '127.0.0.1'].includes(location.hostname);
 const manualClock = localDev && new URLSearchParams(location.search).get('clock') === 'manual';
-const goalsNowAt = localDev && Number(new URLSearchParams(location.search).get('goalsNow')) || null;
+const goalsNowAt = (() => {
+  const ms = localDev ? Number(new URLSearchParams(location.search).get('goalsNow')) : NaN;
+  return ms > 0 && Number.isFinite(new Date(ms).getTime()) ? ms : null;
+})();
 
 function syncClockHolds() {
   if (!clock) return;

@@ -60,16 +60,18 @@ export function leftLabel(ms) {
 // ---- the pool -----------------------------------------------------------------------------------------------
 // A goal: id, period ('day' or 'week'), family (two daily goals never share one, so the three fit in two shifts),
 // label, target, `need` (what the player's unlocked units must offer) and count(entries) over history entries.
-// A shift-wide goal needs a shift that ended normally with every patient seen, as the shift-wide badges do.
+// A goal about finishing a shift needs one the coordinator did not take over (P2-20); a shift-wide goal also needs
+// every patient seen, as the shift-wide badges do. Case goals count the finished cases of any shift.
 const typeOf = (e) => UNITS.find((u) => u.id === e.unit)?.type;
 const cases = (es, f) => es.reduce((n, e) => n + e.cases.filter(f).length, 0);
-const full = (e) => !e.out && e.unseen === 0 && e.cases.length > 0;
+const ended = (e) => !e.out;
+const full = (e) => ended(e) && e.unseen === 0 && e.cases.length > 0;
 const UNIT_WHERE = { ubs: 'numa UBS', upa: 'numa UPA', hospital: 'num hospital', picu: 'na UTI Pediátrica' };
 
 const POOL = [
   ...Object.entries(UNIT_WHERE).map(([type, where]) => ({
     id: `unit-${type}`, period: 'day', family: 'unit', label: `Termine um plantão ${where}`, target: 1, need: { unitType: type },
-    count: (es) => es.filter((e) => typeOf(e) === type).length,
+    count: (es) => es.filter((e) => ended(e) && typeOf(e) === type).length,
   })),
   ...Object.keys(SPECIALTIES).map((spec) => ({
     id: `stars-${spec}`, period: 'day', family: 'spec', label: `3 estrelas num caso de ${SPECIALTIES[spec].label}`, target: 1, need: { specs: [spec] },
@@ -84,7 +86,7 @@ const POOL = [
   { id: 'dx-4', period: 'day', family: 'count', label: 'Acerte 4 diagnósticos', target: 4, count: (es) => cases(es, (c) => c.dxOk) },
   { id: 'stars-3x3', period: 'day', family: 'count', label: '3 estrelas em 3 casos', target: 3, count: (es) => cases(es, (c) => c.stars === 3) },
 
-  { id: 'w-shifts-5', period: 'week', family: 'week', label: 'Conclua 5 plantões', target: 5, count: (es) => es.length },
+  { id: 'w-shifts-5', period: 'week', family: 'week', label: 'Conclua 5 plantões', target: 5, count: (es) => es.filter(ended).length },
   { id: 'w-stars-10', period: 'week', family: 'week', label: '3 estrelas em 10 casos', target: 10, count: (es) => cases(es, (c) => c.stars === 3) },
   { id: 'w-dx-15', period: 'week', family: 'week', label: 'Acerte 15 diagnósticos', target: 15, count: (es) => cases(es, (c) => c.dxOk) },
   { id: 'w-specs', period: 'week', family: 'week', target: 2, need: { specs: ['internal-medicine', 'pediatrics'] },
@@ -95,7 +97,7 @@ const POOL = [
   { id: 'w-units-3', period: 'week', family: 'week', label: 'Dê plantão em 3 unidades diferentes', target: 3, need: { units: 3 },
     count: (es) => new Set(es.map((e) => e.unit)).size },
   { id: 'w-picu-2', period: 'week', family: 'week', label: 'Dois plantões na UTI Pediátrica', target: 2, need: { unitType: 'picu' },
-    count: (es) => es.filter((e) => typeOf(e) === 'picu').length },
+    count: (es) => es.filter((e) => ended(e) && typeOf(e) === 'picu').length },
 ];
 
 export const GOALS = Object.fromEntries(POOL.map((g) => [g.id, g]));

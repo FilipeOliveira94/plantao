@@ -109,7 +109,8 @@ test('the goals are fixed when first seen: a level-up the same day keeps them, t
 
 test('each goal counts the shifts it describes', () => {
   const c = (id, es) => GOALS[id].count(es);
-  assert.equal(c('unit-ubs', [entry({ type: 'ubs' }), entry({ type: 'upa' }), entry({ type: 'ubs', out: true })]), 2);
+  // a shift the coordinator took over (P2-20) is not a finished one
+  assert.equal(c('unit-ubs', [entry({ type: 'ubs' }), entry({ type: 'upa' }), entry({ type: 'ubs', out: true })]), 1);
   assert.equal(c('unit-hospital', [entry({ type: 'hospital' })]), 1);
   assert.equal(c('stars-pediatrics', [entry({ spec: 'pediatrics', cases: [{ stars: 3 }, { stars: 2 }] }), entry({ spec: 'internal-medicine', cases: [{ stars: 3 }] })]), 1);
   // shift-wide goals need every patient seen and no walk-out
@@ -124,7 +125,8 @@ test('each goal counts the shifts it describes', () => {
   // case goals count the finished cases of a walked-out shift too
   assert.equal(c('dx-4', [entry({ out: true, cases: [{ dxOk: true }, { dxOk: true }] }), entry({ cases: [{ dxOk: true }, { dxOk: false }] })]), 3);
   assert.equal(c('stars-3x3', [entry({ cases: [{ stars: 3 }, { stars: 3 }, { stars: 1 }] })]), 2);
-  assert.equal(c('w-shifts-5', [entry(), entry({ out: true })]), 2);
+  assert.equal(c('w-shifts-5', [entry(), entry({ out: true }), entry({ unseen: 3 })]), 2);
+  assert.equal(c('w-picu-2', [entry({ type: 'picu', spec: 'picu', out: true })]), 0);
   assert.equal(c('w-specs', [entry({ spec: 'pediatrics' }), entry({ spec: 'pediatrics' })]), 1);
   assert.equal(c('w-specs', [entry({ spec: 'pediatrics' }), entry({ spec: 'internal-medicine' })]), 2);
   assert.equal(c('w-perfect', [entry({ cases: [{ stars: 3 }, { stars: 3 }] }), entry({ unseen: 1, cases: [{ stars: 3 }] })]), 1);
@@ -159,15 +161,23 @@ test('a met goal pays once, and only shifts of its day or week count', () => {
 });
 
 test('a shift that ends after midnight counts for the new day', () => {
-  const s = withGoals(['unit-upa', 'dx-4', 'no-harm'], ['w-dx-15'], at('2026-12-03T15:00:00Z'));
-  // ended at 00:20 on the 4th in Brasília
+  // yesterday's goals include the UBS shift; the shift ends at 00:20 on the 4th in Brasília
+  const s = withGoals(['unit-ubs', 'dx-4', 'no-harm'], ['w-dx-15'], at('2026-12-03T15:00:00Z'));
   const late = at('2026-12-04T03:20:00Z');
   s.history = [entry({ when: late.toISOString(), type: 'ubs' })];
+  const xp = s.xp;
   const paid = payGoals(s, late, 1);
+  const today = drawGoals('day', '2026-12-04', 1);
   assert.equal(s.goals.day.key, '2026-12-04');
-  assert.deepEqual(s.goals.day.ids, drawGoals('day', '2026-12-04', 1));
-  // yesterday's goals are gone, not paid
-  assert.ok(paid.every((g) => s.goals.day.ids.includes(g.id) || g.period === 'week'));
+  assert.deepEqual(s.goals.day.ids, today);
+  // one finished UBS shift with every patient seen, no harm and no unnecessary test meets these goals
+  const met = today.filter((id) => ['unit-ubs', 'clean-tests', 'no-harm', 'all-seen'].includes(id));
+  assert.deepEqual(paid.map((g) => g.id), met);
+  assert.equal(s.xp, xp + met.length * DAILY_XP);
+  // the same shift pays nothing for yesterday's goals: a day that lacks a goal it meets pays none of it
+  const withoutUbs = withGoals(['dx-4', 'no-harm', 'stars-3x3'], ['w-dx-15'], late);
+  withoutUbs.history = s.history;
+  assert.deepEqual(payGoals(withoutUbs, late, 1).map((g) => g.id), ['no-harm']);
 });
 
 test('the save keeps the goals and checks them on import', () => {
