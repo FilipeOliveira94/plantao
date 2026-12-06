@@ -32,7 +32,7 @@ const UF = /^[A-Z]{2}$/;
 const KNOWN_CASES = new Set(CASES.map((c) => c.id));
 const KNOWN_UFS = new Set(UNITS.map((u) => u.uf));
 const KNOWN_UNITS = new Set(UNITS.map((u) => u.id));
-const UNIT_TYPE_OF = Object.fromEntries(UNITS.map((u) => [u.id, u.type]));
+const UNIT_TYPE_OF = new Map(UNITS.map((u) => [u.id, u.type]));
 const KNOWN_TYPES = new Set(UNITS.map((u) => u.type));
 const OPTION_ID = /^[a-z0-9_-]{1,64}$/;
 const SPEC_ID = /^[a-z0-9_-]{1,32}$/;
@@ -134,7 +134,7 @@ const MIGRATIONS = {
 function shiftsFromHistory(history) {
   const out = {};
   for (const e of Array.isArray(history) ? history : []) {
-    const type = isObj(e) && !e.out && typeof e.unit === 'string' ? UNIT_TYPE_OF[e.unit] : undefined;
+    const type = isObj(e) && !e.out && typeof e.unit === 'string' ? UNIT_TYPE_OF.get(e.unit) : undefined;
     if (type) out[type] = (out[type] ?? 0) + 1;
   }
   return out;
