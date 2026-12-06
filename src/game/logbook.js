@@ -2,6 +2,7 @@
 // it in. No DOM. The best stars per case live in the save (`state.cases`); a retry raises them (applyPractice in
 // progress.js). PLT-63 (spaced review) adds a mastery state to each entry and reuses practiceUnit for its review list.
 import { CASES } from '../data/cases/index.js';
+import { unitOpen } from './unlocks.js';
 import { UNITS, SPECIALTIES } from '../data/catalog.js';
 
 /** A case below this many stars is "missed": tagged "Para refazer" and listed first. */
@@ -33,12 +34,12 @@ const fits = (u, c) => c.settings.includes(u.type) && u.specialties.includes(c.s
 
 /**
  * The unit a retry of case `c` plays in. The unit of the newest shift in `history` that had the case, when the
- * player still has it unlocked, since a unit's type changes what tests return (a UBS defers lab results); else the
+ * player still has it unlocked (level and goal, PLT-31), since a unit's type changes what tests return (a UBS defers lab results); else the
  * first unlocked unit where the case occurs; else the first where it occurs.
  */
-export function practiceUnit(c, level, history = []) {
+export function practiceUnit(c, level, history = [], counts = {}) {
   const units = UNITS.filter((u) => fits(u, c));
-  const open = units.filter((u) => level >= u.unlockLevel);
+  const open = units.filter((u) => unitOpen(u, level, counts));
   const last = history.find((e) => e.cases.some((hc) => hc.id === c.id));
   return open.find((u) => u.id === last?.unit) ?? open[0] ?? units[0] ?? null;
 }

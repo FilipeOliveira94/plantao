@@ -515,7 +515,10 @@ try {
   if (state(c.rows[0]) !== 'current' || !c.rows[0].bar) throw new Error('at 0 XP level 1 must be current with a progress bar');
   if (state(c.rows[1]) !== 'locked' || !/faltam 1000 XP/.test(c.rows[1].text)) throw new Error(`level 2 at 0 XP: ${c.rows[1].text}`);
   if (!/Hospital Geral Pedra Lilás/.test(c.rows[1].text) || !/Hospital Infantil Bosque Sereno/.test(c.rows[1].text)) throw new Error('level 2 must list the two units it unlocks');
-  if (!/Nenhum desbloqueio por enquanto/.test(c.rows[3].text)) throw new Error('level 4 must say it unlocks nothing yet');
+  // every level from 2 on unlocks something (PLT-31); goal units show the goal with its progress
+  if (c.rows.some((r) => /Nenhum desbloqueio/.test(r.text))) throw new Error('a level still says it unlocks nothing');
+  if (!/UPA 24h Vento Leste/.test(c.rows[3].text)) throw new Error(`level 4 must list its unit: ${c.rows[3].text}`);
+  if (!/Hospital Geral Areia Dourada.*Conclua 3 plantões em UPA \(0\/3\)/s.test(c.rows[4].text)) throw new Error(`level 5 must list its unit with the goal: ${c.rows[4].text}`);
   if (await page.locator('.career-notice').count()) throw new Error('a fresh career must not get the career notice');
   const lockedCard = page.locator('.unit.locked').first();
   const lockedText = await lockedCard.innerText();
@@ -544,7 +547,7 @@ try {
 
   // save: the menu says progress lives in this browser; the v1 seed above was migrated
   if (!/só neste navegador/.test(await page.locator('.save-notice').textContent())) throw new Error('menu misses the browser-only save notice');
-  if (await page.evaluate(() => window.__plantao.state.version) !== 7) throw new Error('v1 save was not migrated to version 7');
+  if (await page.evaluate(() => window.__plantao.state.version) !== 8) throw new Error('v1 save was not migrated to version 8');
   // export as a code, reset, import the code back
   await page.getByRole('button', { name: /Exportar progresso/ }).click();
   const code = await page.locator('.modal .save-code').inputValue();
@@ -581,7 +584,9 @@ try {
   if (await page.evaluate(() => window.__plantao.state.xp) !== 3000) throw new Error('file import did not restore XP');
   console.log('✔ save: notice, migration, export and import (file, code), bad code');
 
-  const units = await page.$$eval('.unit', (els) => els.length);
+  // the open units at this XP (level 3); later units (PLT-31) reuse these types and case pools, which the unit tests
+  // cover for every unit (test-case-pools, test-clock)
+  const units = await page.$$eval('.unit:not(.locked)', (els) => els.length);
   let reportChecked = false;
   let tabsChecked = false;
   let menuChecked = false;
@@ -591,7 +596,7 @@ try {
   let roomWaitSeen = false;
   let criticalChecked = false;
   for (let u = 0; u < units; u++) {
-    await page.locator('.unit').nth(u).click();
+    await page.locator('.unit:not(.locked)').nth(u).click();
     const specs = await page.locator('.spec').count();
     for (let s = 0; s < specs; s++) {
       await page.locator('.spec').nth(s).click();
@@ -752,7 +757,7 @@ try {
       console.log(`✔ unit ${u} · specialty ${s}`);
       await page.getByRole('button', { name: /Voltar ao menu/ }).click();
       if (await page.evaluate(() => window.__plantao.music)) throw new Error('music still playing on the menu');
-      await page.locator('.unit').nth(u).click();
+      await page.locator('.unit:not(.locked)').nth(u).click();
     }
   }
   if (!reportChecked) throw new Error('report link was never checked');
@@ -1536,6 +1541,7 @@ try {
   await accessibility();
   await resumeAfterReload();
   await goalsRun();
+  await unlocksRun();
   await logbookRun({ viewport: { width: 1366, height: 820 } }, 'desktop');
   await logbookRun(devices['Pixel 7'], 'phone');
   await splinsRun();
@@ -1716,7 +1722,8 @@ async function phoneFixes() {
   const start = p.getByRole('button', { name: /Começar plantão/ });
   if (await inScrollBox(start)) fail('the start button is on screen before any tap, so the check proves nothing');
   await p.locator('.unit:not(.locked)').first().tap();
-  await p.waitForTimeout(700); // a smooth scroll
+  // a smooth scroll, longer since every level has a unit card (PLT-31)
+  for (let t = 0; t < 25 && !await inScrollBox(start); t++) await p.waitForTimeout(100);
   if (!await inScrollBox(start)) fail('a unit tap leaves the start button off screen');
   await shots('1-unit-tap');
 
@@ -1934,8 +1941,8 @@ async function desktopStart() {
   }
 
   // tall enough to show the button after the pick (which adds the specialty row), short enough that the page can scroll
-  // 1400: the goals card (PLT-62) sits above the units
-  const { ctx, p, start } = await open({ viewport: { width: 1366, height: 1400 } });
+  // 1750: the goals card (PLT-62) sits above the units, and every level has a unit card (PLT-31)
+  const { ctx, p, start } = await open({ viewport: { width: 1366, height: 1750 } });
   await p.locator('.unit:not(.locked)').first().click();
   await p.waitForTimeout(700); // room for a smooth scroll that should not happen
   if (!await inScrollBox(start)) fail('the start button is off screen in a tall window, so the no-scroll check proves nothing');
@@ -2378,7 +2385,7 @@ async function resumeAfterReload() {
   await p.evaluate(() => window.__plantao.seedNextShift(314));
   await p.getByRole('button', { name: /Começar plantão/ }).click();
   await p.waitForSelector('.game');
-  if ((await stored()).version !== 7) fail('the save was not migrated to v7');
+  if ((await stored()).version !== 8) fail('the save was not migrated to v8');
   await p.locator('.qcard button:not([disabled])').first().click();
   await p.getByRole('tab', { name: /Anamnese/ }).click();
   await p.locator('.pane .opt').first().click();
@@ -2518,7 +2525,8 @@ async function goalsRun() {
     await p.locator(`[data-focus="unit:${ubs.id}"]`).click();
     await p.getByRole('button', { name: /Começar plantão/ }).click();
     await p.waitForSelector('.game');
-    await p.evaluate(() => { const s = window.__plantao.shift; s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+    // the patients arrive just before the end, so none leaves unseen and the coordinator never takes the shift (P2-20)
+    await p.evaluate(() => { const s = window.__plantao.shift; for (const e of s.encounters) e.arrivedAt = Math.max(e.arrivedAt, s.endsAt - 1); s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
     await p.waitForSelector('.modal-back.summary', { timeout: 3000 });
   };
   const xp = await p.evaluate(() => window.__plantao.state.xp);
@@ -2544,6 +2552,64 @@ async function goalsRun() {
   if (SHOTS) await phone.p.screenshot({ path: `${SHOTS}/40c-goals-phone.png` });
   await phone.ctx.close();
   console.log('✔ goals: menu card with 3 daily goals, the weekly goal and the time left on desktop and Pixel 7; a UBS shift pays its goal once, shown in the summary and the card');
+}
+
+// Unlocks on every level (PLT-31): at level 5 with two UPA shifts, the Fortaleza card shows the level reached and the
+// goal at 2/3 in visible text; the third UPA shift opens it, the summary names it, and the menu card is open.
+async function unlocksRun() {
+  const fail = (msg) => { throw new Error(`unlocks: ${msg}`); };
+  const fort = UNITS.find((u) => u.id === 'hospital-fortaleza');
+  const upa = UNITS.find((u) => u.id === 'upa-belem');
+  const open = async (opts) => {
+    const ctx = await browser.newContext(opts);
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`unlocks: ${e.message}`));
+    await p.goto(`${SITE}?clock=manual`);
+    await p.evaluate((k) => localStorage.setItem(k, JSON.stringify({ version: 8, tutorial: 'done', xp: 7000, counters: { cleanStreak: 0, shiftsByType: { upa: 2 } } })), await p.evaluate(() => window.__plantao.saveKey));
+    await p.reload();
+    return { ctx, p };
+  };
+  const checkCard = async (p, where) => {
+    const card = p.locator(`[data-focus="unit:${fort.id}"]`);
+    await card.scrollIntoViewIfNeeded();
+    if (!await inScrollBox(card.locator('.lock-goal'))) fail(`${where}: the goal line is not in view`);
+    if (!await card.isDisabled()) fail(`${where}: the goal-locked card can be picked`);
+    const text = await card.innerText();
+    if (!/Nível 5 · Residente R3/.test(text) || !/Nível alcançado/.test(text) || !/Conclua 3 plantões em UPA \(2\/3\)/.test(text)) fail(`${where}: card text: ${text}`);
+    if (!/Atende 1,2 milhão de pessoas · Referência regional/.test(text)) fail(`${where}: the card does not show its reach and role: ${text}`);
+    const box = await card.boundingBox();
+    if (box.x < 0 || box.x + box.width > (p.viewportSize().width + 1)) fail(`${where}: the card is wider than the screen`);
+  };
+
+  const { ctx, p } = await open({ viewport: { width: 1366, height: 820 } });
+  const arrival = p.locator('.popup.arrival:not(.out)');
+  await p.addLocatorHandler(arrival, async () => { await arrival.getByRole('button', { name: 'Depois' }).click(); }, { noWaitAfter: true });
+  const event = p.locator('.popup.event:not(.out)');
+  await p.addLocatorHandler(event, async () => { await event.getByRole('button', { name: 'Entendi' }).click(); }, { noWaitAfter: true });
+  await checkCard(p, 'desktop');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/41a-unlock-goal-card.png` });
+  await p.locator(`[data-focus="unit:${upa.id}"]`).click();
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  await p.waitForSelector('.game');
+  // the patients arrive just before the end, so none leaves unseen and the coordinator never takes the shift (P2-20):
+  // a shift it took over would not count toward the goal
+  await p.evaluate(() => { const s = window.__plantao.shift; for (const e of s.encounters) e.arrivedAt = Math.max(e.arrivedAt, s.endsAt - 1); s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+  await p.waitForSelector('.modal-back.summary', { timeout: 3000 });
+  const line = (await p.locator('.modal-back.summary .unlocked-now').textContent().catch(() => '')) ?? '';
+  if (!line.includes(`Nova unidade: ${fort.name} (${fort.city}/${fort.uf})`)) fail(`the summary does not name the unit it opened: "${line}"`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/41b-unlock-summary.png` });
+  await p.locator('[data-step=summary-menu]').click();
+  await p.waitForSelector('.menu');
+  const card = p.locator(`[data-focus="unit:${fort.id}"]`);
+  if (await card.isDisabled() || await card.locator('.lock-info').count()) fail('the Fortaleza card is still locked after the third UPA shift');
+  if (await p.evaluate(() => window.__plantao.state.counters.shiftsByType.upa) !== 3) fail('the UPA count is not 3');
+  await ctx.close();
+
+  const phone = await open({ ...devices['Pixel 7'] });
+  await checkCard(phone.p, 'Pixel 7');
+  if (SHOTS) await phone.p.screenshot({ path: `${SHOTS}/41c-unlock-goal-phone.png` });
+  await phone.ctx.close();
+  console.log('✔ unlocks: a goal-locked card shows level, goal 2/3, reach and role on desktop and Pixel 7; the third UPA shift opens it and the summary names it');
 }
 
 // Splins (P2-20): a wrong case costs one, a right one gives it back, and at 0 Claudio takes over: his card, then a

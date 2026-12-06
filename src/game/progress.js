@@ -8,13 +8,14 @@ import { BUILD } from '../build-info.js';
 import { validSnapshot } from './shift-save.js';
 import { latestVersion, VERSION_RE } from './changelog.js';
 import { GOALS, GOAL_ID, DAY_KEY, WEEK_KEY, DAILY_COUNT } from './goals.js';
+import { unitGoal, FEATURE_UNLOCKS } from './unlocks.js';
 
 // The key keeps its historical name; the schema version lives in the save's `version` field.
 // The dev build of main shares the release's origin (P0-08), so it keeps its progress under its own key.
 export const saveKey = (channel) => (channel === 'dev' ? 'plantao.dev.save.v1' : 'plantao.save.v1');
 const KEY = saveKey(BUILD.channel);
 const APP = 'plantao';
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 // a full save with HISTORY_MAX shifts stays well under this (tools/test-history.mjs checks a worst case)
 export const MAX_IMPORT_BYTES = 128 * 1024;
 // the shift history (P3-20) keeps the last this many finished shifts, newest first
@@ -31,6 +32,8 @@ const UF = /^[A-Z]{2}$/;
 const KNOWN_CASES = new Set(CASES.map((c) => c.id));
 const KNOWN_UFS = new Set(UNITS.map((u) => u.uf));
 const KNOWN_UNITS = new Set(UNITS.map((u) => u.id));
+const UNIT_TYPE_OF = new Map(UNITS.map((u) => [u.id, u.type]));
+const KNOWN_TYPES = new Set(UNITS.map((u) => u.type));
 const OPTION_ID = /^[a-z0-9_-]{1,64}$/;
 const SPEC_ID = /^[a-z0-9_-]{1,32}$/;
 // cases one history entry may hold: a shift has up to 5 patients today (PATIENTS_PER_SHIFT). A full history at this
@@ -67,6 +70,9 @@ const LEGACY_LEVELS = [
   { xp: 9000, title: 'Chefe de Plantão' },
 ];
 
+// The units the old ladder had, the only ones a v3 save could have opened; later units (PLT-31) never close again.
+const LEGACY_UNITS = ['ubs-recife', 'upa-belem', 'hospital-bh', 'hospital-infantil-curitiba', 'picu-poa'];
+
 /** 1-based level of `xp` on a ladder. */
 const levelOn = (ladder, xp) => {
   let i = 0;
@@ -90,7 +96,7 @@ export const BADGES = {
 
 const fresh = () => ({
   version: SAVE_VERSION, xp: 0, shifts: 0, cases: {}, badges: [], states: [],
-  counters: { cleanStreak: 0 }, settings: { muted: false }, doctorName: '', tutorial: null, careerNotice: null,
+  counters: { cleanStreak: 0, shiftsByType: {} }, settings: { muted: false }, doctorName: '', tutorial: null, careerNotice: null,
   // the shift in progress (P3-14): a snapshot from game/shift-save.js, or null. Never exported or imported.
   activeShift: null,
   // the newest changelog version the player has seen in "Novidades" (P0-10). A new player starts up to date;
@@ -120,7 +126,19 @@ const MIGRATIONS = {
   5: (s) => ({ ...s, version: 6, history: [] }),
   // v7 adds the daily and weekly goals (PLT-62); the menu draws them on the next visit
   6: (s) => ({ ...s, version: 7, goals: { day: null, week: null } }),
+  // v8 adds the finished shifts per unit type (PLT-31), which unit goals count. An older save gets credit from its
+  // history (the last HISTORY_MAX shifts); shifts the coordinator took over do not count.
+  7: (s) => ({ ...s, version: 8, counters: { ...(isObj(s.counters) ? s.counters : {}), shiftsByType: shiftsFromHistory(s.history) } }),
 };
+
+function shiftsFromHistory(history) {
+  const out = {};
+  for (const e of Array.isArray(history) ? history : []) {
+    const type = isObj(e) && !e.out && typeof e.unit === 'string' ? UNIT_TYPE_OF.get(e.unit) : undefined;
+    if (type) out[type] = (out[type] ?? 0) + 1;
+  }
+  return out;
+}
 
 function legacyNotice(xp) {
   if (!isCount(xp) || xp === 0) return null;
@@ -168,8 +186,13 @@ function normalize(raw, strict) {
     } else bad('states');
   }
   if (has('counters')) {
-    if (isObj(raw.counters) && (!Object.hasOwn(raw.counters, 'cleanStreak') || isCount(raw.counters.cleanStreak))) {
-      out.counters.cleanStreak = raw.counters.cleanStreak ?? 0;
+    const c = raw.counters;
+    const byType = isObj(c) ? c.shiftsByType : undefined;
+    const typesOk = byType === undefined || (isObj(byType) && Object.values(byType).every(isCount));
+    if (isObj(c) && (!Object.hasOwn(c, 'cleanStreak') || isCount(c.cleanStreak)) && typesOk) {
+      out.counters.cleanStreak = c.cleanStreak ?? 0;
+      // unknown unit types are dropped (content changes between versions)
+      for (const [t, n] of Object.entries(byType ?? {})) if (KNOWN_TYPES.has(t)) out.counters.shiftsByType[t] = n;
     } else bad('counters');
   }
   if (has('settings')) {
@@ -383,11 +406,12 @@ export function careerChange(state) {
   const from = state.careerNotice;
   if (!from || !LEGACY_LEVELS[from - 1]) return null;
   const to = levelOf(state.xp);
-  const levels = [...new Set(UNITS.filter((u) => u.unlockLevel <= from && u.unlockLevel > to.number).map((u) => u.unlockLevel))];
+  const closed = UNITS.filter((u) => LEGACY_UNITS.includes(u.id) && u.unlockLevel <= from && u.unlockLevel > to.number);
+  const levels = [...new Set(closed.map((u) => u.unlockLevel))];
   return {
     from: { number: from, title: LEGACY_LEVELS[from - 1].title, of: LEGACY_LEVELS.length },
     to: { number: to.number, title: to.title, of: LEVELS.length },
-    relocked: levels.sort((a, b) => a - b).map((n) => ({ level: n, title: levelTitle(n), units: UNITS.filter((u) => u.unlockLevel === n) })),
+    relocked: levels.sort((a, b) => a - b).map((n) => ({ level: n, title: levelTitle(n), units: closed.filter((u) => u.unlockLevel === n) })),
   };
 }
 
@@ -397,8 +421,11 @@ export const levelTitle = (n) => LEVELS[n - 1]?.title ?? '';
 /** XP still needed to reach level n (0 when already there). */
 export const xpToLevel = (xp, n) => Math.max(0, (LEVELS[n - 1]?.xp ?? 0) - xp);
 
-/** Every level with its state for the career screen. At the top level the last one stays 'current'. */
-export function careerTrack(xp) {
+/**
+ * Every level with its state for the career screen. At the top level the last one stays 'current'. `unlocks` are
+ * the level's units, each with its goal progress (null without a goal); `features` the features it opens.
+ */
+export function careerTrack(xp, counts = {}) {
   const cur = levelOf(xp);
   return LEVELS.map((l, i) => ({
     number: i + 1, title: l.title, xp: l.xp,
@@ -407,7 +434,8 @@ export function careerTrack(xp) {
     progress: i === cur.index ? cur.progress : null,
     xpToNext: i === cur.index && cur.nextXp != null ? cur.nextXp - xp : null,
     isMax: i === LEVELS.length - 1,
-    unlocks: UNITS.filter((u) => u.unlockLevel === i + 1),
+    unlocks: UNITS.filter((u) => u.unlockLevel === i + 1).map((unit) => ({ unit, goal: unitGoal(unit, counts) })),
+    features: FEATURE_UNLOCKS.filter((f) => f.level === i + 1),
   }));
 }
 
@@ -457,6 +485,11 @@ export function applyShift(state, shift) {
   const blocked = [];
   const give = (id) => { if (!state.badges.includes(id)) { state.badges.push(id); earned.push(id); } };
   state.shifts += 1;
+  // finished shifts per unit type (PLT-31), which unit goals count; a shift the coordinator took over does not count
+  if (!shift.walkedOut) {
+    const byType = ((state.counters ??= { cleanStreak: 0 }).shiftsByType ??= {});
+    byType[shift.unit.type] = Math.min(MAX_COUNT, (byType[shift.unit.type] ?? 0) + 1);
+  }
   if (!state.states.includes(shift.unit.uf)) state.states.push(shift.unit.uf);
   give('first_shift');
   const rs = shift.results.map((r) => r.result);
