@@ -724,15 +724,20 @@ function startShift(unit, specialty) {
 /** The day's daily shift (PLT-32): the shift dailyPlan draws, with events, deterioration and Splins as in any
  *  shift. Starting it uses the day's attempt, saved at once with the shift. */
 function startDaily() {
+  // another tab may have used the day's attempt since this menu was drawn: then take the stored save, which has it
+  // (only then, so a browser that blocks storage keeps this tab's progress)
+  if (dailyView(load().daily, goalsNow()).today) { state = load(); renderMenu(); toast('O plantão do dia já foi jogado hoje.'); return; }
   if (state.activeShift) { confirmDropSavedShift(startDaily); return; }
   const level = levelOf(state.xp).number;
   const key = dailyView(state.daily, goalsNow()).key;
   const plan = dailyPlan(key, level, shiftCounts());
-  if (!plan || !featureOpen(DAILY_FEATURE, level) || !beginDaily(state.daily, plan)) { renderMenu(); return; }
+  if (!plan || !featureOpen(DAILY_FEATURE, level) || dailyView(state.daily, goalsNow()).today) { renderMenu(); return; }
+  const next = new Shift({ unit: plan.unit, specialty: plan.specialty, caseIds: plan.caseIds, seed: plan.seed, daily: key });
+  beginDaily(state.daily, plan);
   stopTutorial();
   sfx.unlock();
   clearArrivals();
-  shift = new Shift({ unit: plan.unit, specialty: plan.specialty, caseIds: plan.caseIds, seed: plan.seed, daily: key });
+  shift = next;
   clock = new ShiftClock(shift);
   clock.subscribe(onClockTick);
   music.play(plan.unit.music);

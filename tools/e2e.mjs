@@ -2717,8 +2717,15 @@ async function dailyRun() {
   await inView(s2.p, 'day 2, Pixel 7');
   if (await stateOf(s2.p) !== 'open' || !/0 dias seguidos · recorde 1/.test(await card(s2.p).innerText())) fail(`day 2: ${await card(s2.p).innerText()}`);
   if (SHOTS) await s2.p.screenshot({ path: `${SHOTS}/42e-daily-phone.png` });
+  // another tab used day 2's attempt after this menu was drawn: the start button refuses and the card catches up
+  const day2 = keyOf(day1 + 86_400_000);
+  await s2.p.evaluate(([k, d]) => { const v = JSON.parse(localStorage.getItem(k)); v.daily.day = { ...v.daily.day, key: d, status: 'left' }; localStorage.setItem(k, JSON.stringify(v)); },
+    [await s2.p.evaluate(() => window.__plantao.saveKey), day2]);
+  await card(s2.p).getByRole('button', { name: /Começar o plantão do dia/ }).tap();
+  await s2.p.waitForSelector('[data-daily-state="left"]', { timeout: 3000 }).catch(() => fail('day 2: a second tab could start the daily again'));
+  if (await s2.p.locator('.game').count()) fail('day 2: the stale tab started a shift');
   await s2.ctx.close();
-  console.log('✔ daily: locked below level 2; the day\'s draw plays to a summary with the result to copy; done card with streak 1; resume and leave end day 1; streak 0 on day 2 on a phone');
+  console.log('✔ daily: locked below level 2; the day\'s draw plays to a summary with the result to copy; done card with streak 1; resume and leave end day 1; streak 0 on day 2 on a phone; a stale tab cannot start it twice');
 }
 
 // Splins (P2-20): a wrong case costs one, a right one gives it back, and at 0 Claudio takes over: his card, then a
