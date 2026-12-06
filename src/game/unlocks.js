@@ -3,9 +3,10 @@
 // logbook. Pure: takes the level and the save's shift counts (`counters.shiftsByType`), never the DOM.
 import { UNITS } from '../data/catalog.js';
 
-// Features the career opens. Each: { id, level, label }. The daily shift (PLT-32) adds its row at level 2 when it
-// lands, so the career screen never lists a feature the game does not have yet.
-export const FEATURE_UNLOCKS = [];
+// Features the career opens. Each: { id, level, label }. The career screen lists only features the game has.
+export const FEATURE_UNLOCKS = [
+  { id: 'daily', level: 2, label: 'Plantão do dia' }, // PLT-32
+];
 
 // how a goal names each unit type ("Conclua 3 plantões em UPA")
 const AT_TYPE = { ubs: 'em UBS', upa: 'em UPA', hospital: 'em hospital', picu: 'na UTI Pediátrica' };

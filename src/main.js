@@ -33,7 +33,8 @@ import { hotspotView, hotspotHint } from './game/hotspots.js';
 import { correctOption } from './game/answers.js';
 import { CASES } from './data/cases/index.js';
 import { logbookEntries, logbookCounts, practiceUnit } from './game/logbook.js';
-import { unitOpen, unitGoal, goalLabel, newlyOpen, reachLabel } from './game/unlocks.js';
+import { unitOpen, unitGoal, goalLabel, newlyOpen, reachLabel, featureOpen, FEATURE_UNLOCKS } from './game/unlocks.js';
+import { dailyPlan, dailyView, startDaily as beginDaily, leaveDaily, finishDaily, shiftMarks, shareText, streakOf, DAILY_FEATURE } from './game/daily.js';
 import { regionsFor } from './game/regions.js';
 import { playTrailer, trailerOpen } from './ui/trailer.js';
 import { trailerSound } from './audio/trailer.js';
@@ -130,6 +131,8 @@ function watchGoals() {
       const el = app.querySelector(`[data-goals-left="${period}"]`);
       if (el) el.textContent = `termina em ${leftLabel(g[period].left)}`;
     }
+    const daily = app.querySelector('[data-daily-left]');
+    if (daily) daily.textContent = `próximo em ${leftLabel(g.day.left)}`;
   }, 60_000);
 }
 
@@ -195,6 +198,7 @@ function renderMenuNow() {
       ),
     ),
     goalsCard(),
+    dailyCard(lvl.number),
     careerNoticeCard(),
     state.tutorial == null ? tutorialOffer() : null,
     state.activeShift ? resumeCard(state.activeShift) : null,
@@ -244,12 +248,60 @@ function showTrailer({ first = false } = {}) {
   });
 }
 
+/** The daily shift's menu card (PLT-32): locked below its level, then today's unit and the start button, or the
+ *  outcome of today's attempt with the time until the next one. The streak shows once the daily is open. */
+function dailyCard(level) {
+  const feature = FEATURE_UNLOCKS.find((f) => f.id === DAILY_FEATURE);
+  const card = (...body) => h('section', { class: 'daily-card', 'aria-labelledby': 'daily-title', 'data-daily': '' },
+    h('h2', { id: 'daily-title' }, '📅 Plantão do dia'), ...body);
+  if (!featureOpen(DAILY_FEATURE, level)) {
+    return card(h('p', { class: 'small', 'data-daily-state': 'locked' }, `🔒 Abre no nível ${feature.level} · ${levelTitle(feature.level)}. Um plantão por dia, igual para todos, com sequência de dias.`));
+  }
+  const v = dailyView(state.daily, goalsNow());
+  const streak = h('p', { class: 'small daily-streak' }, `🔥 ${v.streak.count} ${v.streak.count === 1 ? 'dia seguido' : 'dias seguidos'} · recorde ${v.streak.best}`);
+  const next = h('span', { 'data-daily-left': '' }, `próximo em ${leftLabel(v.left)}`);
+  const t = v.today;
+  if (!t) {
+    const plan = dailyPlan(v.key, level, shiftCounts());
+    return card(
+      h('p', { 'data-daily-state': 'open' }, h('b', {}, plan.unit.name), ` · ${plan.unit.city}/${plan.unit.uf} · ${SPECIALTIES[plan.specialty].icon} ${SPECIALTIES[plan.specialty].label}`),
+      h('p', { class: 'small muted' }, 'O mesmo plantão para todos com esta unidade. Uma tentativa por dia: sair ou descartar encerra a de hoje.'),
+      streak,
+      h('div', { class: 'menu-actions' }, h('button', { class: 'btn primary', 'data-focus': 'daily-start', onclick: () => { sfx.click(); startDaily(); } }, 'Começar o plantão do dia ▶')));
+  }
+  if (t.status === 'started' && state.activeShift?.daily === t.key) {
+    return card(h('p', { class: 'small', 'data-daily-state': 'started' }, 'Seu plantão do dia está em andamento: retome no cartão abaixo.'), streak);
+  }
+  if (t.status === 'done') {
+    return card(
+      h('p', { 'data-daily-state': 'done' }, '✅ Plantão de hoje concluído', h('span', { class: 'small muted' }, ' · ', next)),
+      streak,
+      shareBlock(t, v.streak.count));
+  }
+  // left, or started with no saved shift to resume (it was lost): either way the attempt is over
+  return card(h('p', { 'data-daily-state': 'left' }, '⏹ Plantão de hoje não concluído', h('span', { class: 'small muted' }, ' · ', next)), streak);
+}
+
+/** The finished daily's result to share (PLT-32): its text and "Copiar resultado". Where the clipboard is blocked,
+ *  the text shows selected in a box, to copy by hand. */
+function shareBlock(day, streak) {
+  const text = shareText(day, streak);
+  const box = h('textarea', { class: 'save-code daily-share-text', readOnly: true, rows: 4, hidden: true, 'aria-label': 'Resultado do plantão do dia' }, text);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); toast('Resultado copiado.'); } catch { box.hidden = false; box.select(); toast('Selecione e copie o resultado.'); }
+  };
+  return h('div', { class: 'daily-share' },
+    h('p', { class: 'daily-marks', 'aria-label': 'Resultado por paciente' }, text.split('\n')[2]),
+    h('div', { class: 'menu-actions' }, h('button', { class: 'btn', 'data-focus': 'daily-share', onclick: copy }, 'Copiar resultado')),
+    box);
+}
+
 /** A shift saved in progress (P3-14): where it stopped, with Retomar and Descartar. The snapshot passed the load check. */
 function resumeCard(snap) {
   const u = UNITS.find((x) => x.id === snap.unit);
   return h('section', { class: 'resume-card', 'aria-labelledby': 'resume-title' },
     h('div', {},
-      h('h2', { id: 'resume-title' }, '⏸ Plantão em andamento'),
+      h('h2', { id: 'resume-title' }, snap.daily ? '⏸ Plantão do dia em andamento' : '⏸ Plantão em andamento'),
       h('p', {}, h('b', {}, u.name), ` · ${u.city}/${u.uf} · ${SPECIALTIES[snap.specialty].icon} ${SPECIALTIES[snap.specialty].label}`),
       h('p', { class: 'small muted' }, `Relógio parado às ${clockLabelAt(snap.clock)} · ${snap.results.length}/${snap.encounters.length} atendidos · começar outro plantão descarta este.`)),
     h('div', { class: 'menu-actions' },
@@ -669,6 +721,26 @@ function startShift(unit, specialty) {
   toast(`Plantão iniciado: ${unit.name} (${unit.city}/${unit.uf}). ${unit.flavor}`, 6000);
 }
 
+/** The day's daily shift (PLT-32): the shift dailyPlan draws, with events, deterioration and Splins as in any
+ *  shift. Starting it uses the day's attempt, saved at once with the shift. */
+function startDaily() {
+  if (state.activeShift) { confirmDropSavedShift(startDaily); return; }
+  const level = levelOf(state.xp).number;
+  const key = dailyView(state.daily, goalsNow()).key;
+  const plan = dailyPlan(key, level, shiftCounts());
+  if (!plan || !featureOpen(DAILY_FEATURE, level) || !beginDaily(state.daily, plan)) { renderMenu(); return; }
+  stopTutorial();
+  sfx.unlock();
+  clearArrivals();
+  shift = new Shift({ unit: plan.unit, specialty: plan.specialty, caseIds: plan.caseIds, seed: plan.seed, daily: key });
+  clock = new ShiftClock(shift);
+  clock.subscribe(onClockTick);
+  music.play(plan.unit.music);
+  persist();
+  renderGame();
+  toast(`Plantão do dia: ${plan.unit.name} (${plan.unit.city}/${plan.unit.uf}). Uma tentativa por dia.`, 6000);
+}
+
 /** A logbook retry (PLT-33): the case alone, in the unit practiceUnit picks, with no random events, deterioration or
  *  Splins; the clock and the score work as in a shift. It is never saved as a shift in progress (liveShift), so a
  *  saved shift stays as it was, and it pays no XP (finishEncounter, showPracticeSummary). */
@@ -712,6 +784,8 @@ function persist() {
 
 /** Forgets the saved shift: Descartar, another shift started over it, or leaving the shift. */
 function dropSavedShift() {
+  // a daily dropped here (Descartar, another shift over it, Sair) ends its day's attempt unfinished (PLT-32)
+  if (state.activeShift?.daily) leaveDaily(state.daily, state.activeShift.daily);
   state.activeShift = null;
   save(state);
 }
@@ -1184,9 +1258,14 @@ function confirmLeave() {
   const m = modal(h('div', {},
     h('h2', {}, 'Sair do plantão?'),
     h('p', {}, 'Os atendimentos já concluídos ficam salvos; o restante do plantão será perdido.'),
+    shift?.daily ? h('p', { class: 'small' }, 'Este é o plantão do dia: sair encerra a tentativa de hoje.') : null,
     h('div', { class: 'menu-actions' },
       // leaving the guided first shift keeps a saved normal one (P3-14)
-      h('button', { class: 'btn warn', onclick: () => { m.close(); const drop = liveShift(); shift = null; if (drop) dropSavedShift(); renderMenu(); } }, 'Sair'),
+      h('button', { class: 'btn warn', onclick: () => {
+        m.close(); const drop = liveShift();
+        if (drop && shift.daily) leaveDaily(state.daily, shift.daily); // leaving the daily uses its attempt (PLT-32)
+        shift = null; if (drop) dropSavedShift(); renderMenu();
+      } }, 'Sair'),
       h('button', { class: 'btn', onclick: () => m.close() }, 'Continuar')),
   ));
 }
@@ -2208,6 +2287,8 @@ function showSummaryNow() {
   const { earned, blocked, bonus, walkedOut, seen, resolved, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus } = closing;
   recordShift(state, shift, closing, goalsNow()); // the shift history (P3-20), saved in the same write
   const goalsPaid = payGoals(state, goalsNow(), prev); // goals this shift completed (PLT-62), in the same write
+  // the daily's result and streak (PLT-32), in the same write; a walk-out still finishes it
+  const dailyDone = shift.daily && finishDaily(state.daily, shift.daily, shiftMarks(shift), shift.results.reduce((s, r) => s + r.result.points, 0) + closing.bonus);
   if (state.tutorial == null) state.tutorial = 'skipped'; // played a shift without it: stop offering it, as the v3 migration does
   const unseen = shift.unseen();
   persist(); // the closing bonus and the end of the saved shift, in one write (P3-14)
@@ -2248,6 +2329,7 @@ function showSummaryNow() {
     opened.units.length || opened.features.length ? h('ul', { class: 'unlocked-now' },
       opened.features.map((f) => h('li', {}, `🔓 Novo: ${f.label}`)),
       opened.units.map((u) => h('li', {}, `🔓 Nova unidade: ${u.name} (${u.city}/${u.uf})`))) : null,
+    dailyDone ? shareBlock(state.daily.day, streakOf(state.daily, state.daily.day.key).count) : null,
     h('div', { class: 'menu-actions', style: { marginTop: '14px' } },
       h('button', { class: 'btn primary', 'data-step': 'summary-menu', onclick: () => { stopReveal(); document.querySelector('.modal-back')?.remove(); shift = null; renderMenu(); } }, 'Voltar ao menu'),
       h('button', { class: 'btn', onclick: () => { stopReveal(); document.querySelector('.modal-back')?.remove(); startShift(finished.unit, finished.specialty); } }, 'Novo plantão aqui'),

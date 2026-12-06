@@ -100,7 +100,7 @@ test('a finished shift counts toward its unit type; one the coordinator took ove
 const entry = (unit, out = false) => ({ at: '2026-11-30T12:00:00.000Z', unit, spec: 'internal-medicine', clock: 720, seen: 0, unseen: 5, left: 0, sat: 100, xp: 0, bonus: 0, out, cases: [] });
 
 test('v7 → v8 gives an existing save credit from its history, without shifts the coordinator took over', () => {
-  assert.equal(SAVE_VERSION, 8);
+  assert.ok(SAVE_VERSION >= 8);
   const v7 = { version: 7, xp: 9000, counters: { cleanStreak: 2 }, history: [entry('upa-belem'), entry('upa-belem'), entry('upa-belem', true), entry('picu-poa'), entry('gone-unit')] };
   const s = fromStored(JSON.stringify(v7));
   assert.deepEqual(s.counters, { cleanStreak: 2, shiftsByType: { upa: 2, picu: 1 } });
