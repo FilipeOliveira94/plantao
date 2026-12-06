@@ -8,6 +8,7 @@ import { BUILD } from '../build-info.js';
 import { validSnapshot } from './shift-save.js';
 import { latestVersion, VERSION_RE } from './changelog.js';
 import { GOALS, GOAL_ID, DAY_KEY, WEEK_KEY, DAILY_COUNT } from './goals.js';
+import { freshDaily, DAILY_STATUSES, UNSEEN } from './daily.js';
 import { unitGoal, FEATURE_UNLOCKS } from './unlocks.js';
 
 // The key keeps its historical name; the schema version lives in the save's `version` field.
@@ -15,7 +16,7 @@ import { unitGoal, FEATURE_UNLOCKS } from './unlocks.js';
 export const saveKey = (channel) => (channel === 'dev' ? 'plantao.dev.save.v1' : 'plantao.save.v1');
 const KEY = saveKey(BUILD.channel);
 const APP = 'plantao';
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 // a full save with HISTORY_MAX shifts stays well under this (tools/test-history.mjs checks a worst case)
 export const MAX_IMPORT_BYTES = 128 * 1024;
 // the shift history (P3-20) keeps the last this many finished shifts, newest first
@@ -109,6 +110,9 @@ const fresh = () => ({
   ratings: {},
   // the day's and the week's goals (PLT-62): { key, ids, paid } each, drawn when first seen; null before that
   goals: { day: null, week: null },
+  // the daily shift (PLT-32): the latest day's attempt ({ key, status, unit, spec, marks, xp }) or null, and the streak
+  // ({ count, best, last }: last is the latest finished day). See game/daily.js.
+  daily: freshDaily(),
 });
 
 // MIGRATIONS[n] turns a version-n save into version n+1. A schema change bumps SAVE_VERSION and adds one entry.
@@ -129,6 +133,8 @@ const MIGRATIONS = {
   // v8 adds the finished shifts per unit type (PLT-31), which unit goals count. An older save gets credit from its
   // history (the last HISTORY_MAX shifts); shifts the coordinator took over do not count.
   7: (s) => ({ ...s, version: 8, counters: { ...(isObj(s.counters) ? s.counters : {}), shiftsByType: shiftsFromHistory(s.history) } }),
+  // v9 adds the daily shift (PLT-32): no daily played and no streak
+  8: (s) => ({ ...s, version: 9, daily: freshDaily() }),
 };
 
 function shiftsFromHistory(history) {
@@ -255,6 +261,11 @@ function normalize(raw, strict) {
     if (day === undefined || week === undefined) bad('goals');
     else out.goals = { day, week };
   }
+  if (has('daily')) {
+    const d = dailyState(raw.daily);
+    if (d === undefined) bad('daily');
+    else out.daily = d;
+  }
   // a stored shift in progress is kept only when it restores cleanly; an imported one is ignored (strict mode is import)
   if (!strict && has('activeShift') && validSnapshot(raw.activeShift)) out.activeShift = raw.activeShift;
   return out;
@@ -272,6 +283,22 @@ function goalsPeriod(p, period, keyRe, max) {
     || p.paid.length > max || ![...p.ids, ...p.paid].every((id) => isId(id, GOAL_ID))) return undefined;
   const ids = [...new Set(p.ids)].filter((id) => GOALS[id]?.period === period);
   return { key: p.key, ids, paid: [...new Set(p.paid)].filter((id) => ids.includes(id)) };
+}
+
+/** The daily shift's state (PLT-32): the checked copy, undefined when malformed. An attempt at a unit the game no
+ *  longer has is dropped; the streak stays. */
+function dailyState(d) {
+  if (!isObj(d) || !isObj(d.streak)) return undefined;
+  const s = d.streak;
+  if (!isCount(s.count) || !isCount(s.best) || s.count > s.best || !(s.last === null || isId(s.last, DAY_KEY))) return undefined;
+  const streak = { count: s.count, best: s.best, last: s.last };
+  const a = d.day;
+  if (a === null || a === undefined) return { day: null, streak };
+  if (!isObj(a) || !isId(a.key, DAY_KEY) || !DAILY_STATUSES.includes(a.status) || !isId(a.unit, CASE_ID) || !isId(a.spec, SPEC_ID)
+    || !Array.isArray(a.marks) || a.marks.length > MAX_SHIFT_CASES || !a.marks.every((m) => Number.isInteger(m) && m >= UNSEEN && m <= 3)
+    || !isCount(a.xp)) return undefined;
+  if (!KNOWN_UNITS.has(a.unit)) return { day: null, streak };
+  return { day: { key: a.key, status: a.status, unit: a.unit, spec: a.spec, marks: [...a.marks], xp: a.xp }, streak };
 }
 
 /** One case of a history entry: the checked copy, null when its case left the game, undefined when malformed. */

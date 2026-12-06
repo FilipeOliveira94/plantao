@@ -621,6 +621,14 @@ body:has(.game) #toasts { top: calc(var(--top-h, 56px) + var(--sp-2)); }
 .tutorial-offer, .resume-card { display: flex; gap: var(--sp-3) 18px; flex-wrap: wrap; align-items: center; justify-content: space-between; background: var(--surface-raised); border: 2px solid var(--accent); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); margin: 14px 0 var(--sp-1); }
 .tutorial-offer p, .resume-card p { margin: var(--sp-1) 0 0; }
 .resume-card h2 { font-size: 1rem; margin: 0; }
+/* the daily shift on the menu (PLT-32) */
+.daily-card { background: var(--surface-raised); border: 2px solid var(--ink); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-4); }
+.daily-card h2 { font-size: 1rem; margin: 0; }
+.daily-card p { margin: var(--sp-1) 0 0; }
+.daily-card .menu-actions { margin-top: var(--sp-2); }
+.daily-share .daily-marks { font-size: 1.15rem; letter-spacing: 0.05em; overflow-wrap: anywhere; margin: var(--sp-2) 0 0; }
+.daily-share .menu-actions { margin-top: var(--sp-2); }
+.daily-share-text { margin-top: var(--sp-2); }
 /* daily and weekly goals on the menu (PLT-62) */
 .goals-card { display: grid; grid-template-columns: 2fr 1fr; gap: var(--sp-3) var(--sp-5); background: var(--surface-raised); border: 2px solid var(--ink); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-4); }
 .goals-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--sp-2); }

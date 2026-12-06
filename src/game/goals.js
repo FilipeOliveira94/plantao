@@ -114,8 +114,8 @@ export function goalAvailable(goal, level, counts = {}) {
   return true;
 }
 
-// FNV-1a, so a date key turns into the same seed everywhere
-function hash(text) {
+/** FNV-1a, so a date key turns into the same seed everywhere (also the daily shift's draw, PLT-32). */
+export function hash(text) {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return h >>> 0;

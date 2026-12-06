@@ -122,8 +122,9 @@ test('play after a restore goes exactly as it would have without the reload', ()
 });
 
 test('every field of Shift and Encounter is saved or rebuilt on restore', () => {
-  // a new field fails here until shift-save.js handles it (and SNAPSHOT_FORMAT is bumped)
-  const SHIFT = ['unit', 'unitType', 'specialty', 'rnd', 'clock', 'realMs', 'labExtra', 'effects', 'messages', 'results', 'satisfaction',
+  // a new field fails here until shift-save.js handles it (and SNAPSHOT_FORMAT is bumped, unless an older snapshot
+  // without it reads correctly as is, like `daily`, PLT-32)
+  const SHIFT = ['unit', 'unitType', 'specialty', 'daily', 'rnd', 'clock', 'realMs', 'labExtra', 'effects', 'messages', 'results', 'satisfaction',
     'satisfactionLog', 'lostSpans', 'waitRnd', 'deterioration', 'optionRnd', 'encounters', 'eventRnd', 'pendingEvents', 'current',
     'splinsOn', 'maxSplins', 'splins', 'splinLog', 'walkedOut'];
   const ENC = ['base', 'c', 'deterioratedAt', 'unitType', 'asked', 'examined', 'requested', 'minutesSpent', 'time', 'roomSpans', 'roomWaits',

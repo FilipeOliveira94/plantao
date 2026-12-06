@@ -7,6 +7,7 @@ import { UNITS, EXAMS, SPECIALTIES } from '../data/catalog.js';
 import { CASES } from '../data/cases/index.js';
 import { Shift, EVENT_IDS, mulberry32, DEFERRED_RESULT } from './shift.js';
 import { Encounter } from './encounter.js';
+import { DAY_KEY } from './goals.js';
 
 // A change to what a shift or an encounter holds bumps this; an older snapshot is then dropped, since a shift is
 // about 15 minutes of play (tools/test-shift-save.mjs fails on a field the snapshot does not handle).
@@ -63,6 +64,8 @@ export function snapshotShift(shift, view = null) {
     current: at(shift.current),
     results: shift.results.map(({ enc, result }) => ({ enc: at(enc), result: structuredClone(result) })),
     view: view && { tab: view.tab, decision: { ...view.decision } },
+    // the day key of a daily shift (PLT-32); a snapshot from before has none and reads as a normal shift
+    daily: shift.daily,
   };
 }
 
@@ -167,6 +170,7 @@ function restore(snap) {
     return { enc, result: restoreResult(r.result) };
   });
   const view = snap.view == null ? null : chartView(snap.view, shift.current ?? fail());
+  shift.daily = snap.daily == null ? null : typeof snap.daily === 'string' && DAY_KEY.test(snap.daily) ? snap.daily : fail();
   return { shift, view };
 }
 

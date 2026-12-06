@@ -133,7 +133,8 @@ export class Shift {
   // caseIds: a fixed list of cases played in that order (the guided first shift, P2-04); events: false turns random events
   // off; deterioration: false keeps every patient as triaged, however long they wait (P1-07; the guided first shift);
   // splins: false shows them but never spends or gives any (P2-20; the guided first shift).
-  constructor({ unit, specialty, seed = Date.now(), completedCases = {}, caseIds = null, events = true, deterioration = true, splins = true }) {
+  // daily: the day key of a daily shift (PLT-32), or null.
+  constructor({ unit, specialty, seed = Date.now(), completedCases = {}, caseIds = null, events = true, deterioration = true, splins = true, daily = null }) {
     this.unit = unit;
     this.unitType = UNIT_TYPES[unit.type];
     this.specialty = specialty;
@@ -195,6 +196,7 @@ export class Shift {
     this.splins = this.maxSplins;
     this.splinLog = []; // { delta, reason: 'case' | 'left', at, enc }
     this.walkedOut = null; // { at } once the coordinator took over (P2-20)
+    this.daily = daily;
   }
 
   /** Schedules event `id` at internal minute `at` (the constructor's roll, or a test). */
