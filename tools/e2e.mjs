@@ -2525,7 +2525,8 @@ async function goalsRun() {
     await p.locator(`[data-focus="unit:${ubs.id}"]`).click();
     await p.getByRole('button', { name: /Começar plantão/ }).click();
     await p.waitForSelector('.game');
-    await p.evaluate(() => { const s = window.__plantao.shift; s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+    // the patients arrive just before the end, so none leaves unseen and the coordinator never takes the shift (P2-20)
+    await p.evaluate(() => { const s = window.__plantao.shift; for (const e of s.encounters) e.arrivedAt = Math.max(e.arrivedAt, s.endsAt - 1); s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
     await p.waitForSelector('.modal-back.summary', { timeout: 3000 });
   };
   const xp = await p.evaluate(() => window.__plantao.state.xp);
@@ -2590,7 +2591,9 @@ async function unlocksRun() {
   await p.locator(`[data-focus="unit:${upa.id}"]`).click();
   await p.getByRole('button', { name: /Começar plantão/ }).click();
   await p.waitForSelector('.game');
-  await p.evaluate(() => { const s = window.__plantao.shift; s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+  // the patients arrive just before the end, so none leaves unseen and the coordinator never takes the shift (P2-20):
+  // a shift it took over would not count toward the goal
+  await p.evaluate(() => { const s = window.__plantao.shift; for (const e of s.encounters) e.arrivedAt = Math.max(e.arrivedAt, s.endsAt - 1); s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
   await p.waitForSelector('.modal-back.summary', { timeout: 3000 });
   const line = (await p.locator('.modal-back.summary .unlocked-now').textContent().catch(() => '')) ?? '';
   if (!line.includes(`Nova unidade: ${fort.name} (${fort.city}/${fort.uf})`)) fail(`the summary does not name the unit it opened: "${line}"`);
