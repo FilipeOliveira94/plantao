@@ -33,6 +33,7 @@ import { hotspotView, hotspotHint } from './game/hotspots.js';
 import { correctOption } from './game/answers.js';
 import { CASES } from './data/cases/index.js';
 import { logbookEntries, logbookCounts, practiceUnit } from './game/logbook.js';
+import { unitOpen, unitGoal, goalLabel, newlyOpen, reachLabel } from './game/unlocks.js';
 import { regionsFor } from './game/regions.js';
 import { playTrailer, trailerOpen } from './ui/trailer.js';
 import { trailerSound } from './audio/trailer.js';
@@ -144,7 +145,7 @@ function renderMenuNow() {
   const levelPop = menuLevelUp;
   if (levelPop) { menuLevelUp = false; sfx.levelUp(); }
   const unitCards = UNITS.map((u) => {
-    const locked = lvl.number < u.unlockLevel;
+    const locked = !unitOpen(u, lvl.number, shiftCounts());
     return h('button', {
       class: `unit ${locked ? 'locked' : ''} ${menuSel.unit?.id === u.id ? 'selected' : ''}`,
       disabled: locked, 'data-focus': `unit:${u.id}`, 'aria-pressed': locked ? null : String(menuSel.unit?.id === u.id),
@@ -155,7 +156,8 @@ function renderMenuNow() {
       h('h3', {}, u.name),
       h('p', { class: 'small muted', style: { margin: '6px 0' } }, u.flavor),
       h('div', {}, u.specialties.map((s) => h('span', { class: 'chip', style: { marginRight: '4px' } }, SPECIALTIES[s].icon, ' ', SPECIALTIES[s].label))),
-      locked ? lockInfo(u.unlockLevel) : null,
+      unitReach(u),
+      locked ? lockInfo(u) : null,
     ));
   });
 
@@ -367,19 +369,33 @@ function xpBar(fraction, label = 'Progresso de XP') {
     h('i', { style: { width: `${pct}%` } }));
 }
 
-/** Requirement and progress on a locked unit card. */
-function lockInfo(level) {
+/** Finished shifts per unit type, which unit goals count (PLT-31). */
+const shiftCounts = () => state.counters.shiftsByType;
+
+/** The people a unit serves and its role in the network (PLT-31): later units are larger or more specialized. */
+const unitReach = (u) => h('p', { class: 'small unit-reach' }, `👥 Atende ${reachLabel(u.reach)}`, u.role ? ` · ${u.role}` : '');
+
+/** Requirement and progress on a locked unit card: the level while it is not reached, and the goal when there is one. */
+function lockInfo(unit) {
+  const level = unit.unlockLevel;
   const target = LEVELS[level - 1].xp;
+  const goal = unitGoal(unit, shiftCounts());
+  const xpLeft = xpToLevel(state.xp, level);
   return h('div', { class: 'lock-info' },
     h('p', { class: 'small', style: { margin: 0 } }, `🔒 Nível ${level} · ${levelTitle(level)}`),
-    xpBar(target ? state.xp / target : 1, `Progresso até o nível ${level}`),
-    h('p', { class: 'small muted', style: { margin: '4px 0 0' } }, `faltam ${xpToLevel(state.xp, level)} XP`));
+    xpLeft ? xpBar(target ? state.xp / target : 1, `Progresso até o nível ${level}`) : null,
+    xpLeft ? h('p', { class: 'small muted', style: { margin: '4px 0 0' } }, `faltam ${xpLeft} XP`) : h('p', { class: 'small muted', style: { margin: '4px 0 0' } }, 'Nível alcançado'),
+    goal ? h('p', { class: 'small lock-goal', style: { margin: '4px 0 0' } }, `${goal.met ? '✅' : '🎯'} ${goalLabel(unit.goal)} (${goal.done}/${goal.target})`) : null);
 }
+
+/** One unlock on the career screen: the unit, and its goal with progress when it has one. */
+const careerUnlock = ({ unit, goal }) => h('li', {}, `${unit.name} (${unit.city}/${unit.uf})`,
+  goal ? h('span', { class: 'muted' }, ` · ${goalLabel(unit.goal)} (${goal.done}/${goal.target})`) : null);
 
 function showCareer() {
   modal(h('div', {},
     h('h2', { style: { marginBottom: '12px' } }, '🎓 Carreira'),
-    h('ol', { class: 'career' }, careerTrack(state.xp).map((l) => h('li', { class: `career-level ${l.state}` },
+    h('ol', { class: 'career' }, careerTrack(state.xp, shiftCounts()).map((l) => h('li', { class: `career-level ${l.state}` },
       h('div', { class: 'career-head' },
         h('b', {}, `${l.state === 'reached' ? '✅' : l.state === 'current' ? '📍' : '🔒'} Nível ${l.number} · ${l.title}`),
         h('span', { class: 'small muted' }, `${l.xp} XP`)),
@@ -387,9 +403,8 @@ function showCareer() {
         ? h('div', {}, xpBar(l.progress, `Progresso no nível ${l.number}`),
           h('p', { class: 'small muted career-status' }, l.isMax ? 'Nível máximo' : `Você está aqui · faltam ${l.xpToNext} XP para o próximo`))
         : h('p', { class: 'small muted career-status' }, l.state === 'reached' ? 'Alcançado' : `faltam ${l.xpToGo} XP`),
-      h('p', { class: 'small career-unlocks' }, l.unlocks.length
-        ? `Desbloqueia: ${l.unlocks.map((u) => `${u.name} (${u.city}/${u.uf})`).join(', ')}`
-        : 'Nenhum desbloqueio por enquanto'),
+      l.unlocks.length || l.features.length ? h('div', { class: 'small career-unlocks' }, 'Desbloqueia:',
+        h('ul', {}, l.features.map((f) => h('li', {}, f.label)), l.unlocks.map(careerUnlock))) : null,
     ))),
     h('div', { class: 'menu-actions', style: { marginTop: '14px' } }, h('button', { class: 'btn', onclick: showHistory }, '📜 Ver histórico de plantões')),
   ), { back: true });
@@ -659,7 +674,7 @@ function startShift(unit, specialty) {
  *  saved shift stays as it was, and it pays no XP (finishEncounter, showPracticeSummary). */
 function startPractice(caseId) {
   const c = CASE_BY_ID.get(caseId);
-  const unit = c && practiceUnit(c, levelOf(state.xp).number, state.history);
+  const unit = c && practiceUnit(c, levelOf(state.xp).number, state.history, shiftCounts());
   if (!unit) { toast('Este caso não está disponível agora.'); return; }
   stopTutorial();
   sfx.unlock();
@@ -829,7 +844,7 @@ function showTutorialSummary() {
       h('li', {}, h('b', {}, 'XP do tutorial'), h('b', {}, tutorial?.firstRun ? `+${xp} XP` : 'sem XP (já concluído antes)'))),
     h('p', {}, h('b', {}, `Nível ${lvl.number} · ${lvl.title}`), ` · ${state.xp} XP`),
     xpBar(lvl.progress),
-    lvl.nextXp ? h('p', { class: 'small muted' }, `Próximo nível em ${lvl.nextXp - state.xp} XP. Novos níveis desbloqueiam unidades.`) : null,
+    lvl.nextXp ? h('p', { class: 'small muted' }, `Próximo nível em ${lvl.nextXp - state.xp} XP. Cada nível desbloqueia algo novo.`) : null,
     h('p', { class: 'small muted' }, 'Num plantão normal chegam vários pacientes, o relógio anda em tempo real e o fim do plantão dá um bônus de XP.'),
     h('div', { class: 'menu-actions', style: { marginTop: '14px' } },
       h('button', { class: 'btn primary', 'data-step': 'summary-menu', onclick: toMenu }, 'Voltar ao menu'),
@@ -2187,6 +2202,8 @@ function showSummaryNow() {
   if (tutorial) { showTutorialSummary(); return; }
   if (practicing()) { showPracticeSummary(); return; }
   const prev = levelOf(state.xp).number;
+  // what the player had when the shift began (PLT-31): the XP its cases earned is already in, so take it out
+  const before = { level: levelOf(state.xp - shift.results.reduce((s, r) => s + r.result.points, 0)).number, counts: { ...shiftCounts() } };
   const closing = applyShift(state, shift);
   const { earned, blocked, bonus, walkedOut, seen, resolved, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus } = closing;
   recordShift(state, shift, closing, goalsNow()); // the shift history (P3-20), saved in the same write
@@ -2196,6 +2213,7 @@ function showSummaryNow() {
   persist(); // the closing bonus and the end of the saved shift, in one write (P3-14)
   const leveled = levelOf(state.xp).number > prev;
   if (leveled) menuLevelUp = true;
+  const opened = newlyOpen(before, { level: levelOf(state.xp).number, counts: shiftCounts() });
   // badges and a level-up pop in turn with their fanfare (P2-17); with reduced motion they show at once
   if (reducedMotion()) { if (earned.length) sfx.badge(); if (leveled) setTimeout(() => sfx.levelUp(), 700); }
   const total = shift.results.reduce((s, r) => s + r.result.points, 0) + bonus;
@@ -2225,7 +2243,11 @@ function showSummaryNow() {
     earned.length ? h('div', {}, h('h3', { style: { marginBottom: '8px' } }, 'Conquistas'), h('div', { class: 'badges' }, earned.map((id) => h('div', { class: 'badge new rv', ...rv(true, 'badge', 450) }, h('span', { class: 'ic' }, BADGES[id].icon), h('div', {}, h('b', {}, BADGES[id].name)))))) : null,
     // shift-wide badges withheld because patients went unseen (P1-15)
     blocked.length ? h('ul', { class: 'blocked-badges small muted' }, blocked.map((b) => h('li', {}, `${BADGES[b.id].icon} ${BADGES[b.id].name}: não liberada, ${b.unseen} paciente${b.unseen > 1 ? 's ficaram' : ' ficou'} sem atendimento.`))) : null,
-    leveled ? h('p', { class: 'level-up rv', ...rv(true, 'levelUp', 500) }, `🎉 Nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}! Novas unidades podem ter sido desbloqueadas.`) : null,
+    leveled ? h('p', { class: 'level-up rv', ...rv(true, 'levelUp', 500) }, `🎉 Nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}!`) : null,
+    // what this shift unlocked, by level or by goal (PLT-31)
+    opened.units.length || opened.features.length ? h('ul', { class: 'unlocked-now' },
+      opened.features.map((f) => h('li', {}, `🔓 Novo: ${f.label}`)),
+      opened.units.map((u) => h('li', {}, `🔓 Nova unidade: ${u.name} (${u.city}/${u.uf})`))) : null,
     h('div', { class: 'menu-actions', style: { marginTop: '14px' } },
       h('button', { class: 'btn primary', 'data-step': 'summary-menu', onclick: () => { stopReveal(); document.querySelector('.modal-back')?.remove(); shift = null; renderMenu(); } }, 'Voltar ao menu'),
       h('button', { class: 'btn', onclick: () => { stopReveal(); document.querySelector('.modal-back')?.remove(); startShift(finished.unit, finished.specialty); } }, 'Novo plantão aqui'),

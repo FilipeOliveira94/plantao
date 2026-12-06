@@ -36,7 +36,7 @@ test('every unit opens at a level of the ladder, and the career track lists it t
   const track = careerTrack(0);
   assert.equal(track.length, 10);
   assert.ok(track[9].isMax);
-  for (const u of UNITS) assert.ok(track[u.unlockLevel - 1].unlocks.includes(u), u.id);
+  for (const u of UNITS) assert.ok(track[u.unlockLevel - 1].unlocks.some((x) => x.unit === u), u.id);
 });
 
 test('the career notice names the old and new titles and the units that closed again', () => {

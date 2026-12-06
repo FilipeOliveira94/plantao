@@ -70,7 +70,7 @@ const PROMPTS = {
 const SPLIN_NOTE = 'Num plantão normal, a nota também mostra os Splins: −1 por caso errado, +1 por caso certo, sem mudança num acerto parcial (diagnóstico aceitável com a conduta certa). No tutorial eles não mudam.';
 const FEEDBACK_FIRST = [
   'Esta é a sua nota: estrelas, pontos e o que o caso ensina. Leia com calma.',
-  'Os pontos viram XP. Com XP você sobe de nível, e os primeiros níveis desbloqueiam novas unidades (hospital, UTI pediátrica).',
+  'Os pontos viram XP. Com XP você sobe de nível, e cada nível desbloqueia algo novo, como outras unidades (hospital, UTI pediátrica).',
   SPLIN_NOTE,
   'Quando terminar, siga em frente.',
 ];
