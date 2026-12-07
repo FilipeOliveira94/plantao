@@ -13,7 +13,7 @@ import { consultTarget } from '../src/game/encounter.js';
 import { ACTION_COST, UNITS } from '../src/data/catalog.js';
 import { drawGoals, periodKeys, DAILY_XP } from '../src/game/goals.js';
 import { dailyPlan, shareText } from '../src/game/daily.js';
-import { SAVE_VERSION } from '../src/game/progress.js';
+import { SAVE_VERSION, LEVELS, DISTINCTION_XP } from '../src/game/progress.js';
 
 const require = createRequire(import.meta.url);
 let chromium, devices;
@@ -537,6 +537,10 @@ try {
   if (!/faltam 1500 XP/.test(c.rows[3].text)) throw new Error(`level 4 at 3000 XP: ${c.rows[3].text}`);
   c = await career(32000);
   if (c.rows.slice(0, 9).some((r) => state(r) !== 'reached') || state(c.rows[9]) !== 'current' || !/Nível máximo/.test(c.rows[9].text)) throw new Error('at 32000 XP levels 1-9 must be reached and level 10 current at max');
+  // past the top level (PLT-64): a bar toward the next distinction and the XP to go
+  if (!/nenhuma distinção ainda/.test(c.rows[9].text) || !/faltam 8000 XP para a distinção 1/.test(c.rows[9].text) || !c.rows[9].bar) throw new Error(`top level at 32000 XP: ${c.rows[9].text}`);
+  c = await career(45000);
+  if (!/Nível máximo · ⭐ Distinção 1/.test(c.rows[9].text) || !/faltam 3000 XP para a distinção 2/.test(c.rows[9].text) || !c.rows[9].bar) throw new Error(`top level at 45000 XP: ${c.rows[9].text}`);
   // a save from before the 10-title ladder (P3-12): the XP stays, the menu says once how the title changed
   // and which unit closed again; "Entendi" clears it for good
   await page.evaluate(() => { localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ version: 3, xp: 1234, tutorial: 'done' })); });
@@ -1545,6 +1549,7 @@ try {
   await accessibility();
   await resumeAfterReload();
   await goalsRun();
+  await distinctionRun();
   await unlocksRun();
   await dailyRun();
   await logbookRun({ viewport: { width: 1366, height: 820 } }, 'desktop');
@@ -2575,6 +2580,51 @@ async function goalsRun() {
   if (SHOTS) await phone.p.screenshot({ path: `${SHOTS}/40c-goals-phone.png` });
   await phone.ctx.close();
   console.log('✔ goals: menu card with 3 daily goals, the weekly goal and the time left on desktop and Pixel 7; a UBS shift pays its goal once, shown in the summary and the card');
+}
+
+// Distinctions past the top level (PLT-64): a Professor(a) one XP short of the first distinction plays a UBS shift
+// whose daily goal pays it; the summary announces "Distinção 1" and the career screen shows it with the next one's bar.
+async function distinctionRun() {
+  const fail = (msg) => { throw new Error(`distinction: ${msg}`); };
+  const TOP = LEVELS[LEVELS.length - 1].xp;
+  let noon = Date.UTC(2026, 11, 1, 15);
+  while (!drawGoals('day', periodKeys(new Date(noon)).day, LEVELS.length).includes('unit-ubs')) noon += 86_400_000;
+  const ubs = UNITS.find((u) => u.type === 'ubs');
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`distinction: ${e.message}`));
+  await p.goto(`${SITE}?clock=manual&goalsNow=${noon}`);
+  await p.evaluate(([k, v, xp]) => localStorage.setItem(k, JSON.stringify({ version: v, tutorial: 'done', xp })), [await p.evaluate(() => window.__plantao.saveKey), SAVE_VERSION, TOP + DISTINCTION_XP - 1]);
+  await p.reload();
+  const arrival = p.locator('.popup.arrival:not(.out)');
+  await p.addLocatorHandler(arrival, async () => { await arrival.getByRole('button', { name: 'Depois' }).click(); }, { noWaitAfter: true });
+  const event = p.locator('.popup.event:not(.out)');
+  await p.addLocatorHandler(event, async () => { await event.getByRole('button', { name: 'Entendi' }).click(); }, { noWaitAfter: true });
+  await p.locator(`[data-focus="unit:${ubs.id}"]`).click();
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  await p.waitForSelector('.game');
+  await p.evaluate(() => { const s = window.__plantao.shift; for (const e of s.encounters) e.arrivedAt = Math.max(e.arrivedAt, s.endsAt - 1); s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+  await p.waitForSelector('.modal-back.summary', { timeout: 3000 });
+  const up = (await p.locator('.modal-back.summary .distinction-up').textContent().catch(() => '')) ?? '';
+  if (!/⭐ Distinção 1 como Professor\(a\)/.test(up)) fail(`the summary does not announce the distinction: "${up}"`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/43a-distinction-summary.png` });
+  await p.locator('[data-step=summary-menu]').click();
+  await p.waitForSelector('.menu');
+  await p.getByRole('button', { name: /Carreira/ }).click();
+  const top = p.locator('.career-level').last();
+  const text = await top.innerText();
+  if (!/Nível máximo · ⭐ Distinção 1/.test(text) || !/para a distinção 2/.test(text) || !await top.getByRole('progressbar').count()) fail(`career top row: ${text}`);
+  if (SHOTS) { await top.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/43b-distinction-career.png` }); }
+  // a second shift with no new distinction says nothing
+  await p.locator('.modal-back').click({ position: { x: 5, y: 5 } });
+  await p.locator(`[data-focus="unit:${ubs.id}"]`).click();
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  await p.waitForSelector('.game');
+  await p.evaluate(() => { const s = window.__plantao.shift; for (const e of s.encounters) e.arrivedAt = Math.max(e.arrivedAt, s.endsAt - 1); s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+  await p.waitForSelector('.modal-back.summary', { timeout: 3000 });
+  if (await p.locator('.modal-back.summary .distinction-up').count()) fail('a shift with no new distinction announces one');
+  await ctx.close();
+  console.log('✔ distinction: a goal paid past the top level earns Distinção 1, announced in the summary and shown on the career screen with the next bar');
 }
 
 // Unlocks on every level (PLT-31): at level 5 with two UPA shifts, the Fortaleza card shows the level reached and the

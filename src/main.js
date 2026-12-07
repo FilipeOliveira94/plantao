@@ -9,7 +9,7 @@ import { clockLabelAt } from './game/time.js';
 import { consultTarget } from './game/encounter.js';
 import { consultBar, patienceBar, examProgress, waitSnapshot, jumpImpact, queueSummary } from './game/timebars.js';
 import { ensureGoals, goalProgress, payGoals, periodKeys, leftLabel } from './game/goals.js';
-import { load, save, reset, levelOf, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyPractice, applyShift, recordShift, rateCase, historyCaseData, HISTORY_MAX, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
+import { load, save, reset, levelOf, distinctionOf, DISTINCTION_XP, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyPractice, applyShift, recordShift, rateCase, historyCaseData, HISTORY_MAX, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
 import { BUILD } from './build-info.js';
 import { shownVersion, devBadgeText, hasNews, latestVersion, dateLabel } from './game/changelog.js';
 import { featureGroups, featureIssueUrl, featureRequestUrl } from './game/features.js';
@@ -499,6 +499,13 @@ function careerTierLine(level) {
 const careerUnlock = ({ unit, goal }) => h('li', {}, `${unit.name} (${unit.city}/${unit.uf})`,
   goal ? h('span', { class: 'muted' }, ` · ${goalLabel(unit.goal)} (${goal.done}/${goal.target})`) : null);
 
+const distinctionLabel = (n) => `⭐ Distinção ${n}`;
+/** The top level once reached (PLT-64): the distinctions so far and the bar toward the next one. */
+const careerDistinction = (d) => h('div', { class: 'career-distinction' },
+  h('p', { class: 'small career-status' }, `Nível máximo · ${d.count ? distinctionLabel(d.count) : 'nenhuma distinção ainda'}`),
+  xpBar(d.progress, `Progresso até a distinção ${d.count + 1}`),
+  h('p', { class: 'small muted career-status' }, `A cada ${DISTINCTION_XP} XP após o nível máximo, uma distinção · faltam ${d.xpToNext} XP para a distinção ${d.count + 1}`));
+
 function showCareer() {
   modal(h('div', {},
     h('h2', { style: { marginBottom: '12px' } }, '🎓 Carreira'),
@@ -506,9 +513,10 @@ function showCareer() {
       h('div', { class: 'career-head' },
         h('b', {}, `${l.state === 'reached' ? '✅' : l.state === 'current' ? '📍' : '🔒'} Nível ${l.number} · ${l.title}`),
         h('span', { class: 'small muted' }, `${l.xp} XP`)),
-      l.state === 'current'
+      l.distinction ? careerDistinction(l.distinction)
+      : l.state === 'current'
         ? h('div', {}, xpBar(l.progress, `Progresso no nível ${l.number}`),
-          h('p', { class: 'small muted career-status' }, l.isMax ? 'Nível máximo' : `Você está aqui · faltam ${l.xpToNext} XP para o próximo`))
+          h('p', { class: 'small muted career-status' }, `Você está aqui · faltam ${l.xpToNext} XP para o próximo`))
         : h('p', { class: 'small muted career-status' }, l.state === 'reached' ? 'Alcançado' : `faltam ${l.xpToGo} XP`),
       careerTierLine(l.number),
       l.unlocks.length || l.features.length ? h('div', { class: 'small career-unlocks' }, 'Desbloqueia:',
@@ -2444,7 +2452,8 @@ function showSummaryNow() {
   if (practicing()) { showPracticeSummary(); return; }
   const prev = levelOf(state.xp).number;
   // what the player had when the shift began (PLT-31): the XP its cases earned is already in, so take it out
-  const before = { level: levelOf(state.xp - shift.results.reduce((s, r) => s + r.result.points, 0)).number, counts: { ...shiftCounts() } };
+  const startXp = state.xp - shift.results.reduce((s, r) => s + r.result.points, 0);
+  const before = { level: levelOf(startXp).number, counts: { ...shiftCounts() } };
   const closing = applyShift(state, shift);
   const { earned, blocked, bonus, walkedOut, seen, resolved, unseenPenalty, satisfaction, gradedSatisfaction, satisfactionBonus } = closing;
   recordShift(state, shift, closing, goalsNow()); // the shift history (P3-20), saved in the same write
@@ -2456,9 +2465,12 @@ function showSummaryNow() {
   persist(); // the closing bonus and the end of the saved shift, in one write (P3-14)
   const leveled = levelOf(state.xp).number > prev;
   if (leveled) menuLevelUp = true;
+  // a distinction past the top level (PLT-64) earned anywhere in this shift: its cases, the bonus or the goals
+  const distinction = distinctionOf(state.xp);
+  const newDistinction = distinction?.count > (distinctionOf(startXp)?.count ?? 0) ? distinction.count : null;
   const opened = newlyOpen(before, { level: levelOf(state.xp).number, counts: shiftCounts() });
   // badges and a level-up pop in turn with their fanfare (P2-17); with reduced motion they show at once
-  if (reducedMotion()) { if (earned.length) sfx.badge(); if (leveled) setTimeout(() => sfx.levelUp(), 700); }
+  if (reducedMotion()) { if (earned.length) sfx.badge(); if (leveled || newDistinction) setTimeout(() => sfx.levelUp(), 700); }
   const total = shift.results.reduce((s, r) => s + r.result.points, 0) + bonus;
   const finished = shift;
   const m = modal(h('div', {},
@@ -2488,6 +2500,7 @@ function showSummaryNow() {
     blocked.length ? h('ul', { class: 'blocked-badges small muted' }, blocked.map((b) => h('li', {}, `${BADGES[b.id].icon} ${BADGES[b.id].name}: não liberada, ${b.unseen} paciente${b.unseen > 1 ? 's ficaram' : ' ficou'} sem atendimento.`))) : null,
     leveled ? h('p', { class: 'level-up rv', ...rv(true, 'levelUp', 500) }, `🎉 Nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}!`) : null,
     leveled ? tierChangeNote() : null,
+    newDistinction ? h('p', { class: 'level-up distinction-up rv', ...rv(true, 'levelUp', 500) }, `🎉 ${distinctionLabel(newDistinction)} como ${levelTitle(LEVELS.length)}!`) : null,
     // what this shift unlocked, by level or by goal (PLT-31)
     opened.units.length || opened.features.length ? h('ul', { class: 'unlocked-now' },
       opened.features.map((f) => h('li', {}, `🔓 Novo: ${f.label}`)),
