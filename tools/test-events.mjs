@@ -234,7 +234,7 @@ test('idle time waiting on a delayed result is lost time; seeing someone else me
     s.call(s.encounters[0]);
     const { rec } = order(s, exam);
     assert.equal(rec.delayedBy, id);
-    s.waitInRoom();
+    while (s.clock < rec.readyAt) s.waitInRoom(); // "Continuar aguardando" past any stop for the queue (PLT-140)
     assert.equal(s.clock, rec.readyAt);
     assert.equal(s.lostWithin(0, s.clock), extra, id);
     assert.deepEqual(s.lostSpans.map((sp) => sp.event), [id]);

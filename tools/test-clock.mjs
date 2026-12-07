@@ -44,7 +44,7 @@ test('real time is consultation time (thinking) only with a patient in the room'
   s.call(a);
   a.ask('q1'); s.spend(ACTION_COST.question);
   s.tick(MINUTE_MS * 3);
-  assert.deepEqual(a.time, { questions: ACTION_COST.question, physical: 0, orders: 0, thinking: 3 });
+  assert.deepEqual(a.time, { questions: ACTION_COST.question, physical: 0, orders: 0, thinking: 3, tests: 0 });
   assert.equal(a.minutesSpent, ACTION_COST.question + 3);
   assert.equal(a.actionMinutes, ACTION_COST.question);
   s.pause();

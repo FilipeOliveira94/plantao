@@ -691,8 +691,16 @@ try {
           const after = await page.evaluate(() => { const s = window.__plantao.shift; const r = s.current.requested.get('capillary_glucose'); return { spent: s.current.minutesSpent, wait: r.readyAt - s.clock }; });
           if (after.spent !== before + 1 || after.wait <= 0) throw new Error(`test order cost: ${JSON.stringify({ before, ...after })}`);
           if (!/Tempo de consulta\s*\d+% do alvo/.test(await page.locator('.topbar .clock-wrap .consult-chip').textContent())) throw new Error('chart does not show consultation time against its target');
+          // PLT-140: waiting in the room for a quick test is consultation time, minute for minute
+          const now = () => page.evaluate(() => { const s = window.__plantao.shift; return { clock: s.clock, tests: s.current.time.tests, spent: s.current.minutesSpent }; });
+          const w0 = await now();
           await page.getByRole('button', { name: /Aguardar aqui/ }).click();
-          if (await page.evaluate(() => window.__plantao.shift.current.minutesSpent) !== after.spent) throw new Error('waiting in the room counted as consultation time');
+          // a patient arriving during the wait stops it, and the card offers to wait on
+          const keep = page.locator('.popup:not(.out) [data-step=keep-waiting]');
+          while (await keep.count()) { await keep.first().click(); await page.waitForTimeout(400); }
+          const w1 = await now();
+          const counted = w1.tests - w0.tests;
+          if (counted <= 0 || counted !== w1.clock - w0.clock || w1.spent - w0.spent !== counted) throw new Error(`waiting in the room for a quick test should count on the consultation: ${JSON.stringify({ w0, w1 })}`);
           if (!(await page.locator('.exam-row', { hasText: 'Glicemia capilar' }).getByText('Liberado').count())) throw new Error('point-of-care result not ready after waiting in the room');
           await page.locator('.test-search').fill('');
         }
@@ -727,12 +735,12 @@ try {
             const txt = (k) => document.querySelector(`.modal .time-breakdown [data-k=${k}]`)?.textContent || '';
             const pc = (k) => Number(/(\d+)%/.exec(txt(k))?.[1]);
             return { r: { time: r.time, spent: r.minutesSpent, target: r.consultTarget, paid: r.queuePaid.length, waits: e.roomWaits.length },
-              q: pc('questions'), p: pc('physical'), o: pc('orders'), th: pc('thinking'), total: txt('total'), timeline: txt('timeline'), queue: txt('queue'),
+              q: pc('questions'), p: pc('physical'), o: pc('orders'), th: pc('thinking'), te: pc('tests'), total: txt('total'), timeline: txt('timeline'), queue: txt('queue'),
               items: document.querySelectorAll('.modal .queue-paid li').length, mins: /\d+ min/.test(document.querySelector('.modal .time-breakdown').textContent) };
           });
           const { time: t, target } = tb.r;
           const pct = (m) => Math.round((m / target) * 100);
-          if (tb.q !== pct(t.questions) || tb.p !== pct(t.physical) || tb.o !== pct(t.orders) || tb.th !== pct(t.thinking) || t.questions + t.physical + t.orders + t.thinking !== tb.r.spent) throw new Error(`time breakdown parts: ${JSON.stringify(tb)}`);
+          if (tb.q !== pct(t.questions) || tb.p !== pct(t.physical) || tb.o !== pct(t.orders) || tb.th !== pct(t.thinking) || (t.tests ? tb.te !== pct(t.tests) : !Number.isNaN(tb.te)) || t.questions + t.physical + t.orders + t.thinking + t.tests !== tb.r.spent) throw new Error(`time breakdown parts: ${JSON.stringify(tb)}`);
           if (!tb.total.includes(`${pct(tb.r.spent)}% do tempo-alvo`)) throw new Error(`time breakdown total: ${JSON.stringify(tb)}`);
           if (tb.mins) throw new Error(`time breakdown shows minutes: ${JSON.stringify(tb)}`);
           if (!/consultório \d\d:\d\d–\d\d:\d\d/.test(tb.timeline) || (tb.r.waits > 0) !== /aguardando resultado/.test(tb.timeline)) throw new Error(`timeline: ${JSON.stringify(tb)}`);
@@ -1541,6 +1549,8 @@ try {
   await dailyRun();
   await logbookRun({ viewport: { width: 1366, height: 820 } }, 'desktop');
   await logbookRun(devices['Pixel 7'], 'phone');
+  await waitRulesRun({ viewport: { width: 1366, height: 820 } }, 'desktop');
+  await waitRulesRun(devices['Pixel 7'], 'phone');
   await splinsRun();
   await difficultyRun();
   await trailerRun();
@@ -2738,9 +2748,78 @@ async function dailyRun() {
   console.log('✔ daily: locked below level 2; the day\'s draw plays to a summary with the result to copy; done card with streak 1; resume and leave end day 1; streak 0 on day 2 on a phone; a stale tab cannot start it twice');
 }
 
-// Splins (P2-20): a wrong case costs one, a right one gives it back, and at 0 Claudio takes over: his card, then a
-// summary with no closing bonus and the case XP kept. The same walk-out when the last Splin goes to a patient who
-// leaves unseen while another is in the room.
+// PLT-140: waiting in the room for a lab test first suggests sending the patient out; an arrival stops the wait and
+// its card offers to wait on (the clock holds meanwhile); a patient back from tests shows a patience bar.
+async function waitRulesRun(device, label) {
+  const ctx = await browser.newContext(device);
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`wait rules ${label}: ${e.message}`));
+  const fail = (msg) => { throw new Error(`wait rules ${label}: ${msg}`); };
+  await p.goto(`${SITE}?clock=manual`);
+  await p.evaluate(() => localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ version: 3, tutorial: 'skipped' })));
+  await p.reload();
+  await p.locator('.unit:not(.locked)').first().click();
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  await p.waitForSelector('.game');
+  const s = () => p.evaluate(() => { const x = window.__plantao.shift; return { clock: x.clock, current: x.current?.c.id ?? null, pending: x.current ? x.current.pendingExams(x.clock).map(([, r]) => r.readyAt) : [] }; });
+  await p.evaluate(() => {
+    const x = window.__plantao.shift;
+    x.pendingEvents = [];
+    x.unitType = { ...x.unitType, labResultsOnReturn: false }; // lab results come back during the shift (the test menu still says "em dias")
+    for (const e of x.upcoming()) { e.arrivedAt = x.endsAt - 1; e._arrivalNotified = true; }
+  });
+  await p.locator('[data-step=call]').click();
+  await p.evaluate(() => { const x = window.__plantao.shift; x.recordHypothesis(x.current.c.diagnosis.options[0].id); });
+  await p.getByRole('tab', { name: /Exames/ }).click();
+  await p.evaluate(() => document.querySelectorAll('.test-cat').forEach((d) => { d.open = true; }));
+  await p.locator('.pane .opt', { hasText: /· (laboratório|resultado em dias)/ }).first().click();
+  const t0 = await s();
+  const waitHere = p.locator('[data-step=wait-here]');
+  await waitHere.click();
+  const note = p.locator('.footer-actions .suggest-text');
+  if (!(await note.count()) || !/O resultado do exame sai às \d\d:\d\d/.test(await note.textContent())) fail('no suggestion to send the patient out before waiting for a lab test');
+  if (!(await inScrollBox(note))) fail('the suggestion is not in view');
+  if ((await s()).clock !== t0.clock) fail('the first click on "Aguardar aqui" waited for the lab test');
+  if (!/Aguardar aqui mesmo/.test(await waitHere.textContent()) || !(await p.locator('[data-step=send-wait]').count())) fail('the suggestion does not offer both choices');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/15-${label}-suggest-out.png` });
+  // a patient arrives before the result: the wait stops there and the card offers to wait on
+  const arriveAt = await p.evaluate(() => { const x = window.__plantao.shift; const e = x.upcoming()[0]; e.c = { ...e.c, triage: { ...e.c.triage, priority: 'green' } }; e.arrivedAt = x.clock + 2; e._arrivalNotified = false; return e.arrivedAt; });
+  await waitHere.click();
+  const keep = p.locator('.popup:not(.out) [data-step=keep-waiting]');
+  await keep.waitFor();
+  await p.waitForTimeout(600); // the card slides in
+  const t1 = await s();
+  if (t1.clock !== arriveAt || t1.current !== t0.current || !t1.pending.length) fail(`the wait did not stop at the arrival: ${JSON.stringify(t1)}`);
+  if (!(await inScrollBox(keep))) fail('"Continuar aguardando" is not in view');
+  await p.evaluate(() => window.__plantao.clock.step(30000));
+  if ((await s()).clock !== t1.clock) fail('the clock ran while the arrival card was open');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/15-${label}-arrival-wait-on.png` });
+  await keep.click();
+  // the new patient waits in the queue: the resumed wait stops one step before they turn impatient
+  const edge = await p.evaluate(async () => { const { impatienceAt } = await import('./src/game/shift.js'); const x = window.__plantao.shift; const e = x.queue().find((y) => y.status === 'waiting'); return Math.floor(e.arrivedAt + impatienceAt(e.arrivalPriority)); });
+  if (edge >= Math.min(...t1.pending)) fail(`the setup needs the impatience edge (${edge}) before the result (${Math.min(...t1.pending)})`);
+  const stopCard = p.locator('.popup.wait-stop:not(.out)');
+  await stopCard.waitFor();
+  await p.waitForTimeout(600); // the card slides in
+  const ts = await s();
+  if (ts.clock !== edge || !/Está quase ficando impaciente na fila/.test(await stopCard.textContent())) fail(`no stop before the queue patient turns impatient: ${JSON.stringify({ ts, edge })}`);
+  if (!(await inScrollBox(stopCard.locator('[data-step=keep-waiting]')))) fail('"Continuar aguardando" on the stop card is not in view');
+  await p.evaluate(() => window.__plantao.clock.step(30000));
+  if ((await s()).clock !== edge) fail('the clock ran while the stop card was open');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/15-${label}-wait-stop.png` });
+  await stopCard.locator('[data-step=keep-waiting]').click();
+  const t2 = await s();
+  if (t2.clock !== Math.min(...t1.pending) || t2.current !== t0.current) fail(`"Continuar aguardando" did not resume the wait: ${JSON.stringify({ t1, t2 })}`);
+  if (!(await p.locator('.qcard.hit').count())) fail('the patient who turned impatient during the jump is not highlighted');
+  // back from tests: once the results are ready, the queue card shows the patience to be called back
+  await p.locator('.pane .opt', { hasText: /· (laboratório|resultado em dias)/ }).first().click();
+  await p.locator('[data-step=send-wait]').click();
+  await p.evaluate(() => { const x = window.__plantao.shift; const e = x.encounters.find((y) => y.status === 'awaiting_results'); x.advance(Math.max(...[...e.requested.values()].map((r) => r.readyAt)) - x.clock); window.__plantao.clock.step(10000); });
+  if (!(await p.locator('.qcard .tbar.patience[aria-label="Paciência para ser chamado de volta"]').count())) fail('no patience bar for a patient back from tests');
+  console.log(`✔ wait rules (${label}): lab-test suggestion, an arrival and a patient about to lose patience stop the wait, "Continuar aguardando" resumes it, the jump highlights the patient, patience bar after results`);
+  await ctx.close();
+}
+
 // Difficulty follows the career title (PLT-35): the tier on the start screen and the top bar, the highlight each tier
 // keeps, the consultation target, the preceptor's review and its setting, the tier kept on resume, and the level-up note.
 async function difficultyRun() {
@@ -2887,6 +2966,9 @@ async function difficultyRun() {
   console.log(`✔ difficulty: supervised (every highlight, +25% time, preceptor signed a safe plan and stopped a harmful one once, kept on resume, off only after a physician confirms), resident (board steps only), attending (no highlight, −15% time), level-up note`);
 }
 
+// Splins (P2-20): a wrong case costs one, a right one gives it back, and at 0 Claudio takes over: his card, then a
+// summary with no closing bonus and the case XP kept. The same walk-out when the last Splin goes to a patient who
+// leaves unseen while another is in the room.
 async function splinsRun() {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
   const p = await ctx.newPage();

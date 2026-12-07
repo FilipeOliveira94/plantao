@@ -90,6 +90,8 @@ function snapshotEncounter(e) {
     status: e.status,
     impatient: e.impatient,
     leftAt: e.leftAt,
+    recallImpatient: e.recallImpatient,
+    leftAfterResults: e.leftAfterResults,
     // the history keeps its order; its text comes back from the case
     log: e.log.map((l) => ({ kind: l.kind, id: l.id })),
     hypothesis: e.hypothesis && { ...e.hypothesis },
@@ -136,7 +138,7 @@ function restore(snap) {
   shift.satisfaction = num(snap.satisfaction);
   shift.satisfactionLog = list(snap.satisfactionLog).map((l) => {
     obj(l);
-    return { delta: num(l.delta), reason: text(l.reason), at: num(l.at), enc: encAt(l.enc), limit: orNull(num)(l.limit), excused: orNull(text)(l.excused) };
+    return { delta: num(l.delta), reason: text(l.reason), at: num(l.at), enc: encAt(l.enc), limit: orNull(num)(l.limit), excused: orNull(text)(l.excused), from: orNull(num)(l.from) };
   });
   const sp = obj(snap.splins);
   shift.splinsOn = bool(sp.on);
@@ -201,7 +203,7 @@ function restoreEncounter(x, unitType) {
   }
   e.minutesSpent = num(x.minutesSpent);
   const t = obj(x.time);
-  e.time = { questions: num(t.questions), physical: num(t.physical), orders: num(t.orders), thinking: num(t.thinking) };
+  e.time = { questions: num(t.questions), physical: num(t.physical), orders: num(t.orders), thinking: num(t.thinking), tests: t.tests == null ? 0 : num(t.tests) };
   e.roomSpans = list(x.roomSpans).map(span);
   e.roomWaits = list(x.roomWaits).map(span);
   e.arrivedAt = num(x.arrivedAt);
@@ -209,6 +211,9 @@ function restoreEncounter(x, unitType) {
   e.status = oneOf(STATUSES)(x.status);
   e.impatient = bool(x.impatient);
   e.leftAt = orNull(num)(x.leftAt);
+  // the recall wait (PLT-140): absent in a snapshot saved before it
+  e.recallImpatient = x.recallImpatient == null ? false : bool(x.recallImpatient);
+  e.leftAfterResults = x.leftAfterResults == null ? false : bool(x.leftAfterResults);
   e.log = list(x.log).map((l) => {
     obj(l);
     if (l.kind === 'q') { const q = c.questions.find((y) => y.id === l.id) ?? fail(); return { kind: 'q', id: q.id, q: q.q, a: q.a }; }

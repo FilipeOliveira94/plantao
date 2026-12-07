@@ -75,12 +75,17 @@ test('red, orange and yellow never leave; green leaves after its longer wait', (
   assert.ok(s.unseen().includes(green), 'a patient who left counts as unseen');
 });
 
-test('a patient already seen (awaiting results) neither gets impatient nor leaves', () => {
+test('a patient already seen neither gets impatient nor leaves while their tests run', () => {
+  // once the results are ready the recall wait starts (PLT-140, tools/test-wait-rules.mjs)
   const s = shiftWith(['green']);
   const [e] = s.encounters;
-  s.call(e); s.sendToWait();
-  s.advance(500);
+  s.call(e);
+  s.recordHypothesis(e.c.diagnosis.options[0].id);
+  const { rec } = s.requestExam('troponin');
+  s.sendToWait();
+  s.advance(rec.readyAt - s.clock);
   assert.equal(e.impatient, false);
+  assert.equal(e.recallImpatient, false);
   assert.equal(e.status, 'awaiting_results');
   assert.equal(s.satisfaction, 100);
 });

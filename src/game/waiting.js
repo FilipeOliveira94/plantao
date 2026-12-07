@@ -14,3 +14,8 @@ export const scaledTarget = (priority) => TRIAGE[priority].target / TIME_SCALE;
 export const IMPATIENCE_MARGIN = { red: 20, orange: 25, yellow: 30, green: 15, blue: 15 };
 /** Wait in minutes after which a patient of this priority gets impatient. */
 export const impatienceAt = (priority) => scaledTarget(priority) + IMPATIENCE_MARGIN[priority];
+// The recall wait (PLT-140): a patient sent to the waiting room for tests waits again once the last result is
+// ready, until called back. Internal minutes after that point: impatient past RECALL_IMPATIENCE (1h20 on the
+// clock, every priority); green and blue leave past RECALL_LEAVE (2h40; Shift.recallLeaveAt). Game balance.
+export const RECALL_IMPATIENCE = 20;
+export const RECALL_LEAVE = 40;

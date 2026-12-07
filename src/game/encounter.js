@@ -71,9 +71,9 @@ export class Encounter {
     this.examined = new Set();
     this.requested = new Map(); // examId -> { requestedAt, readyAt, result, relevance, note, harmful }
     this.minutesSpent = 0;
-    // where the consultation went: minutes by action plus real time in the room (thinking, P1-11),
-    // which add up to minutesSpent
-    this.time = { questions: 0, physical: 0, orders: 0, thinking: 0 };
+    // where the consultation went: minutes by action, real time in the room (thinking, P1-11) and waits in the room
+    // for a quick test (tests, PLT-140), which add up to minutesSpent
+    this.time = { questions: 0, physical: 0, orders: 0, thinking: 0, tests: 0 };
     // shift-clock spans { from, to } (to = null while open): in the room, and waiting for a result in the room.
     // Waiting for results in the waiting room is the gap between two room spans. Shift time, not consultation time.
     this.roomSpans = [];
@@ -83,6 +83,10 @@ export class Encounter {
     this.status = 'waiting'; // waiting | in_progress | paused | awaiting_results | done | left
     this.impatient = false; // waited past the Manchester target plus a margin (Shift.checkWaiting)
     this.leftAt = null; // shift clock when a low-priority patient gave up and left unseen
+    // the wait to be called back once results are ready (PLT-140, Shift.checkRecall): impatient past its threshold,
+    // and left during it rather than unseen
+    this.recallImpatient = false;
+    this.leftAfterResults = false;
     this.log = [];
     // working hypothesis (P1-08): { dx, at } once recorded, at = shift clock. The first stage decision of an
     // encounter; care in stages (P7-01) can grow it into a list of such decisions.
@@ -155,6 +159,26 @@ export class Encounter {
   think(minutes = 1) {
     this.minutesSpent += minutes;
     this.time.thinking += minutes;
+  }
+
+  /** Minutes waited in the room for a quick (point-of-care) test: consultation time (PLT-140). */
+  testWait(minutes) {
+    this.minutesSpent += minutes;
+    this.time.tests += minutes;
+  }
+
+  /** Shift minute when this patient's wait to be called back began (PLT-140): sent to the waiting room for tests,
+   *  the moment the last result was ready (or they left the room, if later). Null unless that wait is on at `now`. */
+  recallFrom(now) {
+    if (this.status !== 'awaiting_results' || this.pendingExams(now).length) return null;
+    return this.recallStart();
+  }
+
+  /** When the wait to be called back begins or began, as the tests stand now: the last result ready, or leaving the
+   *  room if later. Meaningful while the patient is out for tests (status 'awaiting_results'). */
+  recallStart() {
+    const out = this.roomSpans.at(-1)?.to ?? 0;
+    return Math.max(out, ...[...this.requested.values()].map((r) => r.readyAt));
   }
 
   /** Records the working hypothesis, once, from this case's diagnosis options. Costs no consultation time. */
