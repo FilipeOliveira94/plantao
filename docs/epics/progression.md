@@ -13,6 +13,7 @@ What the player earns from play, from a case's score and Splins up to career tit
 - 2026-11-26: Difficulty follows the career title, not a separate mode: an intern does not run the ICU alone (PLT-35).
 - 2026-11-29: Career stats read from the per-shift history (PLT-149), not from the save alone ([#82 comment](https://github.com/FilipeOliveira94/plantao/issues/82)).
 - 2026-11-30: Every unit's shift has 5 patients, and Splins are always 60% of the patients: 3 in a standard shift (PLT-191, PR #193).
+- 2026-12-07: Spaced review of missed cases (PLT-63) leaves v0.3.0 for later work, after v1.0 (Filipe). Its plan is a comment on [#63](https://github.com/FilipeOliveira94/plantao/issues/63).
 
 ## Reports
 
