@@ -64,6 +64,21 @@ test('every case draws a name of its sex and age group, capped in length', () =>
   }
 });
 
+test('a well-known person\'s name is never drawn, and every listed pair is one the pools can make', () => {
+  for (const pair of KNOWN_PEOPLE) {
+    const [given, surname] = [pair.slice(0, pair.lastIndexOf(' ')), pair.slice(pair.lastIndexOf(' ') + 1)];
+    assert.ok(Object.values(GIVEN_NAMES).some((g) => Object.values(g).some((l) => l.includes(given))), pair);
+    assert.ok(SURNAMES.includes(surname), pair);
+  }
+  // a stream of zeros picks the first adult man's name, Thiago, and then the first surname, Silva: a known pair
+  const c = byId.get('im-pulmonary-tb-suspect');
+  assert.equal(GIVEN_NAMES.M.adult[0], 'Thiago');
+  assert.equal(SURNAMES[0], 'Silva');
+  const d = drawName(c, () => 0, new Set());
+  assert.equal(d.given, 'Thiago');
+  assert.notEqual(d.surname.split(' ')[0], 'Silva');
+});
+
 test('a drawn given name never matches a companion or a name the case text already uses', () => {
   for (const c of CASES) {
     const w = writtenName(c);
