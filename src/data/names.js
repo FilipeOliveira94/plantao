@@ -30,6 +30,13 @@ export const GIVEN_NAMES = {
   },
 };
 
+// given name + first surname pairs the draw skips: well-known Brazilians (athletes, singers, actors, public figures)
+// whose names common pools can rebuild. Not exhaustive; it removes the combinations players would recognize.
+export const KNOWN_PEOPLE = ['Thiago Silva', 'Gabriel Barbosa', 'Lucas Lima', 'Daniel Alves', 'Anderson Silva', 'Gustavo Lima',
+  'Felipe Melo', 'Douglas Costa', 'Diego Costa', 'Ricardo Teixeira', 'Eduardo Costa', 'Bianca Andrade', 'Débora Nascimento',
+  'Rodrigo Santos', 'Marcelo Melo', 'Fábio Santos', 'Renato Gomes', 'Adriana Lima', 'Fernanda Lima', 'Camila Pinto',
+  'Rafael Cardoso', 'Thaís Araújo', 'Leandro Castro', 'Igor Gomes', 'Caio Castro', 'Gabriel Martins'];
+
 export const SURNAMES = ['Silva', 'Santos', 'Oliveira', 'Souza', 'Lima', 'Pereira', 'Ferreira', 'Costa', 'Rodrigues',
   'Almeida', 'Nascimento', 'Alves', 'Carvalho', 'Araújo', 'Ribeiro', 'Gomes', 'Martins', 'Rocha', 'Barbosa', 'Melo',
   'Cardoso', 'Teixeira', 'Moreira', 'Correia', 'Mendes', 'Nunes', 'Barros', 'Freitas', 'Vieira', 'Monteiro',

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CASES } from '../src/data/cases/index.js';
-import { GIVEN_NAMES, SURNAMES } from '../src/data/names.js';
+import { GIVEN_NAMES, SURNAMES, KNOWN_PEOPLE } from '../src/data/names.js';
 import { UNITS, SPECIALTIES } from '../src/data/catalog.js';
 import { ageGroup, writtenName, drawName, namedCase, validDraw, nameFor, MAX_NAME } from '../src/game/names.js';
 import { Shift, mulberry32 } from '../src/game/shift.js';
@@ -58,6 +58,7 @@ test('every case draws a name of its sex and age group, capped in length', () =>
       } else {
         assert.ok(GIVEN_NAMES[c.patient.sex][ageGroup(c.patient.age)].includes(d.given), `${c.id} ${d.given}`);
         assert.ok(d.surname.split(' ').every((s) => SURNAMES.includes(s)), d.surname);
+        assert.ok(!KNOWN_PEOPLE.includes(`${d.given} ${d.surname.split(' ')[0]}`), name);
       }
     }
   }

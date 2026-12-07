@@ -2,8 +2,9 @@
 // case's sex and age group, and the case in play carries it: `patient.name` and every place the case text names the
 // patient. A newborn written as "RN de <mother> (<child>)" keeps that notation: the mother's name is drawn too and
 // replaces the companion's, and the child's name is drawn or left out. No DOM.
-import { GIVEN_NAMES, SURNAMES } from '../data/names.js';
+import { GIVEN_NAMES, SURNAMES, KNOWN_PEOPLE } from '../data/names.js';
 
+const KNOWN = new Set(KNOWN_PEOPLE);
 /** Longest full name a draw makes, so a queue card or a toast never gets a much longer name than the cases have. */
 export const MAX_NAME = 28;
 // a drawn piece: letters and single spaces, capped (a snapshot or a save carries it back)
@@ -135,7 +136,8 @@ export function drawName(c, rnd, taken) {
 
   const given = pick(pool[ageGroup(c.patient.age)]);
   if (!given) return null;
-  const one = SURNAMES[Math.floor(rnd() * SURNAMES.length)];
+  const firsts = SURNAMES.filter((s) => !KNOWN.has(`${given} ${s}`));
+  const one = firsts[Math.floor(rnd() * firsts.length)];
   const rest = SURNAMES.filter((s) => s !== one);
   const two = rest[Math.floor(rnd() * rest.length)];
   // some adults carry two surnames; fewer children do in the cases
