@@ -1,13 +1,13 @@
 // Unit tests for the waiting and test-time rules of PLT-140 (issue #140): the fast-forward in the stuck state,
 // the patience of a patient whose results are ready, the time a quick test costs the consultation, and a wait in
-// the room that stops when a patient arrives.
+// the room that stops when a patient arrives or when someone in the queue is about to turn impatient or leave.
 // Usage: node --test tools/test-wait-rules.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { UNITS, EXAMS, QUICK_TEST_MAX } from '../src/data/catalog.js';
 import { Encounter } from '../src/game/encounter.js';
-import { Shift, SHIFT_MINUTES, SATISFACTION_PENALTY, RECALL_IMPATIENCE, recallLeaveAt } from '../src/game/shift.js';
-import { patienceBar, queueSummary } from '../src/game/timebars.js';
+import { Shift, SHIFT_MINUTES, SATISFACTION_PENALTY, RECALL_IMPATIENCE, recallLeaveAt, impatienceAt, leaveAt } from '../src/game/shift.js';
+import { patienceBar, queueSummary, waitSnapshot, jumpImpact } from '../src/game/timebars.js';
 import { snapshotShift, restoreShift } from '../src/game/shift-save.js';
 
 const fakeCase = (id, priority) => ({
@@ -258,4 +258,65 @@ test('a wait in the room stops when a patient arrives, and resumes', () => {
   assert.equal(s.current, a, 'the patient stays in the room');
   s.waitInRoom(); // "Continuar aguardando"
   assert.equal(s.clock, rec.readyAt);
+});
+
+// --- A wait in the room stops before someone in the queue turns impatient or leaves -------------------------
+
+test('a wait in the room stops one step before a waiting patient turns impatient, then crosses on', () => {
+  const s = shiftWith([['green', 0], ['yellow', 0]]);
+  const [a, b] = s.encounters;
+  s.call(a);
+  const { rec } = order(s, 'troponin');
+  const edge = Math.floor(b.arrivedAt + impatienceAt('yellow'));
+  assert.ok(rec.readyAt > edge);
+  const fired = s.waitInRoom();
+  assert.equal(s.clock, edge, 'stopped at the last minute before the threshold');
+  assert.equal(b.impatient, false, 'still in time to call them');
+  const stop = fired.find((f) => f.id === 'wait_stop');
+  assert.ok(stop && stop.enc === b && stop.kind === 'impatient' && stop.recall === false);
+  s.waitInRoom(); // "Continuar aguardando"
+  assert.equal(b.impatient, true);
+  assert.equal(s.clock, rec.readyAt);
+});
+
+test('a wait in the room stops before a green patient leaves, and never for a leave that cannot happen', () => {
+  const s = shiftWith([['yellow', 0], ['green', 0], ['red', 0]]);
+  const [a, g] = s.encounters;
+  g.impatient = true; // already impatient: the next step is leaving
+  s.encounters[2].impatient = true; // red never leaves
+  s.call(a);
+  s.advance(leaveAt('green') - 20 - s.clock);
+  order(s, 'troponin');
+  const fired = s.waitInRoom();
+  assert.equal(s.clock, Math.floor(leaveAt('green')));
+  assert.equal(g.status, 'waiting');
+  assert.equal(fired.find((f) => f.id === 'wait_stop')?.kind, 'leave');
+});
+
+test('a wait in the room stops before a patient back from tests turns impatient, results ready mid-wait included', () => {
+  const s = shiftWith([['green', 0], ['yellow', 0]]);
+  const [a, b] = s.encounters;
+  const ready = sendOutForLab(s, b, 'blood_gas');
+  s.call(a);
+  const { rec } = order(s, 'abdominal_us');
+  assert.ok(rec.readyAt > ready + RECALL_IMPATIENCE);
+  const fired = s.waitInRoom();
+  assert.equal(s.clock, ready + RECALL_IMPATIENCE);
+  assert.equal(b.recallImpatient, false);
+  const stop = fired.find((f) => f.id === 'wait_stop');
+  assert.ok(stop && stop.enc === b && stop.kind === 'impatient' && stop.recall === true);
+});
+
+test('a jump highlights a patient back from tests who turned impatient or left', () => {
+  const s = shiftWith([['green', 0], ['blue', 170]]);
+  const [e] = s.encounters;
+  const ready = sendOutForLab(s, e);
+  s.advance(ready - s.clock);
+  let before = waitSnapshot(s);
+  assert.ok(before.has(e));
+  s.advance(RECALL_IMPATIENCE + 1);
+  assert.deepEqual(jumpImpact(s, before).map((x) => [x.enc, x.stage]), [[e, 'impatient']]);
+  before = waitSnapshot(s);
+  s.advance(recallLeaveAt('green'));
+  assert.deepEqual(jumpImpact(s, before).map((x) => [x.enc, x.stage]), [[e, 'left']]);
 });

@@ -171,6 +171,12 @@ export class Encounter {
    *  the moment the last result was ready (or they left the room, if later). Null unless that wait is on at `now`. */
   recallFrom(now) {
     if (this.status !== 'awaiting_results' || this.pendingExams(now).length) return null;
+    return this.recallStart();
+  }
+
+  /** When the wait to be called back begins or began, as the tests stand now: the last result ready, or leaving the
+   *  room if later. Meaningful while the patient is out for tests (status 'awaiting_results'). */
+  recallStart() {
     const out = this.roomSpans.at(-1)?.to ?? 0;
     return Math.max(out, ...[...this.requested.values()].map((r) => r.readyAt));
   }

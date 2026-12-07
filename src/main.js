@@ -1489,6 +1489,8 @@ function handleEvents(fired) {
   for (const ev of fired || []) {
     // a patient who worsened while waiting (P1-07): to orange or red, the urgent card (P2-12); otherwise a toast
     if (ev.id === 'deteriorated') { if (ev.urgent) announceArrival(ev.enc); else toast(ev.text, 6500); }
+    // a wait in the room stopped one step before someone in the queue turns impatient or leaves (PLT-140)
+    else if (ev.id === 'wait_stop') announceEvent(ev);
     else if (ev.impact) announceEvent(ev);
     else toast(ev.text, 6500);
     // a departure an event caused costs no Splin (P2-20): the player is told
@@ -1570,6 +1572,7 @@ function announceEvent(ev) {
 
 function showEvent(ev) {
   if (!shift || shift.over) { events.length = 0; return; }
+  if (ev.id === 'wait_stop') { showWaitStop(ev); return; }
   const own = popup(h('div', {},
     h('span', { class: 'event-tag' }, '⚠️ Imprevisto no plantão'),
     h('p', { class: 'event-text' }, ev.text),
@@ -1622,6 +1625,44 @@ function showNextArrival() {
   own.waitOn = waitOn;
   own.urgent = urgent;
   arrivalPopup = own;
+}
+
+/** A wait in the room stopped one step before a patient in the queue turns impatient or leaves (PLT-140). The clock
+ *  holds until the player calls that patient or waits on, which resumes the wait. A card whose moment has passed
+ *  (the patient was called, left, or the doctor is no longer waiting on a result) is skipped. */
+function showWaitStop(ev) {
+  const enc = ev.enc;
+  const cur = shift.current;
+  const still = cur && cur !== enc && cur.pendingExams(shift.clock).length > 0 && enc.status === (ev.recall ? 'awaiting_results' : 'waiting');
+  if (!still) { showNextNotice(); return; }
+  const tri = TRIAGE[enc.c.triage.priority];
+  const where = ev.recall ? 'esperando ser chamado(a) de volta com os resultados' : 'na fila';
+  const own = popup(h('div', {},
+    h('span', { class: `arrival-tag${['yellow', 'orange', 'green'].includes(enc.c.triage.priority) ? ' on-light' : ''}`, style: { background: tri.color } }, `⏳ ${tri.label}`),
+    h('div', { class: 'arrival-name' }, enc.c.patient.name, ' ', h('span', { class: 'muted small' }, `· ${enc.c.patient.age}`)),
+    h('p', { class: 'arrival-complaint small' }, `Está quase ${ev.kind === 'leave' ? 'indo embora' : 'ficando impaciente'} ${where}.`),
+    h('p', { class: 'arrival-wait small' }, `Você aguardava no consultório o resultado de ${cur.c.patient.name}.`),
+  ), {
+    className: 'arrival wait-stop',
+    blocking: true,
+    accent: tri.color,
+    label: `${enc.c.patient.name} está quase ${ev.kind === 'leave' ? 'indo embora' : 'ficando impaciente'}`,
+    actions: [
+      { label: 'Atender agora', step: 'attend', onclick: () => attendQueued(enc) },
+      { label: 'Continuar aguardando', step: 'keep-waiting', onclick: () => { if (shift.current === cur) waitInRoom(cur); } },
+    ],
+    onClose: () => { if (eventPopup === own) { eventPopup = null; showNextNotice(); } },
+  });
+  own.waitStop = true;
+  eventPopup = own;
+}
+
+/** "Atender agora" from a wait-stop card: the patient in the room goes back to the queue with everything kept, and
+ *  the one about to lose patience comes in (a patient back from tests opens on their results). */
+function attendQueued(enc) {
+  if (!shift || shift.over || (enc.status !== 'waiting' && enc.status !== 'awaiting_results')) return;
+  setAsideCurrent();
+  callPatient(enc);
 }
 
 /** "Atender agora": the patient in the room goes back to the queue with everything kept, and the new one comes in. */
@@ -2466,14 +2507,15 @@ function showSummaryNow() {
 function nextStepView() {
   const modalIs = (cls) => !!document.querySelector(`.modal-back.${cls}`);
   const overlay = modalIs('paused') ? 'pause' : modalIs('summary') ? 'summary' : modalIs('feedback') ? 'feedback' : modalIs('confirm-finish') ? 'confirm' : modalOpen() ? 'other'
-    : coordinatorCard ? 'other' : eventPopup ? 'event' : arrivalPopup ? 'arrival' : null;
+    : coordinatorCard ? 'other' : eventPopup ? (eventPopup.waitStop ? 'arrival' : 'event') : arrivalPopup ? 'arrival' : null;
   const enc = shift.current;
   const q = shift.queue();
   const next = firstCallable(q);
   const seen = enc?._tabs;
   return {
     overlay,
-    arrivalUrgent: !!arrivalPopup?.urgent,
+    // a wait-stop card (PLT-140) points at calling the patient about to lose patience
+    arrivalUrgent: eventPopup ? !!eventPopup.waitStop : !!arrivalPopup?.urgent,
     arrivalWaitOn: !!arrivalPopup?.waitOn,
     done: shift.done,
     over: shift.over,

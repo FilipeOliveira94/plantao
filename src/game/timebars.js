@@ -23,6 +23,8 @@ const leaveFor = (enc) => (enc.deterioratedAt == null ? leaveAt(arrivalPr(enc)) 
 /** Where a waiting patient stands: 'ok', 'late' (past the scaled Manchester target), 'impatient' or 'left'. */
 export function waitStage(enc, now) {
   if (enc.status === 'left') return 'left';
+  // out for tests (PLT-140): only the wait to be called back counts, once the results are ready
+  if (enc.status === 'awaiting_results') return enc.recallFrom?.(now) != null && enc.recallImpatient ? 'impatient' : 'ok';
   if (enc.impatient) return 'impatient';
   if (enc.firstSeenAt == null && enc.arrivedAt != null && Math.min(now, SHIFT_MINUTES) - enc.arrivedAt > scaledTarget(arrivalPr(enc))) return 'late';
   return 'ok';
@@ -99,8 +101,11 @@ export function examProgress(rec, now) {
   return clamp01((now - from) / (rec.readyAt - from));
 }
 
-/** Stage of every patient still waiting, before a clock jump (see jumpImpact). */
-export const waitSnapshot = (shift) => new Map(shift.encounters.filter((e) => e.status === 'waiting' && e.firstSeenAt == null && e.arrivedAt <= shift.clock).map((e) => [e, waitStage(e, shift.clock)]));
+/** Stage of every patient still waiting, before a clock jump (see jumpImpact): never called, or out for tests, whose
+ *  wait to be called back may start and pass a threshold inside the jump (PLT-140). */
+export const waitSnapshot = (shift) => new Map(shift.encounters
+  .filter((e) => (e.status === 'waiting' && e.firstSeenAt == null && e.arrivedAt <= shift.clock) || e.status === 'awaiting_results')
+  .map((e) => [e, waitStage(e, shift.clock)]));
 
 /** Who in the queue a clock jump moved to a worse stage: [{ enc, stage }], worst stage first. */
 export function jumpImpact(shift, before) {

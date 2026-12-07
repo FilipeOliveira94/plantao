@@ -624,8 +624,35 @@ export class Shift {
     this.realMs = 0;
   }
 
-  /** The doctor waits in the room for the current patient's next result, never past the end of the shift, and
-   *  stops early when a patient arrives (PLT-140), so the player can see them or wait on. Shift time passes. While a
+  /** The next point at which someone in the queue is one step from a patience threshold (PLT-140): the last whole
+   *  minute before they turn impatient or leave, on the wait for first contact or the wait to be called back.
+   *  `{ at, enc, kind: 'impatient' | 'leave', recall }`, or null. Thresholds already reached, past the end of the
+   *  shift, or that cannot fire (a worsened patient never leaves) are skipped. */
+  patienceStop() {
+    let best = null;
+    const consider = (enc, start, limit, kind, recall) => {
+      if (limit == null) return;
+      const at = Math.floor(start + limit);
+      if (at > this.clock && at < SHIFT_MINUTES && (!best || at < best.at)) best = { at, enc, kind, recall };
+    };
+    for (const e of this.queue()) {
+      const pr = e.arrivalPriority;
+      const canLeave = e.deterioratedAt == null;
+      if (e.status === 'waiting' && e.firstSeenAt == null) {
+        if (!e.impatient) consider(e, e.arrivedAt, impatienceAt(pr), 'impatient', false);
+        if (canLeave) consider(e, e.arrivedAt, leaveAt(pr), 'leave', false);
+      } else if (e.status === 'awaiting_results') {
+        const start = e.recallStart();
+        if (!e.recallImpatient) consider(e, start, RECALL_IMPATIENCE, 'impatient', true);
+        if (canLeave) consider(e, start, recallLeaveAt(pr), 'leave', true);
+      }
+    }
+    return best;
+  }
+
+  /** The doctor waits in the room for the current patient's next result, never past the end of the shift. It stops
+   *  early when a patient arrives, or one step before someone in the queue turns impatient or leaves (PLT-140), so the
+   *  player can see them or wait on: the latter comes back as a 'wait_stop' message. Shift time passes. While a
    *  quick (point-of-care) test is running the wait is consultation time, as the test is part of the consultation;
    *  waiting for a lab or imaging test is not, as if the patient had been sent out. Minutes an event took (loseIdle)
    *  never count. */
@@ -636,7 +663,8 @@ export class Shift {
     const times = pending.map((r) => r.readyAt);
     if (!times.length) return [];
     const arrival = Math.min(...this.upcoming().map((e) => e.arrivedAt));
-    const minutes = Math.max(1, Math.min(Math.min(...times), arrival, SHIFT_MINUTES) - this.clock);
+    const stop = this.patienceStop();
+    const minutes = Math.max(1, Math.min(Math.min(...times), arrival, stop?.at ?? Infinity, SHIFT_MINUTES) - this.clock);
     const from = this.clock;
     enc.roomWaits.push({ from, to: from + minutes });
     this.realMs = 0; // like the fast-forward, the jump drops the part of a minute already ticking
@@ -644,7 +672,13 @@ export class Shift {
     const quickUntil = Math.min(from + minutes, Math.max(from, ...pending.filter((r) => r.poc).map((r) => r.readyAt)));
     const quick = quickUntil - from - this.lostWithin(from, quickUntil);
     if (quick > 0) enc.testWait(quick);
-    return this.advance(minutes);
+    const fired = this.advance(minutes);
+    // still one step away after the jump: not called, not gone, not worsened (a worsened patient never leaves)
+    const p = stop?.enc;
+    const still = p && this.clock === stop.at && p.status === (stop.recall ? 'awaiting_results' : 'waiting')
+      && (stop.kind === 'leave' ? p.deterioratedAt == null : !(stop.recall ? p.recallImpatient : p.impatient));
+    if (still) fired.push({ id: 'wait_stop', enc: p, kind: stop.kind, recall: stop.recall });
+    return fired;
   }
 
   /** True when the fast-forward ("Aguardar próximo") should be offered: no one in the room, something to wait for

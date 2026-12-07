@@ -2795,14 +2795,28 @@ async function waitRulesRun(device, label) {
   if ((await s()).clock !== t1.clock) fail('the clock ran while the arrival card was open');
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/15-${label}-arrival-wait-on.png` });
   await keep.click();
+  // the new patient waits in the queue: the resumed wait stops one step before they turn impatient
+  const edge = await p.evaluate(async () => { const { impatienceAt } = await import('./src/game/shift.js'); const x = window.__plantao.shift; const e = x.queue().find((y) => y.status === 'waiting'); return Math.floor(e.arrivedAt + impatienceAt(e.arrivalPriority)); });
+  if (edge >= Math.min(...t1.pending)) fail(`the setup needs the impatience edge (${edge}) before the result (${Math.min(...t1.pending)})`);
+  const stopCard = p.locator('.popup.wait-stop:not(.out)');
+  await stopCard.waitFor();
+  await p.waitForTimeout(600); // the card slides in
+  const ts = await s();
+  if (ts.clock !== edge || !/Está quase ficando impaciente na fila/.test(await stopCard.textContent())) fail(`no stop before the queue patient turns impatient: ${JSON.stringify({ ts, edge })}`);
+  if (!(await inScrollBox(stopCard.locator('[data-step=keep-waiting]')))) fail('"Continuar aguardando" on the stop card is not in view');
+  await p.evaluate(() => window.__plantao.clock.step(30000));
+  if ((await s()).clock !== edge) fail('the clock ran while the stop card was open');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/15-${label}-wait-stop.png` });
+  await stopCard.locator('[data-step=keep-waiting]').click();
   const t2 = await s();
   if (t2.clock !== Math.min(...t1.pending) || t2.current !== t0.current) fail(`"Continuar aguardando" did not resume the wait: ${JSON.stringify({ t1, t2 })}`);
+  if (!(await p.locator('.qcard.hit').count())) fail('the patient who turned impatient during the jump is not highlighted');
   // back from tests: once the results are ready, the queue card shows the patience to be called back
   await p.locator('.pane .opt', { hasText: /· (laboratório|resultado em dias)/ }).first().click();
   await p.locator('[data-step=send-wait]').click();
   await p.evaluate(() => { const x = window.__plantao.shift; const e = x.encounters.find((y) => y.status === 'awaiting_results'); x.advance(Math.max(...[...e.requested.values()].map((r) => r.readyAt)) - x.clock); window.__plantao.clock.step(10000); });
   if (!(await p.locator('.qcard .tbar.patience[aria-label="Paciência para ser chamado de volta"]').count())) fail('no patience bar for a patient back from tests');
-  console.log(`✔ wait rules (${label}): lab-test suggestion, an arrival stops the wait and "Continuar aguardando" resumes it, patience bar after results`);
+  console.log(`✔ wait rules (${label}): lab-test suggestion, an arrival and a patient about to lose patience stop the wait, "Continuar aguardando" resumes it, the jump highlights the patient, patience bar after results`);
   await ctx.close();
 }
 
