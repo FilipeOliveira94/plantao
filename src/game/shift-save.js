@@ -4,6 +4,7 @@
 // referenced by their index in `encounters`. Restore checks every field and returns null when anything is off,
 // so a stale or edited snapshot is dropped and never crashes the game.
 import { UNITS, EXAMS, SPECIALTIES } from '../data/catalog.js';
+import { TIER_IDS } from './difficulty.js';
 import { CASES } from '../data/cases/index.js';
 import { Shift, EVENT_IDS, mulberry32, DEFERRED_RESULT } from './shift.js';
 import { Encounter } from './encounter.js';
@@ -47,6 +48,7 @@ export function snapshotShift(shift, view = null) {
     unit: shift.unit.id,
     specialty: shift.specialty,
     deterioration: shift.deterioration,
+    tier: shift.tier?.id ?? null, // PLT-35: fixed when the shift started; a snapshot from before has no key
     clock: shift.clock,
     realMs: shift.realMs,
     labExtra: shift.labExtra,
@@ -88,6 +90,7 @@ function snapshotEncounter(e) {
     // the history keeps its order; its text comes back from the case
     log: e.log.map((l) => ({ kind: l.kind, id: l.id })),
     hypothesis: e.hypothesis && { ...e.hypothesis },
+    preceptorStopped: e.preceptorStopped,
     dxOptions: e.dxOptions.map((o) => o.id),
     cdOptions: e.cdOptions.map((o) => o.id),
     resume: e._resume ? { tab: e._resume.tab, decision: { ...e._resume.decision } } : null,
@@ -116,6 +119,8 @@ function restore(snap) {
   if (!encounters.length) fail();
   const encAt = (i) => (i == null ? null : encounters[int(i)] ?? fail());
   shift.encounters = encounters;
+  // the difficulty tier (PLT-35): null or a known id; an older snapshot has no key and main.js fills it in
+  if (Object.hasOwn(snap, 'tier')) shift.setTier(orNull(oneOf(TIER_IDS))(snap.tier));
   shift.clock = num(snap.clock);
   shift.realMs = num(snap.realMs);
   shift.labExtra = num(snap.labExtra);
@@ -211,6 +216,8 @@ function restoreEncounter(x, unitType) {
     if (!c.diagnosis.options.some((o) => o.id === x.hypothesis.dx)) fail();
     e.hypothesis = { dx: x.hypothesis.dx, at: num(x.hypothesis.at) };
   }
+  // PLT-35; a snapshot from before has no key
+  if (x.preceptorStopped != null) e.preceptorStopped = bool(x.preceptorStopped);
   e.dxOptions = optionOrder(x.dxOptions, c.diagnosis.options);
   e.cdOptions = optionOrder(x.cdOptions, c.conduct.options);
   if (x.resume != null) e._resume = chartView(x.resume, e);

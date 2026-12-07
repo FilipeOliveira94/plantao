@@ -79,6 +79,7 @@ Unscheduled work, no milestone, by type. A new issue joins a milestone only when
 | [PLT-80](https://github.com/FilipeOliveira94/plantao/issues/80) | Endless random cases (long-term) | case-library | user-requested | - | Hi/- | Lg/- | Planned |
 | [PLT-82](https://github.com/FilipeOliveira94/plantao/issues/82) | Career stats (after the MVP) | progression | user-requested | - | Lo/- | Md/- | Planned |
 | [PLT-222](https://github.com/FilipeOliveira94/plantao/issues/222) | Vote on requested features | community | user-requested | - | Hi/- | Sm/- | Planned |
+| [PLT-233](https://github.com/FilipeOliveira94/plantao/issues/233) | High-acuity work needs the title for it | progression | user-requested | - | Med/- | Sm/- | Planned |
 
 ### Planned Features
 

@@ -201,7 +201,7 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .career-level.reached { background: var(--success-soft); }
 .career-level.locked { color: var(--ink-muted); }
 .career-head { display: flex; justify-content: space-between; gap: var(--sp-2); align-items: baseline; }
-.career-status, .career-unlocks { margin: var(--sp-1) 0 0; }
+.career-status, .career-unlocks, .career-tier { margin: var(--sp-1) 0 0; }
 .specs { display: flex; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-5); }
 .spec { border: 2px solid var(--ink); background: var(--surface-raised); border-radius: var(--r-md); padding: var(--sp-3) 14px; font-weight: var(--fw-bold); box-shadow: var(--lift-1); }
 .spec.selected { background: var(--ink); color: var(--ink-inverse); }
@@ -543,7 +543,7 @@ body:has(.game) #toasts { top: calc(var(--top-h, 56px) + var(--sp-2)); }
   /* the Decisão tab does the same job (P2-18); the footer goes when nothing else is in it */
   .footer-actions .go-decide { display: none; }
   .footer-actions:not(:has(.btn:not(.go-decide))) { display: none; }
-  .topbar .chip.city, .topbar .spec-label, .topbar .music-vol, .topbar .clock .clock-end, .topbar .xp, .topbar .pause-btn .lbl { display: none; }
+  .topbar .chip.city, .topbar .spec-label, .topbar .tier-label, .topbar .music-vol, .topbar .clock .clock-end, .topbar .xp, .topbar .pause-btn .lbl { display: none; }
   .top-left { gap: var(--sp-2); }
   .top-ctl { gap: var(--sp-1); }
   .clock { font-size: var(--fs-lg); padding: 2px var(--sp-3); }
@@ -738,7 +738,7 @@ body.tutorial .hotspot.hs-hint { border-width: 3px; border-style: solid; box-sha
 .reduce-motion .qcard.ready { animation: none; box-shadow: 0 0 0 4px var(--gold-glow); }  /* the ready ring, held still */
 .reduce-motion .tab .mark.new { animation: none; }
 .reduce-motion .clock-jump { animation: none; }
-.reduce-motion-toggle { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.reduce-motion-toggle, .preceptor-toggle { display: inline-flex; align-items: center; gap: var(--sp-2); }
 
 /* keyboard (P2-11): the menu root takes the focus only as a fallback, so it shows no ring; the chart panel does */
 .menu:focus { outline: none; }
@@ -798,3 +798,9 @@ a.btn { display: inline-block; text-decoration: none; }
 .logbook-modal .section-title { margin-bottom: 0; }
 .logbook-case .menu-actions { margin-top: var(--sp-2); }
 .logbook-tag { color: var(--danger-ink); font-weight: var(--fw-bold); }
+
+/* Difficulty follows the career title (PLT-35) */
+.tier-line { margin: var(--sp-2) 0 0; }
+.tier-change { margin: var(--sp-2) 0 0; text-align: left; }
+.tier-change ul { margin: var(--sp-1) 0 0; padding-left: 1.2em; }
+.preceptor-signed { color: var(--success); }

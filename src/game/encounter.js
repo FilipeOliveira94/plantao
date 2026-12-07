@@ -29,8 +29,9 @@ const EPS = 1e-6;
 
 /** Target for the consultation's actions: the case's own `consultMinutes`, else the triage default. */
 export const actionTarget = (c) => c.consultMinutes ?? CONSULT_TARGET_MINUTES[c.triage.priority];
-/** Target consultation time for a case: its action target plus the thinking allowance. */
-export const consultTarget = (c) => actionTarget(c) + THINKING_ALLOWANCE;
+/** Target consultation time for a case: its action target plus the thinking allowance, times the difficulty tier's
+ *  budget factor (PLT-35; 1 when no tier applies), rounded to whole minutes. */
+export const consultTarget = (c, scale = 1) => Math.round((actionTarget(c) + THINKING_ALLOWANCE) * scale);
 
 /** Consultation minutes of the focused path: every key question (with the questions it requires),
  *  every key physical item and every key test the patient did not bring. */
@@ -62,6 +63,10 @@ export class Encounter {
     this.c = caseData;
     this.deterioratedAt = null; // shift clock when the patient worsened while waiting (P1-07)
     this.unitType = unitType;
+    // the difficulty tier's factor on the consultation target (PLT-35); the shift sets it, 1 is no change
+    this.budgetScale = 1;
+    // the preceptor sent a harmful plan back once (PLT-35); the score notes it at no cost
+    this.preceptorStopped = false;
     this.asked = new Set();
     this.examined = new Set();
     this.requested = new Map(); // examId -> { requestedAt, readyAt, result, relevance, note, harmful }
@@ -283,6 +288,8 @@ export class Encounter {
     // and the worsened case changed the right answer
     const deteriorated = this.deterioratedAt == null ? null : { at: this.deterioratedAt, from: this.arrivalPriority, to: c.triage.priority };
     if (deteriorated) add(0, `Piorou na espera: reclassificado(a) às ${clockLabelAt(deteriorated.at)}`);
+    // PLT-35: the preceptor's stop costs only the consultation time it took
+    if (this.preceptorStopped) add(0, 'Preceptoria barrou conduta danosa');
 
     // Time-critical cases: the window counts consultation time, thinking included (P1-12)
     // P1-15: deciding fast earns the bonus only with the right management
@@ -293,7 +300,7 @@ export class Encounter {
     }
 
     // Consultation time vs. target: unfocused questions, exams and test orders push it over
-    const goal = consultTarget(c);
+    const goal = consultTarget(c, this.budgetScale);
     if (this.minutesSpent > goal) {
       const over = this.minutesSpent - goal;
       add(-Math.min(OVERTIME_CAP, over * OVERTIME_POINTS_PER_MINUTE), `Consulta acima do tempo-alvo (${Math.round((this.minutesSpent / goal) * 100)}% do alvo)`);
@@ -308,7 +315,7 @@ export class Encounter {
       harmful: !!cdOpt?.harmful, unnecessaryCount: unnecessary.length,
       keyHit, keyTotal, questionsAsked: this.asked.size, minutesSpent: this.minutesSpent,
       waited, consultTarget: goal, time: { ...this.time }, timeCriticalOk: c.timeCritical ? this.minutesSpent <= c.timeCritical.minutes : null,
-      noUnnecessary: unnecessary.length === 0 && this.requested.size > 0, hypothesis, deteriorated,
+      noUnnecessary: unnecessary.length === 0 && this.requested.size > 0, hypothesis, deteriorated, preceptorStopped: this.preceptorStopped,
     };
   }
 }
