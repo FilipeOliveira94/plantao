@@ -2052,6 +2052,13 @@ async function accessibility() {
     await press('[data-focus^="dx:"]', 'Space');
     await press('[data-focus^="cd:"]', 'Space');
     await press('[data-step=finish]');
+    // a harmful first pick meets the preceptor (PLT-35): its card takes the keyboard, Enter goes back to the decision
+    if (await p.locator('.modal-back.preceptor-stop').count()) {
+      if ((await focused()).key !== 'preceptor-back') fail('the preceptor card did not take the focus');
+      await key('Enter');
+      await p.locator('.modal-back.preceptor-stop').waitFor({ state: 'detached' });
+      await press('[data-step=finish]');
+    }
     for (let i = 0; i < 6; i++) await key('Tab');
     if (!(await focused()).inModal) fail('Tab left the finish confirmation');
     await press('[data-step=finish-confirm]');
@@ -2150,6 +2157,12 @@ async function accessibility() {
       await p.locator(`input[name=cd][value="${d.cd}"]`).check();
       await reassessIfNeeded(p);
       await p.getByRole('button', { name: /Finalizar atendimento/ }).click();
+      // a harmful wrong pick meets the preceptor first (PLT-35): back to the decision, then confirm it anyway
+      const stop = p.locator('.modal-back.preceptor-stop');
+      if (await stop.or(p.locator('.modal-back.confirm-finish')).first().waitFor().then(() => stop.count())) {
+        await stop.getByRole('button', { name: 'Rever a decisão' }).click();
+        await p.getByRole('button', { name: /Finalizar atendimento/ }).click();
+      }
       await p.locator('[data-step=finish-confirm]').click();
       await p.waitForSelector('.modal-back.feedback');
     };

@@ -182,7 +182,6 @@ function renderMenuNow() {
         h('div', { class: 'small muted' }, `${state.xp} XP · ${state.shifts} plantões · ${state.badges.length}/${Object.keys(BADGES).length} conquistas`),
         xpBar(lvl.progress),
         lvl.nextXp ? h('div', { class: 'small muted', style: { marginTop: '4px' } }, `Próximo nível em ${lvl.nextXp - state.xp} XP`) : null,
-        tierLine(),
       ),
       h('div', { class: 'menu-actions' },
         h('button', { class: 'btn', onclick: startTutorial }, '🧭 Tutorial'),
@@ -197,8 +196,9 @@ function renderMenuNow() {
         h('button', { class: 'btn ghost', 'data-focus': 'mute', onclick: toggleMute, title: 'Som', 'aria-label': state.settings.muted ? 'Ligar o som' : 'Desligar o som' }, state.settings.muted ? '🔇' : '🔊'),
         musicSlider(),
         motionToggle(),
-        preceptorToggle(),
       ),
+      // the difficulty the title gives (PLT-35), across the whole card
+      h('div', { class: 'tier-row' }, tierLine(), preceptorToggle()),
     ),
     goalsCard(),
     dailyCard(lvl.number),
