@@ -111,6 +111,12 @@ Unscheduled work, no milestone, by type. A new issue joins a milestone only when
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PLT-43](https://github.com/FilipeOliveira94/plantao/issues/43) | Hosting and deploy | release | infrastructure | - | Hi/- | Md/- | Planned |
 
+### Fixes
+
+| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [PLT-237](https://github.com/FilipeOliveira94/plantao/issues/237) | E2E screenshot run clicks the locked PICU unit | release | fix | - | Lo/- | Sm/- | Planned |
+
 ### Maintenance
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
