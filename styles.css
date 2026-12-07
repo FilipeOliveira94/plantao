@@ -202,6 +202,10 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .career-level.locked { color: var(--ink-muted); }
 .career-head { display: flex; justify-content: space-between; gap: var(--sp-2); align-items: baseline; }
 .career-status, .career-unlocks, .career-tier { margin: var(--sp-1) 0 0; }
+.career-unlocks ul { margin: 2px 0 0; padding-left: 1.2em; }
+/* reach and role on a unit card (PLT-31), and what a shift unlocked on its summary */
+.unit .unit-reach { margin: 0 0 var(--sp-1); }
+.unlocked-now { list-style: none; padding: 0; margin: 12px 0 0; font-weight: 600; }
 .specs { display: flex; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-5); }
 .spec { border: 2px solid var(--ink); background: var(--surface-raised); border-radius: var(--r-md); padding: var(--sp-3) 14px; font-weight: var(--fw-bold); box-shadow: var(--lift-1); }
 .spec.selected { background: var(--ink); color: var(--ink-inverse); }
@@ -617,6 +621,14 @@ body:has(.game) #toasts { top: calc(var(--top-h, 56px) + var(--sp-2)); }
 .tutorial-offer, .resume-card { display: flex; gap: var(--sp-3) 18px; flex-wrap: wrap; align-items: center; justify-content: space-between; background: var(--surface-raised); border: 2px solid var(--accent); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); margin: 14px 0 var(--sp-1); }
 .tutorial-offer p, .resume-card p { margin: var(--sp-1) 0 0; }
 .resume-card h2 { font-size: 1rem; margin: 0; }
+/* the daily shift on the menu (PLT-32) */
+.daily-card { background: var(--surface-raised); border: 2px solid var(--ink); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-4); }
+.daily-card h2 { font-size: 1rem; margin: 0; }
+.daily-card p { margin: var(--sp-1) 0 0; }
+.daily-card .menu-actions { margin-top: var(--sp-2); }
+.daily-share .daily-marks { font-size: 1.15rem; letter-spacing: 0.05em; overflow-wrap: anywhere; margin: var(--sp-2) 0 0; }
+.daily-share .menu-actions { margin-top: var(--sp-2); }
+.daily-share-text { margin-top: var(--sp-2); }
 /* daily and weekly goals on the menu (PLT-62) */
 .goals-card { display: grid; grid-template-columns: 2fr 1fr; gap: var(--sp-3) var(--sp-5); background: var(--surface-raised); border: 2px solid var(--ink); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-4); }
 .goals-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--sp-2); }

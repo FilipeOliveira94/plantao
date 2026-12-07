@@ -133,9 +133,10 @@ export const DEFERRED_RESULT = 'Solicitado. O resultado chegará apenas no retor
 export class Shift {
   // caseIds: a fixed list of cases played in that order (the guided first shift, P2-04); events: false turns random events
   // off; deterioration: false keeps every patient as triaged, however long they wait (P1-07; the guided first shift);
-  // splins: false shows them but never spends or gives any (P2-20; the guided first shift). tier: the difficulty tier id
-  // fixed for the whole shift (PLT-35, src/game/difficulty.js); null plays with no tier (every hint, plain targets).
-  constructor({ unit, specialty, seed = Date.now(), completedCases = {}, caseIds = null, events = true, deterioration = true, splins = true, tier = null }) {
+  // splins: false shows them but never spends or gives any (P2-20; the guided first shift).
+  // daily: the day key of a daily shift (PLT-32), or null. tier: the difficulty tier id fixed for the whole shift
+  // (PLT-35, src/game/difficulty.js); null plays with no tier (every hint, plain targets).
+  constructor({ unit, specialty, seed = Date.now(), completedCases = {}, caseIds = null, events = true, deterioration = true, splins = true, daily = null, tier = null }) {
     this.unit = unit;
     this.unitType = UNIT_TYPES[unit.type];
     this.specialty = specialty;
@@ -197,6 +198,7 @@ export class Shift {
     this.splins = this.maxSplins;
     this.splinLog = []; // { delta, reason: 'case' | 'left', at, enc }
     this.walkedOut = null; // { at } once the coordinator took over (P2-20)
+    this.daily = daily;
     this.setTier(tier);
   }
 

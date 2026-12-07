@@ -42,6 +42,7 @@ Value: players have reasons to come back: a daily shift, goals, unlocks at every
 | [PLT-200](https://github.com/FilipeOliveira94/plantao/issues/200) | CI: skip heavy jobs on docs-only PRs | release | infrastructure | v0.3.0 Keep the player | Med/Med | Sm/Sm | Delivered |
 | [PLT-219](https://github.com/FilipeOliveira94/plantao/issues/219) | Four more pediatrics cases | case-library | user-requested | v0.3.0 Keep the player | Hi/- | Md/- | Planned |
 | [PLT-220](https://github.com/FilipeOliveira94/plantao/issues/220) | Four more PICU cases | case-library | user-requested | v0.3.0 Keep the player | Hi/- | Md/- | Planned |
+| [PLT-229](https://github.com/FilipeOliveira94/plantao/issues/229) | Random patient names | case-library | user-requested | v0.3.0 Keep the player | Lo/- | Md/- | Planned |
 
 ## [v0.4.0 A new look and a sense of place](https://github.com/FilipeOliveira94/plantao/milestone/4)
 
@@ -101,6 +102,8 @@ Unscheduled work, no milestone, by type. A new issue joins a milestone only when
 | [PLT-129](https://github.com/FilipeOliveira94/plantao/issues/129) | Lay mode for non-physicians (idea, blocked on legal clearance) | game-modes | planned | - | Hi/- | Lg/- | Planned |
 | [PLT-165](https://github.com/FilipeOliveira94/plantao/issues/165) | Patient death from bad management or long waits | clinical-course | planned | - | Hi/- | Lg/- | Planned |
 | [PLT-181](https://github.com/FilipeOliveira94/plantao/issues/181) | Physician review of every case (v1.0 gate) | case-library | planned | - | Hi/- | Lg/- | Planned |
+| [PLT-228](https://github.com/FilipeOliveira94/plantao/issues/228) | Units with distinct case mixes | case-library | planned | - | Hi/- | Lg/- | Planned |
+| [PLT-230](https://github.com/FilipeOliveira94/plantao/issues/230) | New specialty unlocked on the career ladder | progression | planned | - | Hi/- | Lg/- | Planned |
 
 ### Infrastructure
 

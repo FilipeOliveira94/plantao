@@ -91,14 +91,17 @@ test('time-critical windows never change with the tier', () => {
 
 test('the preceptor\'s stop is noted in the score at no cost', () => {
   const c = CASES.find((x) => x.conduct.options.some((o) => o.harmful));
+  // the player confirms the harmful management after the stop: the same points as without the stop
+  const harmful = c.conduct.options.find((o) => o.harmful).id;
   const play = (stopped) => {
     const e = new Encounter(c, 'upa');
     e.preceptorStopped = stopped;
-    return e.score({ diagnosisId: correctId(c.diagnosis), conductId: correctId(c.conduct), now: 0 });
+    return e.score({ diagnosisId: correctId(c.diagnosis), conductId: harmful, now: 0 });
   };
   const a = play(false), b = play(true);
   assert.equal(a.points, b.points);
   assert.equal(b.preceptorStopped, true);
+  assert.equal(b.harmful, true);
   assert.ok(b.lines.some((l) => l.label === 'Preceptoria barrou conduta danosa' && l.v === 0));
 });
 

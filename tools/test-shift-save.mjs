@@ -123,8 +123,8 @@ test('play after a restore goes exactly as it would have without the reload', ()
 
 test('every field of Shift and Encounter is saved or rebuilt on restore', () => {
   // a new field fails here until shift-save.js handles it (and SNAPSHOT_FORMAT is bumped, unless an older snapshot
-  // without it still restores: PLT-35's tier and preceptorStopped default when missing)
-  const SHIFT = ['unit', 'unitType', 'specialty', 'rnd', 'clock', 'realMs', 'labExtra', 'effects', 'messages', 'results', 'satisfaction',
+  // without it reads correctly as is, like `daily`, PLT-32, and PLT-35's tier and preceptorStopped)
+  const SHIFT = ['unit', 'unitType', 'specialty', 'daily', 'rnd', 'clock', 'realMs', 'labExtra', 'effects', 'messages', 'results', 'satisfaction',
     'satisfactionLog', 'lostSpans', 'waitRnd', 'deterioration', 'optionRnd', 'encounters', 'eventRnd', 'pendingEvents', 'current',
     'splinsOn', 'maxSplins', 'splins', 'splinLog', 'walkedOut', 'tier'];
   const ENC = ['base', 'c', 'deterioratedAt', 'unitType', 'asked', 'examined', 'requested', 'minutesSpent', 'time', 'roomSpans', 'roomWaits',

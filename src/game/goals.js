@@ -4,6 +4,7 @@
 // goal pays its XP once, at the end of the shift that completes it.
 import { UNITS, SPECIALTIES } from '../data/catalog.js';
 import { mulberry32 } from './shift.js';
+import { openUnits } from './unlocks.js';
 
 // A good shift earns about 850 XP (progress.js, LEVELS): the three daily goals together pay about one good
 // shift and the weekly goal about two.
@@ -102,9 +103,10 @@ const POOL = [
 
 export const GOALS = Object.fromEntries(POOL.map((g) => [g.id, g]));
 
-/** Whether a player at `level` has the units and specialties a goal needs. */
-export function goalAvailable(goal, level) {
-  const open = UNITS.filter((u) => u.unlockLevel <= level);
+/** Whether a player at `level`, with `counts` finished shifts per unit type (unit goals, PLT-31), has the units and
+ *  specialties a goal needs. */
+export function goalAvailable(goal, level, counts = {}) {
+  const open = openUnits(level, counts);
   const n = goal.need ?? {};
   if (n.unitType && !open.some((u) => u.type === n.unitType)) return false;
   if (n.specs && !n.specs.every((s) => open.some((u) => u.specialties.includes(s)))) return false;
@@ -112,16 +114,17 @@ export function goalAvailable(goal, level) {
   return true;
 }
 
-// FNV-1a, so a date key turns into the same seed everywhere
-function hash(text) {
+/** FNV-1a, so a date key turns into the same seed everywhere (also the daily shift's draw, PLT-32). */
+export function hash(text) {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return h >>> 0;
 }
 
-/** The goal ids drawn for a period key at a level: `count` goals of different families, the same for every player. */
-export function drawGoals(period, key, level, count = period === 'day' ? DAILY_COUNT : 1) {
-  const pool = POOL.filter((g) => g.period === period && goalAvailable(g, level));
+/** The goal ids drawn for a period key for the units a player has: `count` goals of different families, the same
+ *  for every player with the same units. */
+export function drawGoals(period, key, level, { counts = {}, count = period === 'day' ? DAILY_COUNT : 1 } = {}) {
+  const pool = POOL.filter((g) => g.period === period && goalAvailable(g, level, counts));
   const rnd = mulberry32(hash(`${period}:${key}`));
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   const picked = [];
@@ -138,7 +141,7 @@ export function ensureGoals(state, now, level) {
   let changed = false;
   for (const period of ['day', 'week']) {
     if (state.goals[period]?.key === keys[period]) continue;
-    state.goals[period] = { key: keys[period], ids: drawGoals(period, keys[period], level), paid: [] };
+    state.goals[period] = { key: keys[period], ids: drawGoals(period, keys[period], level, { counts: state.counters?.shiftsByType }), paid: [] };
     changed = true;
   }
   return changed;

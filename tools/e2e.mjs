@@ -12,6 +12,8 @@ import { clockLabelAt } from '../src/game/time.js';
 import { consultTarget } from '../src/game/encounter.js';
 import { ACTION_COST, UNITS } from '../src/data/catalog.js';
 import { drawGoals, periodKeys, DAILY_XP } from '../src/game/goals.js';
+import { dailyPlan, shareText } from '../src/game/daily.js';
+import { SAVE_VERSION } from '../src/game/progress.js';
 
 const require = createRequire(import.meta.url);
 let chromium, devices;
@@ -521,7 +523,10 @@ try {
   if (state(c.rows[0]) !== 'current' || !c.rows[0].bar) throw new Error('at 0 XP level 1 must be current with a progress bar');
   if (state(c.rows[1]) !== 'locked' || !/faltam 1000 XP/.test(c.rows[1].text)) throw new Error(`level 2 at 0 XP: ${c.rows[1].text}`);
   if (!/Hospital Geral Pedra Lilás/.test(c.rows[1].text) || !/Hospital Infantil Bosque Sereno/.test(c.rows[1].text)) throw new Error('level 2 must list the two units it unlocks');
-  if (!/Nenhum desbloqueio por enquanto/.test(c.rows[3].text)) throw new Error('level 4 must say it unlocks nothing yet');
+  // every level from 2 on unlocks something (PLT-31); goal units show the goal with its progress
+  if (c.rows.some((r) => /Nenhum desbloqueio/.test(r.text))) throw new Error('a level still says it unlocks nothing');
+  if (!/UPA 24h Vento Leste/.test(c.rows[3].text)) throw new Error(`level 4 must list its unit: ${c.rows[3].text}`);
+  if (!/Hospital Geral Areia Dourada.*Conclua 3 plantões em UPA \(0\/3\)/s.test(c.rows[4].text)) throw new Error(`level 5 must list its unit with the goal: ${c.rows[4].text}`);
   if (await page.locator('.career-notice').count()) throw new Error('a fresh career must not get the career notice');
   const lockedCard = page.locator('.unit.locked').first();
   const lockedText = await lockedCard.innerText();
@@ -550,7 +555,7 @@ try {
 
   // save: the menu says progress lives in this browser; the v1 seed above was migrated
   if (!/só neste navegador/.test(await page.locator('.save-notice').textContent())) throw new Error('menu misses the browser-only save notice');
-  if (await page.evaluate(() => window.__plantao.state.version) !== 7) throw new Error('v1 save was not migrated to version 7');
+  if (await page.evaluate(() => window.__plantao.state.version) !== SAVE_VERSION) throw new Error(`v1 save was not migrated to version ${SAVE_VERSION}`);
   // export as a code, reset, import the code back
   await page.getByRole('button', { name: /Exportar progresso/ }).click();
   const code = await page.locator('.modal .save-code').inputValue();
@@ -587,7 +592,9 @@ try {
   if (await page.evaluate(() => window.__plantao.state.xp) !== 3000) throw new Error('file import did not restore XP');
   console.log('✔ save: notice, migration, export and import (file, code), bad code');
 
-  const units = await page.$$eval('.unit', (els) => els.length);
+  // the open units at this XP (level 3); later units (PLT-31) reuse these types and case pools, which the unit tests
+  // cover for every unit (test-case-pools, test-clock)
+  const units = await page.$$eval('.unit:not(.locked)', (els) => els.length);
   let reportChecked = false;
   let tabsChecked = false;
   let menuChecked = false;
@@ -597,7 +604,7 @@ try {
   let roomWaitSeen = false;
   let criticalChecked = false;
   for (let u = 0; u < units; u++) {
-    await page.locator('.unit').nth(u).click();
+    await page.locator('.unit:not(.locked)').nth(u).click();
     const specs = await page.locator('.spec').count();
     for (let s = 0; s < specs; s++) {
       await page.locator('.spec').nth(s).click();
@@ -757,7 +764,7 @@ try {
       console.log(`✔ unit ${u} · specialty ${s}`);
       await page.getByRole('button', { name: /Voltar ao menu/ }).click();
       if (await page.evaluate(() => window.__plantao.music)) throw new Error('music still playing on the menu');
-      await page.locator('.unit').nth(u).click();
+      await page.locator('.unit:not(.locked)').nth(u).click();
     }
   }
   if (!reportChecked) throw new Error('report link was never checked');
@@ -1530,6 +1537,8 @@ try {
   await accessibility();
   await resumeAfterReload();
   await goalsRun();
+  await unlocksRun();
+  await dailyRun();
   await logbookRun({ viewport: { width: 1366, height: 820 } }, 'desktop');
   await logbookRun(devices['Pixel 7'], 'phone');
   await splinsRun();
@@ -1711,7 +1720,8 @@ async function phoneFixes() {
   const start = p.getByRole('button', { name: /Começar plantão/ });
   if (await inScrollBox(start)) fail('the start button is on screen before any tap, so the check proves nothing');
   await p.locator('.unit:not(.locked)').first().tap();
-  await p.waitForTimeout(700); // a smooth scroll
+  // a smooth scroll, longer since every level has a unit card (PLT-31)
+  for (let t = 0; t < 25 && !await inScrollBox(start); t++) await p.waitForTimeout(100);
   if (!await inScrollBox(start)) fail('a unit tap leaves the start button off screen');
   await shots('1-unit-tap');
 
@@ -1929,8 +1939,8 @@ async function desktopStart() {
   }
 
   // tall enough to show the button after the pick (which adds the specialty row), short enough that the page can scroll
-  // 1500: the goals card (PLT-62) and the difficulty line and preceptor toggle (PLT-35) sit above the units
-  const { ctx, p, start } = await open({ viewport: { width: 1366, height: 1500 } });
+  // 1950: the goals card (PLT-62), the daily card (PLT-32) and the difficulty line and preceptor toggle (PLT-35) sit above the units, and every level has a unit card (PLT-31)
+  const { ctx, p, start } = await open({ viewport: { width: 1366, height: 1950 } });
   await p.locator('.unit:not(.locked)').first().click();
   await p.waitForTimeout(700); // room for a smooth scroll that should not happen
   if (!await inScrollBox(start)) fail('the start button is off screen in a tall window, so the no-scroll check proves nothing');
@@ -2373,7 +2383,7 @@ async function resumeAfterReload() {
   await p.evaluate(() => window.__plantao.seedNextShift(314));
   await p.getByRole('button', { name: /Começar plantão/ }).click();
   await p.waitForSelector('.game');
-  if ((await stored()).version !== 7) fail('the save was not migrated to v7');
+  if ((await stored()).version !== SAVE_VERSION) fail(`the save was not migrated to v${SAVE_VERSION}`);
   await p.locator('.qcard button:not([disabled])').first().click();
   await p.getByRole('tab', { name: /Anamnese/ }).click();
   await p.locator('.pane .opt').first().click();
@@ -2513,7 +2523,8 @@ async function goalsRun() {
     await p.locator(`[data-focus="unit:${ubs.id}"]`).click();
     await p.getByRole('button', { name: /Começar plantão/ }).click();
     await p.waitForSelector('.game');
-    await p.evaluate(() => { const s = window.__plantao.shift; s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+    // the patients arrive just before the end, so none leaves unseen and the coordinator never takes the shift (P2-20)
+    await p.evaluate(() => { const s = window.__plantao.shift; for (const e of s.encounters) e.arrivedAt = Math.max(e.arrivedAt, s.endsAt - 1); s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
     await p.waitForSelector('.modal-back.summary', { timeout: 3000 });
   };
   const xp = await p.evaluate(() => window.__plantao.state.xp);
@@ -2539,6 +2550,177 @@ async function goalsRun() {
   if (SHOTS) await phone.p.screenshot({ path: `${SHOTS}/40c-goals-phone.png` });
   await phone.ctx.close();
   console.log('✔ goals: menu card with 3 daily goals, the weekly goal and the time left on desktop and Pixel 7; a UBS shift pays its goal once, shown in the summary and the card');
+}
+
+// Unlocks on every level (PLT-31): at level 5 with two UPA shifts, the Fortaleza card shows the level reached and the
+// goal at 2/3 in visible text; the third UPA shift opens it, the summary names it, and the menu card is open.
+async function unlocksRun() {
+  const fail = (msg) => { throw new Error(`unlocks: ${msg}`); };
+  const fort = UNITS.find((u) => u.id === 'hospital-fortaleza');
+  const upa = UNITS.find((u) => u.id === 'upa-belem');
+  const open = async (opts) => {
+    const ctx = await browser.newContext(opts);
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`unlocks: ${e.message}`));
+    await p.goto(`${SITE}?clock=manual`);
+    await p.evaluate((k) => localStorage.setItem(k, JSON.stringify({ version: 8, tutorial: 'done', xp: 7000, counters: { cleanStreak: 0, shiftsByType: { upa: 2 } } })), await p.evaluate(() => window.__plantao.saveKey));
+    await p.reload();
+    return { ctx, p };
+  };
+  const checkCard = async (p, where) => {
+    const card = p.locator(`[data-focus="unit:${fort.id}"]`);
+    await card.scrollIntoViewIfNeeded();
+    if (!await inScrollBox(card.locator('.lock-goal'))) fail(`${where}: the goal line is not in view`);
+    if (!await card.isDisabled()) fail(`${where}: the goal-locked card can be picked`);
+    const text = await card.innerText();
+    if (!/Nível 5 · Residente R3/.test(text) || !/Nível alcançado/.test(text) || !/Conclua 3 plantões em UPA \(2\/3\)/.test(text)) fail(`${where}: card text: ${text}`);
+    if (!/Atende 1,2 milhão de pessoas · Referência regional/.test(text)) fail(`${where}: the card does not show its reach and role: ${text}`);
+    const box = await card.boundingBox();
+    if (box.x < 0 || box.x + box.width > (p.viewportSize().width + 1)) fail(`${where}: the card is wider than the screen`);
+  };
+
+  const { ctx, p } = await open({ viewport: { width: 1366, height: 820 } });
+  const arrival = p.locator('.popup.arrival:not(.out)');
+  await p.addLocatorHandler(arrival, async () => { await arrival.getByRole('button', { name: 'Depois' }).click(); }, { noWaitAfter: true });
+  const event = p.locator('.popup.event:not(.out)');
+  await p.addLocatorHandler(event, async () => { await event.getByRole('button', { name: 'Entendi' }).click(); }, { noWaitAfter: true });
+  await checkCard(p, 'desktop');
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/41a-unlock-goal-card.png` });
+  await p.locator(`[data-focus="unit:${upa.id}"]`).click();
+  await p.getByRole('button', { name: /Começar plantão/ }).click();
+  await p.waitForSelector('.game');
+  // the patients arrive just before the end, so none leaves unseen and the coordinator never takes the shift (P2-20):
+  // a shift it took over would not count toward the goal
+  await p.evaluate(() => { const s = window.__plantao.shift; for (const e of s.encounters) e.arrivedAt = Math.max(e.arrivedAt, s.endsAt - 1); s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+  await p.waitForSelector('.modal-back.summary', { timeout: 3000 });
+  const line = (await p.locator('.modal-back.summary .unlocked-now').textContent().catch(() => '')) ?? '';
+  if (!line.includes(`Nova unidade: ${fort.name} (${fort.city}/${fort.uf})`)) fail(`the summary does not name the unit it opened: "${line}"`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/41b-unlock-summary.png` });
+  await p.locator('[data-step=summary-menu]').click();
+  await p.waitForSelector('.menu');
+  const card = p.locator(`[data-focus="unit:${fort.id}"]`);
+  if (await card.isDisabled() || await card.locator('.lock-info').count()) fail('the Fortaleza card is still locked after the third UPA shift');
+  if (await p.evaluate(() => window.__plantao.state.counters.shiftsByType.upa) !== 3) fail('the UPA count is not 3');
+  await ctx.close();
+
+  const phone = await open({ ...devices['Pixel 7'] });
+  await checkCard(phone.p, 'Pixel 7');
+  if (SHOTS) await phone.p.screenshot({ path: `${SHOTS}/41c-unlock-goal-phone.png` });
+  await phone.ctx.close();
+  console.log('✔ unlocks: a goal-locked card shows level, goal 2/3, reach and role on desktop and Pixel 7; the third UPA shift opens it and the summary names it');
+}
+
+// The daily shift (PLT-32), with the goals clock fixed at noon in Brasília: below level 2 the card is locked in
+// visible text; at level 2 it names the day's unit, plays to the summary with the result to copy (the clipboard is
+// blocked, so the text shows in a box), and the card then says it is done with a streak of 1. The next day a reload
+// mid-shift offers it on the resume card, and leaving it ends the attempt; the day after, the streak shows 0.
+async function dailyRun() {
+  const fail = (msg) => { throw new Error(`daily: ${msg}`); };
+  const day0 = Date.UTC(2026, 11, 6, 15);
+  const keyOf = (ms) => periodKeys(new Date(ms)).day;
+  const open = async (opts, at, save) => {
+    const ctx = await browser.newContext(opts);
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(`daily: ${e.message}`));
+    await p.goto(`${SITE}?clock=manual&goalsNow=${at}`);
+    if (save) await p.evaluate(([k, v]) => localStorage.setItem(k, v), [await p.evaluate(() => window.__plantao.saveKey), JSON.stringify(save)]);
+    await p.reload();
+    const arrival = p.locator('.popup.arrival:not(.out)');
+    await p.addLocatorHandler(arrival, async () => { await arrival.getByRole('button', { name: 'Depois' }).click(); }, { noWaitAfter: true });
+    const event = p.locator('.popup.event:not(.out)');
+    await p.addLocatorHandler(event, async () => { await event.getByRole('button', { name: 'Entendi' }).click(); }, { noWaitAfter: true });
+    return { ctx, p };
+  };
+  const card = (p) => p.locator('[data-daily]');
+  const stateOf = async (p) => card(p).locator('[data-daily-state]').getAttribute('data-daily-state');
+  const inView = async (p, where) => {
+    await card(p).scrollIntoViewIfNeeded();
+    if (!await inScrollBox(card(p))) fail(`${where}: the card is not in view`);
+    const box = await card(p).boundingBox();
+    if (box.x < 0 || box.x + box.width > (p.viewportSize().width + 1)) fail(`${where}: the card is wider than the screen`);
+  };
+  const level2 = { version: 9, tutorial: 'done', xp: 1000 };
+
+  // below level 2: locked, in visible text
+  for (const [opts, where] of [[{ viewport: { width: 1366, height: 820 } }, 'desktop'], [{ ...devices['Pixel 7'] }, 'Pixel 7']]) {
+    const { ctx, p } = await open(opts, day0, { version: 9, tutorial: 'done', xp: 0 });
+    await inView(p, `locked, ${where}`);
+    if (await stateOf(p) !== 'locked' || !/Abre no nível 2 · Interno\(a\)/.test(await card(p).innerText())) fail(`${where}: the card is not locked in visible text`);
+    if (await card(p).getByRole('button').count()) fail(`${where}: a locked card has a button`);
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/42a-daily-locked-${where === 'desktop' ? 'desktop' : 'phone'}.png` });
+    await ctx.close();
+  }
+
+  // day 0 at level 2: the day's unit, played to the end
+  const plan = dailyPlan(keyOf(day0), 2, {});
+  const { ctx, p } = await open({ viewport: { width: 1366, height: 820 } }, day0, level2);
+  await inView(p, 'open');
+  const text0 = await card(p).innerText();
+  if (await stateOf(p) !== 'open' || !text0.includes(plan.unit.name) || !/0 dias seguidos · recorde 0/.test(text0)) fail(`the open card: ${text0}`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/42b-daily-open.png` });
+  await card(p).getByRole('button', { name: /Começar o plantão do dia/ }).click();
+  await p.waitForSelector('.game');
+  const live = await p.evaluate(() => { const s = window.__plantao.shift; return { daily: s.daily, unit: s.unit.id, cases: s.encounters.map((e) => e.base.id) }; });
+  if (live.daily !== plan.key || live.unit !== plan.unit.id || JSON.stringify(live.cases) !== JSON.stringify(plan.caseIds)) fail(`the shift is not the day's draw: ${JSON.stringify(live)}`);
+  await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('blocked')) } }));
+  await p.evaluate(() => { const s = window.__plantao.shift; for (const e of s.encounters) e.arrivedAt = Math.max(e.arrivedAt, s.endsAt - 1); s.advance(s.endsAt - s.clock - 1); window.__plantao.clock.step(10_000); });
+  await p.waitForSelector('.modal-back.summary', { timeout: 3000 });
+  const done = await p.evaluate(() => window.__plantao.state.daily);
+  if (done.day?.status !== 'done' || done.streak.count !== 1 || done.day.marks.length !== 5) fail(`the save after the summary: ${JSON.stringify(done)}`);
+  const want = shareText(done.day, 1);
+  const share = p.locator('.modal-back.summary .daily-share');
+  await share.getByRole('button', { name: 'Copiar resultado' }).click();
+  const box = share.locator('textarea');
+  await box.waitFor({ state: 'visible' });
+  if (await box.inputValue() !== want) fail(`the shared text: ${await box.inputValue()}`);
+  if (!want.includes('✖️ ✖️ ✖️ ✖️ ✖️') || /https?:/.test(want)) fail(`the shared text does not mark the 5 unseen patients, or has a link: ${want}`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/42c-daily-summary.png` });
+  await p.locator('[data-step=summary-menu]').click();
+  await p.waitForSelector('.menu');
+  const text1 = await card(p).innerText();
+  if (await stateOf(p) !== 'done' || !/próximo em 12 h 0 min/.test(text1) || !/1 dia seguido · recorde 1/.test(text1)) fail(`the done card: ${text1}`);
+  if (await card(p).getByRole('button', { name: /Começar o plantão do dia/ }).count()) fail('the done card can start the daily again');
+  await ctx.close();
+
+  // day 1: a reload mid-shift offers it on the resume card; leaving it ends the attempt
+  const day1 = day0 + 86_400_000;
+  const s1 = await open({ viewport: { width: 1366, height: 820 } }, day1, { ...level2, daily: done });
+  if (await stateOf(s1.p) !== 'open' || !/1 dia seguido/.test(await card(s1.p).innerText())) fail('day 1: the card is not open with the streak of 1');
+  await card(s1.p).getByRole('button', { name: /Começar o plantão do dia/ }).click();
+  await s1.p.waitForSelector('.game');
+  await s1.p.evaluate(() => window.__plantao.clock.step(1000));
+  await s1.p.reload();
+  await s1.p.waitForSelector('.menu');
+  if (await stateOf(s1.p) !== 'started') fail('day 1: the card does not say the daily is under way');
+  if (!/Plantão do dia em andamento/.test(await s1.p.locator('.resume-card').innerText())) fail('day 1: the resume card does not name the daily');
+  await s1.p.getByRole('button', { name: /Retomar plantão/ }).click();
+  await s1.p.waitForSelector('.game');
+  if (await s1.p.evaluate(() => window.__plantao.shift.daily) !== keyOf(day1)) fail('day 1: the resumed shift lost its day');
+  await s1.p.getByRole('button', { name: 'Sair do plantão' }).click();
+  if (!/sair encerra a tentativa de hoje/.test(await s1.p.locator('.modal-back').last().innerText())) fail('day 1: the leave dialog does not warn about the attempt');
+  await s1.p.getByRole('button', { name: 'Sair', exact: true }).click();
+  await s1.p.waitForSelector('.menu');
+  const text2 = await card(s1.p).innerText();
+  if (await stateOf(s1.p) !== 'left' || !/não concluído/.test(text2) || await card(s1.p).getByRole('button').count()) fail(`day 1: the card after leaving: ${text2}`);
+  const after = await s1.p.evaluate(() => window.__plantao.state);
+  if (after.activeShift || after.daily.day.status !== 'left') fail('day 1: leaving kept the shift or the attempt');
+  if (SHOTS) await s1.p.screenshot({ path: `${SHOTS}/42d-daily-left.png` });
+  await s1.ctx.close();
+
+  // day 2: day 1 was not finished, so the streak shows 0 and the best stays 1; the card fits a phone
+  const s2 = await open({ ...devices['Pixel 7'] }, day1 + 86_400_000, { ...level2, daily: after.daily });
+  await inView(s2.p, 'day 2, Pixel 7');
+  if (await stateOf(s2.p) !== 'open' || !/0 dias seguidos · recorde 1/.test(await card(s2.p).innerText())) fail(`day 2: ${await card(s2.p).innerText()}`);
+  if (SHOTS) await s2.p.screenshot({ path: `${SHOTS}/42e-daily-phone.png` });
+  // another tab used day 2's attempt after this menu was drawn: the start button refuses and the card catches up
+  const day2 = keyOf(day1 + 86_400_000);
+  await s2.p.evaluate(([k, d]) => { const v = JSON.parse(localStorage.getItem(k)); v.daily.day = { ...v.daily.day, key: d, status: 'left' }; localStorage.setItem(k, JSON.stringify(v)); },
+    [await s2.p.evaluate(() => window.__plantao.saveKey), day2]);
+  await card(s2.p).getByRole('button', { name: /Começar o plantão do dia/ }).tap();
+  await s2.p.waitForSelector('[data-daily-state="left"]', { timeout: 3000 }).catch(() => fail('day 2: a second tab could start the daily again'));
+  if (await s2.p.locator('.game').count()) fail('day 2: the stale tab started a shift');
+  await s2.ctx.close();
+  console.log('✔ daily: locked below level 2; the day\'s draw plays to a summary with the result to copy; done card with streak 1; resume and leave end day 1; streak 0 on day 2 on a phone; a stale tab cannot start it twice');
 }
 
 // Splins (P2-20): a wrong case costs one, a right one gives it back, and at 0 Claudio takes over: his card, then a
