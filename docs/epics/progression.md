@@ -14,6 +14,7 @@ What the player earns from play, from a case's score and Splins up to career tit
 - 2026-11-29: Career stats read from the per-shift history (PLT-149), not from the save alone ([#82 comment](https://github.com/FilipeOliveira94/plantao/issues/82)).
 - 2026-11-30: Every unit's shift has 5 patients, and Splins are always 60% of the patients: 3 in a standard shift (PLT-191, PR #193).
 - 2026-12-06: The daily shift opens at level 2 (PLT-31). The day's seed shuffles every unit and the daily is the first one the player has open, so players who share that unit share the shift; one attempt a day, and leaving it uses the attempt; the shared result has no link (PLT-32).
+- 2026-12-06: Three difficulty tiers by title (PLT-35). Acadêmico(a) and Interno(a) play supervised: every highlight, 25% more consultation time, and a preceptor review that stops a harmful conduct once per patient, on by default and turned off only after a "physicians only" confirmation. Residents get board highlights only, the standard time and an optional preceptor. Assistente and above get no highlight, 15% less time and no preceptor. Time-critical windows never change. The tier is fixed when a shift starts. The high-acuity gate (PICU and arrest cases need a title) moved to PLT-233, which waits for more cases or case variants.
 
 ## Reports
 

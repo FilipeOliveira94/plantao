@@ -96,6 +96,14 @@ const canScroll = (p, sel = null) => p.evaluate((s) => {
 }, sel);
 // A patient who worsened while waiting (P1-07) must be reassessed before the decision: examine the item as a
 // player would, then go back to the Decisão tab (the choices made there are kept). Any run can meet one.
+// Starts the chosen shift and plays it supervised (PLT-35). From 3000 XP on (Residente R1, which opens every unit) a
+// shift plays the resident tier, which hides the chart's highlights these flows check; difficultyRun covers each tier.
+async function startSupervised(pg) {
+  await pg.getByRole('button', { name: /Começar plantão/ }).click();
+  await pg.waitForSelector('.game');
+  await pg.evaluate(() => window.__plantao.shift.setTier('supervised'));
+}
+
 async function reassessIfNeeded(pg) {
   if (!await pg.evaluate(() => !!window.__plantao.shift.current?.needsReassessment)) return false;
   await pg.getByRole('tab', { name: /Exame físico/ }).click();
@@ -422,8 +430,7 @@ try {
     if (sv.tutorial !== 'skipped' || sv.xp !== 0) throw new Error(`"Pular tutorial" mid-shift: ${JSON.stringify(sv)}`);
     // a normal shift has no coach and the calm highlight
     await page.locator('.unit').first().click();
-    await page.getByRole('button', { name: /Começar plantão/ }).click();
-    await page.waitForSelector('.game');
+    await startSupervised(page);
     if (await coach.count() || await page.evaluate(() => document.body.classList.contains('tutorial'))) throw new Error('a normal shift shows the tutorial coach');
     if ((await page.locator('.game .shift-notice').textContent())?.trim() !== 'Jogo educativo com casos fictícios, para médicos e estudantes de medicina. Não é orientação médica.') throw new Error('a normal shift does not show the short notice');
     await page.getByRole('button', { name: 'Sair do plantão' }).click();
@@ -438,8 +445,7 @@ try {
     // A seeded shift with no events, so the arrivals are the same on every run and no event changes the hint (#157).
     await page.locator('.unit').first().click();
     await page.evaluate((seed) => window.__plantao.seedNextShift(seed), SHIFT_SEED);
-    await page.getByRole('button', { name: /Começar plantão/ }).click();
-    await page.waitForSelector('.game');
+    await startSupervised(page);
     await page.evaluate(() => { window.__plantao.shift.pendingEvents = []; });
     for (let i = 0; i < 30 && await page.evaluate(() => window.__plantao.shift.queue().length < 3 && window.__plantao.shift.upcoming().length); i++) {
       await page.evaluate(() => window.__plantao.clock.step(50000));
@@ -602,8 +608,7 @@ try {
     const specs = await page.locator('.spec').count();
     for (let s = 0; s < specs; s++) {
       await page.locator('.spec').nth(s).click();
-      await page.getByRole('button', { name: /Começar plantão/ }).click();
-      await page.waitForSelector('.game');
+      await startSupervised(page);
       // music: the unit's track (and weather) plays during the shift, and the slider sets and saves the volume
       const mus = await page.evaluate(() => ({ playing: window.__plantao.music, expected: window.__plantao.shift.unit.music }));
       if (!mus.expected?.track || mus.playing?.track !== mus.expected.track || mus.playing.weather !== (mus.expected.weather ?? null)) throw new Error(`music ${JSON.stringify(mus.playing)} != ${JSON.stringify(mus.expected)}`);
@@ -827,8 +832,7 @@ try {
   // and patients left unseen are listed in the summary and cost XP from the closing bonus
   await page.locator('.unit').first().click();
   await page.locator('.spec').first().click();
-  await page.getByRole('button', { name: /Começar plantão/ }).click();
-  await page.waitForSelector('.game');
+  await startSupervised(page);
   if (!/fim 19:00/.test(await page.locator('.clock').textContent())) throw new Error('top bar does not show the end of the shift');
   // mount() skips empty children: no stray "null" where the clock-jump chip is absent
   if (/\bnull\b|\bfalse\b/.test(await page.locator('.topbar').textContent())) throw new Error(`top bar shows a stray null or false: ${await page.locator('.topbar').textContent()}`);
@@ -875,8 +879,7 @@ try {
   {
     await page.locator('.unit').first().click();
     await page.locator('.spec').first().click();
-    await page.getByRole('button', { name: /Começar plantão/ }).click();
-    await page.waitForSelector('.game');
+    await startSupervised(page);
     const step = (ms) => page.evaluate((v) => {
       const s = window.__plantao.shift;
       const before = { clock: s.clock, spent: s.current?.minutesSpent ?? 0 };
@@ -936,8 +939,7 @@ try {
   {
     await page.locator('.unit').first().click();
     await page.locator('.spec').first().click();
-    await page.getByRole('button', { name: /Começar plantão/ }).click();
-    await page.waitForSelector('.game');
+    await startSupervised(page);
     // a second patient waits from 07:00, so the queue has someone waiting while the first is seen
     await page.evaluate(() => { const e = window.__plantao.shift.encounters[1]; e.arrivedAt = 0; e._arrivalNotified = true; });
     const step = (ms) => page.evaluate((v) => window.__plantao.clock.step(v), ms);
@@ -990,7 +992,7 @@ try {
     const setSpent = (f) => page.evaluate(async (frac) => {
       const { consultTarget } = await import('./src/game/encounter.js');
       const e = window.__plantao.shift.current;
-      const d = Math.ceil(consultTarget(e.c) * frac) - e.minutesSpent;
+      const d = Math.ceil(consultTarget(e.c, e.budgetScale) * frac) - e.minutesSpent;
       e.minutesSpent += d; e.time.thinking += d;
       window.__plantao.clock.step(0);
     }, f);
@@ -1011,8 +1013,7 @@ try {
   {
     await page.locator('.unit').first().click();
     await page.locator('.spec').first().click();
-    await page.getByRole('button', { name: /Começar plantão/ }).click();
-    await page.waitForSelector('.game');
+    await startSupervised(page);
     // nobody here yet and no random event: everyone arrives a few minutes in, the first one red so their card stays
     // up until answered
     await page.evaluate(() => {
@@ -1046,8 +1047,7 @@ try {
   for (let tries = 0; ; tries++) {
     await page.locator('.unit').first().click();
     await page.locator('.spec').first().click();
-    await page.getByRole('button', { name: /Começar plantão/ }).click();
-    await page.waitForSelector('.game');
+    await startSupervised(page);
     if (await page.evaluate(() => window.__plantao.shift.encounters.find((e) => e.arrivedAt === 0).c.triage.priority !== 'green')) break;
     if (tries >= 20) throw new Error('the green patient arrived first in 20 shifts');
     await reloadFresh(page);
@@ -1101,8 +1101,7 @@ try {
     const startAndOpenTests = async () => {
       await page.locator('.unit').first().click();
       await page.locator('.spec').first().click();
-      await page.getByRole('button', { name: /Começar plantão/ }).click();
-      await page.waitForSelector('.game');
+      await startSupervised(page);
       await page.locator('.qcard button:not([disabled])').first().click();
       await page.getByRole('tab', { name: /Exames/ }).click();
     };
@@ -1149,8 +1148,7 @@ try {
   await page.removeLocatorHandler(arrivalCard);
   await page.locator('.unit').first().click();
   await page.locator('.spec').first().click();
-  await page.getByRole('button', { name: /Começar plantão/ }).click();
-  await page.waitForSelector('.game');
+  await startSupervised(page);
   await page.locator('.qcard button:not([disabled])').first().click();
   await page.getByRole('tab', { name: /Anamnese/ }).click();
   await page.locator('.pane .opt').first().click();
@@ -1212,8 +1210,7 @@ try {
     await page.locator('.unit').nth(1).click(); // UPA
     await page.locator('.spec').first().click();
     await page.evaluate((seed) => window.__plantao.seedNextShift(seed), SHIFT_SEED); // the same real cases every run (#157)
-    await page.getByRole('button', { name: /Começar plantão/ }).click();
-    await page.waitForSelector('.game');
+    await startSupervised(page);
     const fx = await page.evaluate(async () => {
       const { fixtureCase } = await import('/test-fixtures/deterioration-case.mjs');
       const { Encounter } = await import('./src/game/encounter.js');
@@ -1285,8 +1282,7 @@ try {
     await page.locator('.unit').nth(1).click(); // UPA
     await page.locator('.spec').first().click();
     await page.evaluate((seed) => window.__plantao.seedNextShift(seed), SHIFT_SEED); // the same real cases every run (#157)
-    await page.getByRole('button', { name: /Começar plantão/ }).click();
-    await page.waitForSelector('.game');
+    await startSupervised(page);
     const dg = await page.evaluate(async (id) => {
       const { CASES } = await import('./src/data/cases/index.js');
       const { Encounter } = await import('./src/game/encounter.js');
@@ -1330,8 +1326,7 @@ try {
   await page.removeLocatorHandler(eventCard);
   await page.locator('.unit').first().click();
   await page.locator('.spec').first().click();
-  await page.getByRole('button', { name: /Começar plantão/ }).click();
-  await page.waitForSelector('.game');
+  await startSupervised(page);
   await page.locator('.qcard button:not([disabled])').first().click();
   await page.getByRole('tab', { name: /Anamnese/ }).click();
   const evAt = await page.evaluate(() => {
@@ -1385,8 +1380,7 @@ try {
   // next step (P2-01): one highlighted action per state, empty states say what to do, a result toast opens the results
   await page.locator('.unit').nth(1).click(); // UPA: lab results come back during the shift
   await page.locator('.spec').first().click();
-  await page.getByRole('button', { name: /Começar plantão/ }).click();
-  await page.waitForSelector('.game');
+  await startSupervised(page);
   await page.evaluate(() => {
     const s = window.__plantao.shift;
     s.pendingEvents = [];
@@ -1548,6 +1542,7 @@ try {
   await logbookRun({ viewport: { width: 1366, height: 820 } }, 'desktop');
   await logbookRun(devices['Pixel 7'], 'phone');
   await splinsRun();
+  await difficultyRun();
   await trailerRun();
   // PICU scene
   if (SHOTS) {
@@ -1781,8 +1776,8 @@ async function phoneFixes() {
   if (await p.locator('.tab-hint.left').isVisible()) fail('the left hint did not bring the Triagem tab back');
 
   // every action shows its share of the consultation target, without a hover
-  const c = await p.evaluate(() => window.__plantao.shift.current.c);
-  const share = (cost) => `⏱ +${Math.max(1, Math.round((cost / consultTarget(c)) * 100))}%`;
+  const { c, scale } = await p.evaluate(() => ({ c: window.__plantao.shift.current.c, scale: window.__plantao.shift.current.budgetScale }));
+  const share = (cost) => `⏱ +${Math.max(1, Math.round((cost / consultTarget(c, scale)) * 100))}%`;
   for (const [tabName, cost, sel] of [['Anamnese', ACTION_COST.question, '.pane .opts .opt'], ['Exame físico', ACTION_COST.physical, '.pane .opts .opt'], ['Exames', ACTION_COST.order, '.pane .opts .opt:not(.locked)']]) {
     await tabBtn(tabName).tap();
     if (tabName === 'Exames') for (let i = 0; i < 20 && await p.locator('.test-cat:not([open]) summary').count(); i++) await p.locator('.test-cat:not([open]) summary').first().tap();
@@ -1944,8 +1939,8 @@ async function desktopStart() {
   }
 
   // tall enough to show the button after the pick (which adds the specialty row), short enough that the page can scroll
-  // 1850: the goals card (PLT-62) and the daily card (PLT-32) sit above the units, and every level has a unit card (PLT-31)
-  const { ctx, p, start } = await open({ viewport: { width: 1366, height: 1850 } });
+  // 1950: the goals card (PLT-62), the daily card (PLT-32) and the difficulty line and preceptor toggle (PLT-35) sit above the units, and every level has a unit card (PLT-31)
+  const { ctx, p, start } = await open({ viewport: { width: 1366, height: 1950 } });
   await p.locator('.unit:not(.locked)').first().click();
   await p.waitForTimeout(700); // room for a smooth scroll that should not happen
   if (!await inScrollBox(start)) fail('the start button is off screen in a tall window, so the no-scroll check proves nothing');
@@ -2057,6 +2052,13 @@ async function accessibility() {
     await press('[data-focus^="dx:"]', 'Space');
     await press('[data-focus^="cd:"]', 'Space');
     await press('[data-step=finish]');
+    // a harmful first pick meets the preceptor (PLT-35): its card takes the keyboard, Enter goes back to the decision
+    if (await p.locator('.modal-back.preceptor-stop').count()) {
+      if ((await focused()).key !== 'preceptor-back') fail('the preceptor card did not take the focus');
+      await key('Enter');
+      await p.locator('.modal-back.preceptor-stop').waitFor({ state: 'detached' });
+      await press('[data-step=finish]');
+    }
     for (let i = 0; i < 6; i++) await key('Tab');
     if (!(await focused()).inModal) fail('Tab left the finish confirmation');
     await press('[data-step=finish-confirm]');
@@ -2155,6 +2157,12 @@ async function accessibility() {
       await p.locator(`input[name=cd][value="${d.cd}"]`).check();
       await reassessIfNeeded(p);
       await p.getByRole('button', { name: /Finalizar atendimento/ }).click();
+      // a harmful wrong pick meets the preceptor first (PLT-35): back to the decision, then confirm it anyway
+      const stop = p.locator('.modal-back.preceptor-stop');
+      if (await stop.or(p.locator('.modal-back.confirm-finish')).first().waitFor().then(() => stop.count())) {
+        await stop.getByRole('button', { name: 'Rever a decisão' }).click();
+        await p.getByRole('button', { name: /Finalizar atendimento/ }).click();
+      }
       await p.locator('[data-step=finish-confirm]').click();
       await p.waitForSelector('.modal-back.feedback');
     };
@@ -2476,11 +2484,13 @@ async function resumeAfterReload() {
   await p.locator('.resume-card').getByRole('button', { name: 'Descartar' }).click();
   if (await p.locator('.resume-card').count() || (await stored()).activeShift !== null) fail('Descartar kept the saved shift');
 
-  // a broken snapshot: no card, the progress stays
+  // a broken snapshot: no card, the progress stays. The XP is read here, not at the top: ending the shift above
+  // may pay one of the day's random goals (unit-ubs on some dates)
+  const xpKept = await p.evaluate(() => window.__plantao.state.xp);
   await p.evaluate((key) => { const s = JSON.parse(localStorage.getItem(key)); s.activeShift = { format: 1, unit: 'nowhere' }; localStorage.setItem(key, JSON.stringify(s)); }, await p.evaluate(() => window.__plantao.saveKey));
   await p.reload();
   if (await p.locator('.resume-card').count()) fail('a broken snapshot shows the resume card');
-  if (await p.evaluate(() => window.__plantao.state.xp) !== xp) fail('a broken snapshot lost the progress');
+  if (await p.evaluate(() => window.__plantao.state.xp) !== xpKept) fail('a broken snapshot lost the progress');
   await ctx.close();
   console.log('✔ resume after a reload: same shift back, XP counted once, popup before discarding, cleared at the end, broken snapshot dropped');
 }
@@ -2731,13 +2741,160 @@ async function dailyRun() {
 // Splins (P2-20): a wrong case costs one, a right one gives it back, and at 0 Claudio takes over: his card, then a
 // summary with no closing bonus and the case XP kept. The same walk-out when the last Splin goes to a patient who
 // leaves unseen while another is in the room.
+// Difficulty follows the career title (PLT-35): the tier on the start screen and the top bar, the highlight each tier
+// keeps, the consultation target, the preceptor's review and its setting, the tier kept on resume, and the level-up note.
+async function difficultyRun() {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`difficulty: ${e.message}`));
+  const fail = (msg) => { throw new Error(`difficulty: ${msg}`); };
+  await p.goto(`${SITE}?clock=manual`);
+  const key = await p.evaluate(() => window.__plantao.saveKey);
+  const stored = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+  const seed = async (xp, extra = {}) => {
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [key, JSON.stringify({ version: 7, tutorial: 'skipped', xp, ...extra })]);
+    await p.reload();
+    await p.waitForSelector('.menu');
+  };
+  const start = async () => {
+    await p.locator('.unit:not(.locked)').first().click();
+    await p.getByRole('button', { name: /Começar plantão/ }).click();
+    await p.waitForSelector('.game');
+    // everyone is waiting from 07:00, so a patient is always there to call and no arrival card opens
+    await p.evaluate(() => { const s = window.__plantao.shift; s.pendingEvents = []; for (const e of s.encounters) { e.arrivedAt = 0; e._arrivalNotified = true; } });
+    await p.locator('[data-focus=pause]').click(); // a DOM change moves the highlight to the call
+    await p.getByRole('button', { name: /Continuar/ }).click();
+  };
+  const settle = () => p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+  const steps = async () => { await settle(); return p.evaluate(() => [...document.querySelectorAll('.next-step')].map((el) => el.dataset.step)); };
+  const call = async () => { await p.locator('.qcard button:not([disabled])').first().click(); await p.waitForFunction(() => window.__plantao.shift.current); };
+  const leave = async () => {
+    await p.getByRole('button', { name: 'Sair do plantão' }).click();
+    await p.getByRole('button', { name: 'Sair', exact: true }).click();
+    await p.waitForSelector('.menu');
+  };
+  // picks the case's answer (or a harmful management) on the Decisão tab and opens the confirmation step
+  const decide = async (harmful) => {
+    await p.getByRole('tab', { name: /Decisão/ }).click();
+    const d = await p.evaluate((bad) => {
+      const c = window.__plantao.shift.current.c;
+      const cd = bad ? c.conduct.options.find((o) => o.harmful) : c.conduct.options.find((o) => o.kind === 'correct');
+      return { dx: c.diagnosis.options.find((o) => o.kind === 'correct').id, cd: cd.id };
+    }, harmful);
+    await p.locator(`input[name=dx][value="${d.dx}"]`).check();
+    await p.locator(`input[name=cd][value="${d.cd}"]`).check();
+    await reassessIfNeeded(p);
+    await p.getByRole('button', { name: /Finalizar atendimento/ }).click();
+  };
+  const closeFeedback = async () => {
+    await p.locator('.modal-back.feedback .modal h2').click(); // skips a reveal
+    await p.locator('[data-step=feedback-next]').click();
+    await p.waitForSelector('.modal-back.feedback', { state: 'detached' });
+  };
+
+  // Acadêmico(a): supervised, the preceptor on, every highlight, 25% more consultation time
+  await seed(0);
+  const line = await p.locator('.tier-line').innerText();
+  if (!/Supervisionado\(a\)/.test(line) || !/25% mais tempo de consulta/.test(line)) fail(`start screen tier: ${line}`);
+  const toggle = p.locator('.preceptor-toggle');
+  if (!/recomendada para estudantes/.test(await toggle.innerText()) || !(await toggle.locator('input').isChecked())) fail('the preceptor is not on and recommended for a student');
+  await toggle.locator('input').click();
+  const ask = p.locator('.modal-back.confirm-preceptor');
+  if (!/Desligue só se você já é médico\(a\)/.test(await ask.innerText())) fail('turning the preceptor off does not ask a physician to confirm');
+  await ask.getByRole('button', { name: 'Manter ligada' }).click();
+  if (!(await toggle.locator('input').isChecked()) || Object.hasOwn((await stored()).settings ?? {}, 'preceptor')) fail('"Manter ligada" changed the setting');
+  await start();
+  if (await p.locator('.topbar .tier-chip[data-tier=supervised]').count() !== 1) fail('the top bar does not show the supervised tier');
+  if (await p.evaluate(() => window.__plantao.shift.encounters.every((e) => e.budgetScale === 1.25)) !== true) fail('supervised target is not 25% wider');
+  // finish patients until one has a harmful management: the preceptor signs the others and stops that one once
+  let stopped = false, signed = false;
+  for (let i = 0; i < 5 && !(stopped && signed); i++) {
+    await call();
+    if (!(await steps()).some((s) => s.startsWith('tab:'))) fail(`supervised: no chart highlight after the call (${await steps()})`);
+    const harmful = !stopped && await p.evaluate(() => window.__plantao.shift.current.c.conduct.options.some((o) => o.harmful));
+    await decide(harmful);
+    if (harmful) {
+      const stop = p.locator('.modal-back.preceptor-stop');
+      await stop.waitFor();
+      if (!/não assinou/.test(await stop.innerText())) fail('the preceptor stop does not say so');
+      if (SHOTS) await p.screenshot({ path: `${SHOTS}/40-preceptor-stop.png` });
+      await stop.getByRole('button', { name: 'Rever a decisão' }).click();
+      await p.getByRole('button', { name: /Finalizar atendimento/ }).click();
+      if (!/já alertou/.test(await p.locator('.modal-back.confirm-finish').innerText())) fail('a second harmful confirm is not warned');
+      await p.locator('[data-step=finish-confirm]').click();
+      await p.waitForSelector('.modal-back.feedback');
+      if (!/Preceptoria barrou conduta danosa/.test(await p.locator('.modal-back.feedback').innerText())) fail('the score does not note the preceptor stop');
+      stopped = true;
+    } else {
+      if (!/assinado pela preceptoria/.test(await p.locator('.modal-back.confirm-finish').innerText())) fail('the preceptor did not sign a safe plan');
+      signed = true;
+      await p.locator('[data-step=finish-confirm]').click();
+      await p.waitForSelector('.modal-back.feedback');
+    }
+    await closeFeedback();
+  }
+  if (!stopped || !signed) fail(`the preceptor stopped ${stopped}, signed ${signed}`);
+  // a shift in progress keeps its tier when resumed at a higher title
+  await p.reload();
+  const kept = await stored();
+  if (kept.activeShift?.tier !== 'supervised') fail(`saved tier: ${kept.activeShift?.tier}`);
+  await p.evaluate(([k, v]) => localStorage.setItem(k, v), [key, JSON.stringify({ ...kept, xp: 20000 })]);
+  await p.reload();
+  await p.locator('.resume-card').getByRole('button', { name: /Retomar plantão/ }).click();
+  await p.waitForSelector('.game');
+  if (await p.evaluate(() => window.__plantao.shift.tier?.id) !== 'supervised') fail('a resumed shift lost its tier');
+  await leave();
+  // a physician turns the preceptor off, after the confirmation
+  await seed(0);
+  await p.locator('.preceptor-toggle input').click();
+  await p.locator('.modal-back.confirm-preceptor').getByRole('button', { name: /Sou médico\(a\): desligar/ }).click();
+  await p.reload();
+  if (await p.locator('.preceptor-toggle input').isChecked() || (await stored()).settings.preceptor !== false) fail('the preceptor did not stay off');
+
+  // Residente R1: board steps only, standard time, the preceptor optional
+  await seed(3000);
+  if (!/Residente/.test(await p.locator('.tier-line').innerText()) || !/tempo de consulta padrão/.test(await p.locator('.tier-line').innerText())) fail('resident tier line');
+  if (!/opcional/.test(await p.locator('.preceptor-toggle').innerText()) || await p.locator('.preceptor-toggle input').isChecked()) fail('a resident\'s preceptor is not optional and off');
+  await start();
+  if (await p.locator('.topbar .tier-chip[data-tier=resident]').count() !== 1) fail('the top bar does not show the resident tier');
+  if (JSON.stringify(await steps()) !== '["call"]') fail(`resident board: ${await steps()}`);
+  await call();
+  if ((await steps()).length) fail(`resident: a chart highlight ${await steps()}`);
+  await leave();
+
+  // Assistente: no highlight, 15% less time, no preceptor
+  await seed(19000);
+  if (!/15% menos tempo de consulta/.test(await p.locator('.tier-line').innerText())) fail('attending tier line');
+  if (await p.locator('.preceptor-toggle').count()) fail('an attending is offered the preceptor');
+  await start();
+  if ((await steps()).length) fail(`attending: a highlight ${await steps()}`);
+  if (await p.evaluate(() => window.__plantao.shift.encounters.every((e) => e.budgetScale === 0.85)) !== true) fail('attending target is not 15% tighter');
+  await leave();
+
+  // Interno(a) one case away from R1: the level-up says what changes, from the next shift
+  await seed(2499, { settings: { muted: false, preceptor: false } });
+  await start();
+  await call();
+  await decide(false);
+  await p.locator('[data-step=finish-confirm]').click();
+  await p.waitForSelector('.modal-back.feedback');
+  await p.locator('.modal-back.feedback .modal h2').click();
+  const note = await p.locator('.modal-back.feedback .tier-change').innerText();
+  if (!/vale a partir do próximo plantão/.test(note) || !/Tempo de consulta: 25% mais tempo de consulta → tempo de consulta padrão/.test(note)) fail(`level-up note: ${note}`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/41-tier-change.png` });
+  if (await p.evaluate(() => window.__plantao.shift.tier.id) !== 'supervised') fail('the tier changed mid-shift');
+  await ctx.close();
+  console.log(`✔ difficulty: supervised (every highlight, +25% time, preceptor signed a safe plan and stopped a harmful one once, kept on resume, off only after a physician confirms), resident (board steps only), attending (no highlight, −15% time), level-up note`);
+}
+
 async function splinsRun() {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 820 } });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(`splins: ${e.message}`));
   const fail = (msg) => { throw new Error(`splins: ${msg}`); };
   await p.goto(`${SITE}?clock=manual`);
-  await p.evaluate(() => localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ version: 3, tutorial: 'skipped' })));
+  // a supervised player with the preceptor's review off (PLT-35): a harmful management goes through at once
+  await p.evaluate(() => localStorage.setItem(window.__plantao.saveKey, JSON.stringify({ version: 3, tutorial: 'skipped', settings: { muted: false, preceptor: false } })));
   const start = async () => {
     await p.reload();
     await p.locator('.unit:not(.locked)').first().click();

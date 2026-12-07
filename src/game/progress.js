@@ -206,13 +206,16 @@ function normalize(raw, strict) {
     const volOk = (v) => typeof v === 'number' && v >= 0 && v <= 1;
     if (isObj(st) && (!Object.hasOwn(st, 'muted') || typeof st.muted === 'boolean') && (!Object.hasOwn(st, 'musicVolume') || volOk(st.musicVolume))
       && (!Object.hasOwn(st, 'reducedMotion') || typeof st.reducedMotion === 'boolean')
-      && (!Object.hasOwn(st, 'testsExpanded') || typeof st.testsExpanded === 'boolean')) {
+      && (!Object.hasOwn(st, 'testsExpanded') || typeof st.testsExpanded === 'boolean')
+      && (!Object.hasOwn(st, 'preceptor') || typeof st.preceptor === 'boolean')) {
       out.settings.muted = st.muted ?? false;
       if (Object.hasOwn(st, 'musicVolume')) out.settings.musicVolume = st.musicVolume;
       // "Movimento reduzido" (P2-11); an older save has no key, which reads as off
       if (Object.hasOwn(st, 'reducedMotion')) out.settings.reducedMotion = st.reducedMotion;
       // "Expandir tudo" in the Exames tab (P2-14); missing reads as collapsed
       if (Object.hasOwn(st, 'testsExpanded')) out.settings.testsExpanded = st.testsExpanded;
+      // preceptor review (PLT-35): the player's choice; missing reads as the difficulty tier's default
+      if (Object.hasOwn(st, 'preceptor')) out.settings.preceptor = st.preceptor;
     } else bad('settings');
   }
   if (has('doctorName')) {

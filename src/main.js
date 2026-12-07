@@ -22,6 +22,7 @@ import { playReveal, parseSound } from './ui/reward.js';
 import { createTalk } from './ui/talk.js';
 import { popup, blockingPopupOpen } from './ui/popup.js';
 import { nextStep, TAB_STEP, CALL_LABEL } from './game/nextstep.js';
+import { tierFor, hintFor, preceptorOn, preceptorReview, tierSummary, tierChange } from './game/difficulty.js';
 import { markNextStep, setNextStepEmphasis } from './ui/nextstep.js';
 import { TUTORIAL, tutorialPrompt } from './game/tutorial.js';
 import { createCoach, coachNote } from './ui/tutorial.js';
@@ -196,6 +197,8 @@ function renderMenuNow() {
         musicSlider(),
         motionToggle(),
       ),
+      // the difficulty the title gives (PLT-35), across the whole card
+      h('div', { class: 'tier-row' }, tierLine(), preceptorToggle()),
     ),
     goalsCard(),
     dailyCard(lvl.number),
@@ -414,6 +417,53 @@ function motionToggle() {
     'Movimento reduzido', sys ? h('span', { class: 'muted' }, ' · ativado pelo sistema') : null);
 }
 
+/** The difficulty the title gives (PLT-35), on the start screen before any shift. */
+function tierLine() {
+  const t = playerTier();
+  return h('p', { class: 'small tier-line', 'data-tier': t.id }, h('b', {}, `${t.icon} Dificuldade: ${t.label}`), ` · ${tierSummary(t)}`);
+}
+
+/** "Revisão da preceptoria" (PLT-35): on by default for supervised players, who turn it off only after a confirmation;
+ *  off by default for residents; not offered from Assistente on. The reason is in visible text (lesson L56). */
+function preceptorToggle() {
+  const t = playerTier();
+  if (!t.preceptor) return null;
+  const on = preceptorOn(t, state.settings.preceptor);
+  const set = (v) => { state.settings.preceptor = v; save(state); renderMenu(); };
+  return h('label', { class: 'preceptor-toggle small' },
+    h('input', {
+      type: 'checkbox', 'data-focus': 'preceptor', checked: on,
+      onchange: (e) => {
+        if (e.target.checked || t.preceptor !== 'recommended') { set(e.target.checked); return; }
+        e.target.checked = true; // stays on until the player confirms
+        confirmPreceptorOff(() => set(false));
+      },
+    }),
+    'Revisão da preceptoria', h('span', { class: 'muted' }, t.preceptor === 'recommended' ? ' · recomendada para estudantes' : ' · opcional'));
+}
+
+function confirmPreceptorOff(onConfirm) {
+  const m = modal(h('div', {},
+    h('h2', {}, 'Desligar a revisão da preceptoria?'),
+    h('p', {}, 'A preceptoria revisa a conduta antes de você confirmar e barra uma conduta que põe o paciente em risco. É recomendada para estudantes.'),
+    h('p', {}, h('b', {}, 'Desligue só se você já é médico(a).')),
+    h('div', { class: 'menu-actions' },
+      h('button', { class: 'btn warn', onclick: () => { m.close(); onConfirm(); } }, 'Sou médico(a): desligar'),
+      h('button', { class: 'btn', onclick: () => m.close() }, 'Manter ligada')),
+  ), { className: 'confirm-preceptor' });
+  m.box.querySelector('button:last-child').focus({ preventScroll: true });
+}
+
+/** After a level-up: what the new title changes, from the next shift (PLT-35). Null when the tier stays. */
+function tierChangeNote() {
+  const from = shift?.tier, to = playerTier();
+  const lines = tierChange(from, to);
+  if (!lines.length) return null;
+  return h('div', { class: 'tier-change small', role: 'status' },
+    h('p', { style: { margin: 0 } }, h('b', {}, `${to.icon} Nova dificuldade: ${to.label}`), ' · vale a partir do próximo plantão'),
+    h('ul', {}, lines.map((l) => h('li', {}, l))));
+}
+
 /** XP bar; `fraction` in 0..1. */
 function xpBar(fraction, label = 'Progresso de XP') {
   const pct = Math.round(Math.min(1, Math.max(0, fraction)) * 100);
@@ -440,6 +490,11 @@ function lockInfo(unit) {
     goal ? h('p', { class: 'small lock-goal', style: { margin: '4px 0 0' } }, `${goal.met ? '✅' : '🎯'} ${goalLabel(unit.goal)} (${goal.done}/${goal.target})`) : null);
 }
 
+/** The difficulty a title gives (PLT-35): said on the first level of each tier, so the track stays short. */
+function careerTierLine(level) {
+  const t = tierFor(level);
+  return t.fromLevel === level ? h('p', { class: 'small career-tier' }, `${t.icon} Dificuldade: ${t.label} · ${tierSummary(t)}`) : null;
+}
 /** One unlock on the career screen: the unit, and its goal with progress when it has one. */
 const careerUnlock = ({ unit, goal }) => h('li', {}, `${unit.name} (${unit.city}/${unit.uf})`,
   goal ? h('span', { class: 'muted' }, ` · ${goalLabel(unit.goal)} (${goal.done}/${goal.target})`) : null);
@@ -455,6 +510,7 @@ function showCareer() {
         ? h('div', {}, xpBar(l.progress, `Progresso no nível ${l.number}`),
           h('p', { class: 'small muted career-status' }, l.isMax ? 'Nível máximo' : `Você está aqui · faltam ${l.xpToNext} XP para o próximo`))
         : h('p', { class: 'small muted career-status' }, l.state === 'reached' ? 'Alcançado' : `faltam ${l.xpToGo} XP`),
+      careerTierLine(l.number),
       l.unlocks.length || l.features.length ? h('div', { class: 'small career-unlocks' }, 'Desbloqueia:',
         h('ul', {}, l.features.map((f) => h('li', {}, f.label)), l.unlocks.map(careerUnlock))) : null,
     ))),
@@ -711,7 +767,7 @@ function startShift(unit, specialty) {
   stopTutorial();
   sfx.unlock();
   clearArrivals();
-  shift = new Shift({ unit, specialty, completedCases: state.cases, ...(nextShiftSeed != null && { seed: nextShiftSeed }) });
+  shift = new Shift({ unit, specialty, completedCases: state.cases, tier: playerTier().id, ...(nextShiftSeed != null && { seed: nextShiftSeed }) });
   nextShiftSeed = null;
   if (!shift.encounters.length) { toast('Ainda não há casos para essa combinação.'); return; }
   clock = new ShiftClock(shift);
@@ -732,7 +788,7 @@ function startDaily() {
   const key = dailyView(state.daily, goalsNow()).key;
   const plan = dailyPlan(key, level, shiftCounts());
   if (!plan || !featureOpen(DAILY_FEATURE, level) || dailyView(state.daily, goalsNow()).today) { renderMenu(); return; }
-  const next = new Shift({ unit: plan.unit, specialty: plan.specialty, caseIds: plan.caseIds, seed: plan.seed, daily: key });
+  const next = new Shift({ unit: plan.unit, specialty: plan.specialty, caseIds: plan.caseIds, seed: plan.seed, daily: key, tier: playerTier().id });
   beginDaily(state.daily, plan);
   stopTutorial();
   sfx.unlock();
@@ -756,7 +812,7 @@ function startPractice(caseId) {
   stopTutorial();
   sfx.unlock();
   clearArrivals();
-  shift = new Shift({ unit, specialty: c.specialty, caseIds: [caseId], events: false, deterioration: false, splins: false });
+  shift = new Shift({ unit, specialty: c.specialty, caseIds: [caseId], events: false, deterioration: false, splins: false, tier: playerTier().id });
   shift.practice = caseId;
   clock = new ShiftClock(shift);
   clock.subscribe(onClockTick);
@@ -766,6 +822,9 @@ function startPractice(caseId) {
 }
 
 const practicing = () => !!shift?.practice;
+
+/** The difficulty tier the player's title gives (PLT-35); a shift fixes it when it starts. */
+const playerTier = () => tierFor(levelOf(state.xp).number);
 
 // ----------------------------------------------------------------------
 // A shift in progress survives a reload or a closed tab (P3-14). The save holds a snapshot of it
@@ -824,6 +883,8 @@ function resumeShift() {
   sfx.click();
   clearArrivals();
   shift = back.shift;
+  // a shift saved before PLT-35 has no tier: it takes the player's current one
+  if (!Object.hasOwn(state.activeShift, 'tier')) shift.setTier(playerTier().id);
   // what the board had already announced before the reload is not announced again
   for (const e of shift.encounters) {
     e._arrivalNotified = e.arrivedAt <= shift.clock;
@@ -864,7 +925,8 @@ function startTutorial() {
   sfx.click();
   clearArrivals();
   const unit = UNITS.find((u) => u.id === TUTORIAL.unitId);
-  shift = new Shift({ unit, specialty: TUTORIAL.specialty, caseIds: TUTORIAL.caseIds, events: false, deterioration: false, splins: false });
+  // the guided first shift is always supervised (PLT-35)
+  shift = new Shift({ unit, specialty: TUTORIAL.specialty, caseIds: TUTORIAL.caseIds, events: false, deterioration: false, splins: false, tier: 'supervised' });
   clock = new ShiftClock(shift);
   clock.subscribe(onClockTick);
   tutorial = { firstRun: state.tutorial !== 'done', coach: null };
@@ -1074,7 +1136,9 @@ function renderTopNow({ ifChanged = false } = {}) {
       h('button', { class: 'btn ghost', 'data-focus': 'leave', onclick: confirmLeave, title: 'Sair do plantão', 'aria-label': 'Sair do plantão' }, '←'),
       h('span', { class: 'unitname' }, shift.unit.name),
       h('span', { class: 'chip city' }, `${shift.unit.city}/${shift.unit.uf}`),
-      h('span', { class: 'chip', title: SPECIALTIES[shift.specialty].label }, SPECIALTIES[shift.specialty].icon, h('span', { class: 'spec-label' }, ' ', SPECIALTIES[shift.specialty].label))),
+      h('span', { class: 'chip', title: SPECIALTIES[shift.specialty].label }, SPECIALTIES[shift.specialty].icon, h('span', { class: 'spec-label' }, ' ', SPECIALTIES[shift.specialty].label)),
+      // the difficulty tier fixed for this shift (PLT-35)
+      shift.tier ? h('span', { class: 'chip tier-chip', 'data-tier': shift.tier.id, title: tierSummary(shift.tier), 'aria-label': `Dificuldade: ${shift.tier.label}` }, shift.tier.icon, h('span', { class: 'tier-label' }, ' ', shift.tier.label)) : null),
     h('div', { class: `clock-wrap${shift.current ? ' in-room' : ''}` }, shift.current ? consultChip(shift.current) : shiftClock(), jumpChip()),
     h('div', { class: 'top-right' },
       h('div', { class: 'top-info' },
@@ -1642,7 +1706,7 @@ function refreshConsult() {
 /** An action's share of the consultation target, as the timer counts it (P2-18). Shown only on screens with no
  *  hover (styles.css), where the bar's preview cannot appear; screen readers get the cost from the timer. */
 function costTag(enc, cost) {
-  return h('span', { class: 'cost', 'aria-hidden': 'true' }, `⏱ +${Math.max(1, Math.round((cost / consultTarget(enc.c)) * 100))}%`);
+  return h('span', { class: 'cost', 'aria-hidden': 'true' }, `⏱ +${Math.max(1, Math.round((cost / consultTarget(enc.c, enc.budgetScale)) * 100))}%`);
 }
 
 /** Hover and focus handlers that preview an action's cut of the consultation bar. */
@@ -2027,18 +2091,43 @@ function confirmFinish(enc) {
   if (enc.needsReassessment) { toast(`Reavalie ${enc.c.patient.name} antes de decidir: ${enc.reassessItem.label}.`); return; }
   if (!decision.dx || !decision.cd) { toast('Escolha a hipótese diagnóstica e a conduta.'); return; }
   const pend = enc.pendingExams(shift.clock).length;
+  // preceptor review (PLT-35): a harmful conduct goes back once; any other plan is signed
+  const review = preceptorReview({
+    on: preceptorOn(shift.tier, state.settings.preceptor),
+    harmful: !!enc.c.conduct.options.find((o) => o.id === decision.cd)?.harmful,
+    stopped: enc.preceptorStopped,
+  });
+  if (review === 'stop') { preceptorStop(enc); return; }
   const m = modal(h('div', {},
     h('h2', {}, 'Finalizar atendimento?'),
     tutorial ? coachNote(tutorialPrompt('finish-confirm', tutorial)) : null,
     h('p', {}, h('b', {}, 'Diagnóstico: '), dxLabel(enc, decision.dx)),
     h('p', {}, h('b', {}, 'Conduta: '), enc.c.conduct.options.find((o) => o.id === decision.cd)?.label),
     pend ? h('p', { class: 'small pending-warn' }, `⚠️ ${pend} exame${pend > 1 ? 's' : ''} ainda sem resultado.`) : null,
+    review === 'signed' ? h('p', { class: 'small preceptor-signed' }, '✔ Plano revisado e assinado pela preceptoria.') : null,
+    review === 'warned' ? h('p', { class: 'small pending-warn' }, '⚠️ A preceptoria já alertou: esta conduta põe o paciente em risco.') : null,
     h('p', { class: 'small muted' }, 'Depois de confirmar, o atendimento termina e não pode ser reaberto.'),
     h('div', { class: 'menu-actions' },
       h('button', { class: 'btn primary', 'data-step': 'finish-confirm', onclick: () => { m.close(); finishEncounter(enc); } }, '✔ Confirmar'),
       h('button', { class: 'btn', onclick: () => m.close() }, 'Voltar')),
   ), { className: 'confirm-finish' });
   m.box.querySelector('button:last-child').focus({ preventScroll: true });
+}
+
+/** The preceptor sends a harmful plan back (PLT-35), once per patient. The text names no medical reason: the case's
+ *  feedback explains it after the decision. */
+function preceptorStop(enc) {
+  enc.preceptorStopped = true;
+  persist();
+  sfx.bad();
+  const m = modal(h('div', {},
+    h('h2', {}, '🧑‍🏫 A preceptoria não assinou o plano'),
+    h('p', {}, 'A conduta escolhida põe o paciente em risco. Reveja a decisão antes de confirmar.'),
+    h('p', { class: 'small muted' }, 'A preceptoria revisa uma vez por paciente e não tira pontos.'),
+    h('div', { class: 'menu-actions' },
+      h('button', { class: 'btn primary', 'data-focus': 'preceptor-back', onclick: () => m.close() }, 'Rever a decisão')),
+  ), { className: 'preceptor-stop' });
+  m.box.querySelector('button').focus({ preventScroll: true });
 }
 
 function finishEncounter(enc) {
@@ -2177,6 +2266,7 @@ function showFeedback(enc, r, earned, leveled) {
     report,
     earned.length ? h('div', { style: { marginTop: '12px' } }, h('h3', { style: { marginBottom: '8px' } }, 'Nova conquista!'), h('div', { class: 'badges' }, earned.map((id) => h('div', { class: rvClass(right, 'badge new'), ...rv(right, 'badge', 450) }, h('span', { class: 'ic' }, BADGES[id].icon), h('div', {}, h('b', {}, BADGES[id].name), h('div', { class: 'small muted' }, BADGES[id].desc)))))) : null,
     leveled ? h('p', { class: rvClass(right, 'level-up'), style: { marginTop: '12px' }, ...rv(right, 'levelUp', 500) }, `🎉 Subiu para o nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}!`) : null,
+    leveled ? tierChangeNote() : null,
     h('div', { class: 'menu-actions', style: { marginTop: '16px' } }, h('button', { class: 'btn primary', 'data-step': 'feedback-next', onclick: () => m.close() }, shift.done ? (practicing() ? 'Encerrar treino' : 'Encerrar plantão') : 'Próximo paciente')),
   ), {
     className: 'feedback',
@@ -2330,6 +2420,7 @@ function showSummaryNow() {
     // shift-wide badges withheld because patients went unseen (P1-15)
     blocked.length ? h('ul', { class: 'blocked-badges small muted' }, blocked.map((b) => h('li', {}, `${BADGES[b.id].icon} ${BADGES[b.id].name}: não liberada, ${b.unseen} paciente${b.unseen > 1 ? 's ficaram' : ' ficou'} sem atendimento.`))) : null,
     leveled ? h('p', { class: 'level-up rv', ...rv(true, 'levelUp', 500) }, `🎉 Nível ${levelOf(state.xp).number}: ${levelOf(state.xp).title}!`) : null,
+    leveled ? tierChangeNote() : null,
     // what this shift unlocked, by level or by goal (PLT-31)
     opened.units.length || opened.features.length ? h('ul', { class: 'unlocked-now' },
       opened.features.map((f) => h('li', {}, `🔓 Novo: ${f.label}`)),
@@ -2407,13 +2498,15 @@ function syncTabHint() {
 addEventListener('resize', () => syncTabHint());
 
 function updateNextStep() {
-  const step = shift && ui.chart?.isConnected ? nextStep(nextStepView()) : null;
+  const raw = shift && ui.chart?.isConnected ? nextStep(nextStepView()) : null;
+  // the difficulty tier decides which steps get the highlight (PLT-35); the coach still follows every step
+  const step = hintFor(raw, shift?.tier);
   markNextStep(step);
   syncTabHint();
   if (ui.chart?.isConnected) refreshHotspots(step);
   // the coach follows the highlight; a step with no prompt (help, a confirmation) keeps the last one
   if (tutorial?.coach) {
-    const prompt = tutorialPrompt(step, tutorial);
+    const prompt = tutorialPrompt(raw, tutorial);
     if (prompt) tutorial.coach.show(prompt);
     tutorial.coach.setHidden(modalOpen());
   }
