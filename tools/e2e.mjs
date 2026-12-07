@@ -2484,11 +2484,13 @@ async function resumeAfterReload() {
   await p.locator('.resume-card').getByRole('button', { name: 'Descartar' }).click();
   if (await p.locator('.resume-card').count() || (await stored()).activeShift !== null) fail('Descartar kept the saved shift');
 
-  // a broken snapshot: no card, the progress stays
+  // a broken snapshot: no card, the progress stays. The XP is read here, not at the top: ending the shift above
+  // may pay one of the day's random goals (unit-ubs on some dates)
+  const xpKept = await p.evaluate(() => window.__plantao.state.xp);
   await p.evaluate((key) => { const s = JSON.parse(localStorage.getItem(key)); s.activeShift = { format: 1, unit: 'nowhere' }; localStorage.setItem(key, JSON.stringify(s)); }, await p.evaluate(() => window.__plantao.saveKey));
   await p.reload();
   if (await p.locator('.resume-card').count()) fail('a broken snapshot shows the resume card');
-  if (await p.evaluate(() => window.__plantao.state.xp) !== xp) fail('a broken snapshot lost the progress');
+  if (await p.evaluate(() => window.__plantao.state.xp) !== xpKept) fail('a broken snapshot lost the progress');
   await ctx.close();
   console.log('✔ resume after a reload: same shift back, XP counted once, popup before discarding, cleared at the end, broken snapshot dropped');
 }
