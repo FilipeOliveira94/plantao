@@ -4,7 +4,7 @@ import { UNITS } from '../data/catalog.js';
 import { CASES } from '../data/cases/index.js';
 import { satisfactionXp } from './shift.js';
 import { worsenedCase } from './deterioration.js';
-import { namedCase, validDraw } from './names.js';
+import { namedCase, cleanDraw } from './names.js';
 import { BUILD } from '../build-info.js';
 import { validSnapshot } from './shift-save.js';
 import { latestVersion, VERSION_RE } from './changelog.js';
@@ -313,8 +313,8 @@ function historyCase(c) {
   if (!KNOWN_CASES.has(c.id)) return null;
   // the name drawn in that shift (PLT-229): optional; an entry saved before it, or with a malformed one, shows the
   // case's own name
-  const nm = validDraw(CASE_BY_ID.get(c.id), c.nm) ? { nm: { ...c.nm } } : {};
-  return { id: c.id, dx: c.dx, cd: c.cd, stars: c.stars, pts: c.pts, dxOk: c.dxOk, cdOk: c.cdOk, harm: c.harm, unn: c.unn, det: c.det, ...nm };
+  const nm = cleanDraw(CASE_BY_ID.get(c.id), c.nm);
+  return { id: c.id, dx: c.dx, cd: c.cd, stars: c.stars, pts: c.pts, dxOk: c.dxOk, cdOk: c.cdOk, harm: c.harm, unn: c.unn, det: c.det, ...(nm ? { nm } : {}) };
 }
 
 /** One shift of the history: the checked copy, null when its unit left the game, undefined when malformed. */

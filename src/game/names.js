@@ -82,6 +82,12 @@ export function validDraw(c, draw) {
   return piece(draw.given) && piece(draw.surname);
 }
 
+/** A checked copy of `draw` for case `c` with only its own keys (a save may carry extra ones), or null. */
+export function cleanDraw(c, draw) {
+  if (!validDraw(c, draw)) return null;
+  return writtenName(c).kind === 'rn' ? { mother: draw.mother, child: draw.child } : { given: draw.given, surname: draw.surname };
+}
+
 /** The case with a drawn name: `patient.name`, the companion's name (the mother of a newborn) and every text that
  *  names the patient, whole words only. Returns the case itself for no draw or a malformed one. */
 export function namedCase(c, draw) {

@@ -210,6 +210,10 @@ test('the history shows the names drawn in that shift; older entries show the ca
   const old = { ...loaded.history[0].cases[0] };
   delete old.nm;
   assert.equal(historyCaseData(old).patient.name, byId.get(old.id).patient.name);
+  // extra keys in a saved name are not kept
+  const extra = json(state);
+  extra.history[0].cases[0].nm = { ...enc.names, junk: 'x'.repeat(100) };
+  assert.deepEqual(fromStored(JSON.stringify(extra)).history[0].cases[0].nm, enc.names);
   const raw = json(state);
   raw.history[0].cases[0].nm = { given: 42 };
   const fixed = fromStored(JSON.stringify(raw));
