@@ -2765,14 +2765,14 @@ async function waitRulesRun(device, label) {
   await p.evaluate(() => {
     const x = window.__plantao.shift;
     x.pendingEvents = [];
-    x.unitType = { ...x.unitType, labResultsOnReturn: false }; // lab results come back during the shift
+    x.unitType = { ...x.unitType, labResultsOnReturn: false }; // lab results come back during the shift (the test menu still says "em dias")
     for (const e of x.upcoming()) { e.arrivedAt = x.endsAt - 1; e._arrivalNotified = true; }
   });
   await p.locator('[data-step=call]').click();
   await p.evaluate(() => { const x = window.__plantao.shift; x.recordHypothesis(x.current.c.diagnosis.options[0].id); });
   await p.getByRole('tab', { name: /Exames/ }).click();
   await p.evaluate(() => document.querySelectorAll('.test-cat').forEach((d) => { d.open = true; }));
-  await p.locator('.pane .opt', { hasText: '· laboratório' }).first().click();
+  await p.locator('.pane .opt', { hasText: /· (laboratório|resultado em dias)/ }).first().click();
   const t0 = await s();
   const waitHere = p.locator('[data-step=wait-here]');
   await waitHere.click();
@@ -2787,6 +2787,7 @@ async function waitRulesRun(device, label) {
   await waitHere.click();
   const keep = p.locator('.popup:not(.out) [data-step=keep-waiting]');
   await keep.waitFor();
+  await p.waitForTimeout(600); // the card slides in
   const t1 = await s();
   if (t1.clock !== arriveAt || t1.current !== t0.current || !t1.pending.length) fail(`the wait did not stop at the arrival: ${JSON.stringify(t1)}`);
   if (!(await inScrollBox(keep))) fail('"Continuar aguardando" is not in view');
@@ -2797,7 +2798,7 @@ async function waitRulesRun(device, label) {
   const t2 = await s();
   if (t2.clock !== Math.min(...t1.pending) || t2.current !== t0.current) fail(`"Continuar aguardando" did not resume the wait: ${JSON.stringify({ t1, t2 })}`);
   // back from tests: once the results are ready, the queue card shows the patience to be called back
-  await p.locator('.pane .opt', { hasText: '· laboratório' }).first().click();
+  await p.locator('.pane .opt', { hasText: /· (laboratório|resultado em dias)/ }).first().click();
   await p.locator('[data-step=send-wait]').click();
   await p.evaluate(() => { const x = window.__plantao.shift; const e = x.encounters.find((y) => y.status === 'awaiting_results'); x.advance(Math.max(...[...e.requested.values()].map((r) => r.readyAt)) - x.clock); window.__plantao.clock.step(10000); });
   if (!(await p.locator('.qcard .tbar.patience[aria-label="Paciência para ser chamado de volta"]').count())) fail('no patience bar for a patient back from tests');
