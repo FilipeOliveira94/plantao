@@ -1633,7 +1633,8 @@ function showNextArrival() {
 function showWaitStop(ev) {
   const enc = ev.enc;
   const cur = shift.current;
-  const still = cur && cur !== enc && cur.pendingExams(shift.clock).length > 0 && enc.status === (ev.recall ? 'awaiting_results' : 'waiting');
+  // shown late (queued behind another card): only while the doctor still waits and the threshold is still ahead
+  const still = cur && cur !== enc && cur.pendingExams(shift.clock).length > 0 && shift.patienceStopAhead(ev);
   if (!still) { showNextNotice(); return; }
   const tri = TRIAGE[enc.c.triage.priority];
   const where = ev.recall ? 'esperando ser chamado(a) de volta com os resultados' : 'na fila';

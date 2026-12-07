@@ -626,14 +626,17 @@ export class Shift {
 
   /** The next point at which someone in the queue is one step from a patience threshold (PLT-140): the last whole
    *  minute before they turn impatient or leave, on the wait for first contact or the wait to be called back.
-   *  `{ at, enc, kind: 'impatient' | 'leave', recall }`, or null. Thresholds already reached, past the end of the
-   *  shift, or that cannot fire (a worsened patient never leaves) are skipped. */
-  patienceStop() {
-    let best = null;
+   *  `[{ at, enc, kind: 'impatient' | 'leave', recall }]`: everyone at that same minute, one entry per patient, or
+   *  empty. Thresholds already reached, past the end of the shift, or that cannot fire (a worsened patient never
+   *  leaves) are skipped. */
+  patienceStops() {
+    let stops = [];
     const consider = (enc, start, limit, kind, recall) => {
       if (limit == null) return;
       const at = Math.floor(start + limit);
-      if (at > this.clock && at < SHIFT_MINUTES && (!best || at < best.at)) best = { at, enc, kind, recall };
+      if (at <= this.clock || at >= SHIFT_MINUTES || (stops.length && at > stops[0].at)) return;
+      if (stops.length && at < stops[0].at) stops = [];
+      if (!stops.some((s) => s.enc === enc)) stops.push({ at, enc, kind, recall });
     };
     for (const e of this.queue()) {
       const pr = e.arrivalPriority;
@@ -647,7 +650,15 @@ export class Shift {
         if (canLeave) consider(e, start, recallLeaveAt(pr), 'leave', true);
       }
     }
-    return best;
+    return stops;
+  }
+
+  /** True while a patience stop (patienceStops) is still ahead of its patient: in the same wait, not called, not
+   *  gone, the threshold not crossed, and for leaving not worsened (a worsened patient never leaves). */
+  patienceStopAhead(stop) {
+    const p = stop.enc;
+    if (p.status !== (stop.recall ? 'awaiting_results' : 'waiting')) return false;
+    return stop.kind === 'leave' ? p.deterioratedAt == null && p.status !== 'left' : !(stop.recall ? p.recallImpatient : p.impatient);
   }
 
   /** The doctor waits in the room for the current patient's next result, never past the end of the shift. It stops
@@ -663,8 +674,8 @@ export class Shift {
     const times = pending.map((r) => r.readyAt);
     if (!times.length) return [];
     const arrival = Math.min(...this.upcoming().map((e) => e.arrivedAt));
-    const stop = this.patienceStop();
-    const minutes = Math.max(1, Math.min(Math.min(...times), arrival, stop?.at ?? Infinity, SHIFT_MINUTES) - this.clock);
+    const stops = this.patienceStops();
+    const minutes = Math.max(1, Math.min(Math.min(...times), arrival, stops[0]?.at ?? Infinity, SHIFT_MINUTES) - this.clock);
     const from = this.clock;
     enc.roomWaits.push({ from, to: from + minutes });
     this.realMs = 0; // like the fast-forward, the jump drops the part of a minute already ticking
@@ -673,11 +684,8 @@ export class Shift {
     const quick = quickUntil - from - this.lostWithin(from, quickUntil);
     if (quick > 0) enc.testWait(quick);
     const fired = this.advance(minutes);
-    // still one step away after the jump: not called, not gone, not worsened (a worsened patient never leaves)
-    const p = stop?.enc;
-    const still = p && this.clock === stop.at && p.status === (stop.recall ? 'awaiting_results' : 'waiting')
-      && (stop.kind === 'leave' ? p.deterioratedAt == null : !(stop.recall ? p.recallImpatient : p.impatient));
-    if (still) fired.push({ id: 'wait_stop', enc: p, kind: stop.kind, recall: stop.recall });
+    // one card per patient still one step away after the jump
+    for (const st of stops) if (this.clock === st.at && this.patienceStopAhead(st)) fired.push({ id: 'wait_stop', ...st });
     return fired;
   }
 

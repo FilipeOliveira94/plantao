@@ -320,3 +320,32 @@ test('a jump highlights a patient back from tests who turned impatient or left',
   s.advance(recallLeaveAt('green'));
   assert.deepEqual(jumpImpact(s, before).map((x) => [x.enc, x.stage]), [[e, 'left']]);
 });
+
+test('two patients one step from a threshold in the same minute get a stop each', () => {
+  const s = shiftWith([['green', 0], ['yellow', 0], ['yellow', 0]]);
+  const [a, b, c] = s.encounters;
+  s.call(a);
+  order(s, 'troponin');
+  const fired = s.waitInRoom();
+  assert.deepEqual(fired.filter((f) => f.id === 'wait_stop').map((f) => f.enc), [b, c]);
+  s.waitInRoom();
+  assert.equal(b.impatient && c.impatient, true, 'waiting on crosses both');
+});
+
+test('a worsened patient gets no stop before leaving, and a stop shown late is dropped once crossed', () => {
+  const s = shiftWith([['yellow', 0], ['green', 0]]);
+  const [a, g] = s.encounters;
+  g.impatient = true;
+  g.deterioratedAt = 1; // worsened: never leaves
+  s.call(a);
+  order(s, 'troponin');
+  assert.deepEqual(s.patienceStops(), []);
+  // a card queued behind another one: once the threshold is crossed it is no longer ahead
+  const t = shiftWith([['green', 0], ['yellow', 0]]);
+  t.call(t.encounters[0]);
+  order(t, 'troponin');
+  const [stop] = t.waitInRoom().filter((f) => f.id === 'wait_stop');
+  assert.equal(t.patienceStopAhead(stop), true);
+  t.advance(1);
+  assert.equal(t.patienceStopAhead(stop), false);
+});
