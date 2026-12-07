@@ -428,6 +428,20 @@ export function levelOf(xp) {
   };
 }
 
+// Past the top title (PLT-64) every DISTINCTION_XP more earns a repeatable rank, "Distinção N". It comes from
+// the XP alone, so the save holds nothing new. 8,000 XP is about ten good shifts, a little over the last gap.
+export const DISTINCTION_XP = 8000;
+
+/** The repeatable rank past the top level: how many distinctions, progress toward the next and XP to go. */
+export function distinctionOf(xp) {
+  const top = LEVELS[LEVELS.length - 1].xp;
+  if (!(xp >= top)) return null;
+  const past = xp - top;
+  const count = Math.floor(past / DISTINCTION_XP);
+  const into = past - count * DISTINCTION_XP;
+  return { count, progress: into / DISTINCTION_XP, xpToNext: DISTINCTION_XP - into };
+}
+
 /**
  * What the one-time career notice tells a player whose save predates the new ladder (P3-12), or null.
  * `relocked` lists, per level, the units the old level had open and the new one does not.
@@ -464,6 +478,7 @@ export function careerTrack(xp, counts = {}) {
     progress: i === cur.index ? cur.progress : null,
     xpToNext: i === cur.index && cur.nextXp != null ? cur.nextXp - xp : null,
     isMax: i === LEVELS.length - 1,
+    distinction: i === LEVELS.length - 1 ? distinctionOf(xp) : null,
     unlocks: UNITS.filter((u) => u.unlockLevel === i + 1).map((unit) => ({ unit, goal: unitGoal(unit, counts) })),
     features: FEATURE_UNLOCKS.filter((f) => f.level === i + 1),
   }));

@@ -2,7 +2,7 @@
 // Usage: node --test tools/test-career.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, levelOf, levelTitle, careerTrack, careerChange, fromStored } from '../src/game/progress.js';
+import { LEVELS, DISTINCTION_XP, levelOf, distinctionOf, levelTitle, careerTrack, careerChange, fromStored } from '../src/game/progress.js';
 import { UNITS } from '../src/data/catalog.js';
 
 test('ten titles from Acadêmico(a) to Professor(a), in order', () => {
@@ -29,6 +29,23 @@ test('the level is recomputed from the XP, at and around each threshold', () => 
   assert.equal(top.number, 10);
   assert.equal(top.progress, 1);
   assert.equal(top.nextXp, null);
+});
+
+test('past the top level every DISTINCTION_XP earns a distinction, from the XP alone (PLT-64)', () => {
+  const top = LEVELS[LEVELS.length - 1].xp;
+  assert.equal(distinctionOf(top - 1), null);
+  assert.equal(distinctionOf(0), null);
+  assert.deepEqual(distinctionOf(top), { count: 0, progress: 0, xpToNext: DISTINCTION_XP });
+  assert.deepEqual(distinctionOf(top + DISTINCTION_XP - 1), { count: 0, progress: (DISTINCTION_XP - 1) / DISTINCTION_XP, xpToNext: 1 });
+  assert.equal(distinctionOf(top + DISTINCTION_XP).count, 1);
+  assert.equal(distinctionOf(top + 13000).count, 1);
+  assert.equal(distinctionOf(top + 13000).xpToNext, 3000);
+  assert.equal(distinctionOf(top + 5 * DISTINCTION_XP).count, 5);
+  // only the top row of the career track carries it, and only once the top is reached
+  assert.ok(careerTrack(top - 1).every((l) => l.distinction === null));
+  const track = careerTrack(top + 13000);
+  assert.equal(track[9].distinction.count, 1);
+  assert.ok(track.slice(0, 9).every((l) => l.distinction === null));
 });
 
 test('every unit opens at a level of the ladder, and the career track lists it there', () => {
