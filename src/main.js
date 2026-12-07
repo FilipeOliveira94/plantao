@@ -7,6 +7,7 @@ import { snapshotShift, restoreShift } from './game/shift-save.js';
 import { ShiftClock } from './game/clock.js';
 import { clockLabelAt } from './game/time.js';
 import { consultTarget } from './game/encounter.js';
+import { namedCase } from './game/names.js';
 import { consultBar, patienceBar, examProgress, waitSnapshot, jumpImpact, queueSummary } from './game/timebars.js';
 import { ensureGoals, goalProgress, payGoals, periodKeys, leftLabel } from './game/goals.js';
 import { load, save, reset, levelOf, distinctionOf, DISTINCTION_XP, levelTitle, xpToLevel, careerTrack, careerChange, applyCase, applyPractice, applyShift, recordShift, rateCase, historyCaseData, HISTORY_MAX, BADGES, LEVELS, exportSave, encodeCode, parseImport, MAX_IMPORT_BYTES, saveKey } from './game/progress.js';
@@ -579,7 +580,7 @@ function showHistoryShift(e) {
 
 function showHistoryTeaching(hc) {
   // a stored `det` on a case with no worsened version shows only the base teaching
-  const worse = hc.det ? CASE_BY_ID.get(hc.id).deterioration?.teaching : null;
+  const worse = hc.det ? namedCase(CASE_BY_ID.get(hc.id), hc.nm).deterioration?.teaching : null;
   teachingModal(historyCaseData(hc), worse);
 }
 
@@ -826,7 +827,7 @@ function startPractice(caseId) {
   clock.subscribe(onClockTick);
   music.play(unit.music);
   renderGame();
-  toast(`Treino: ${c.patient.name} em ${unit.name} (${unit.city}/${unit.uf}). Sem XP; só a melhor nota do diário pode subir.`, 6000);
+  toast(`Treino: ${shift.encounters[0].c.patient.name} em ${unit.name} (${unit.city}/${unit.uf}). Sem XP; só a melhor nota do diário pode subir.`, 6000);
 }
 
 const practicing = () => !!shift?.practice;
@@ -1008,7 +1009,7 @@ function showPracticeSummary() {
   const caseId = finished.practice;
   const { enc, result } = finished.results[0] ?? {};
   const best = state.cases[caseId] ?? 0;
-  const name = CASE_BY_ID.get(caseId).patient.name;
+  const name = finished.encounters[0]?.c.patient.name ?? CASE_BY_ID.get(caseId).patient.name;
   const close = () => document.querySelector('.modal-back.practice-summary')?.remove();
   const toMenu = (then) => { close(); shift = null; renderMenu(); then?.(); };
   modal(h('div', {},

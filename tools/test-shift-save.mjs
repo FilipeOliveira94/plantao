@@ -123,12 +123,12 @@ test('play after a restore goes exactly as it would have without the reload', ()
 
 test('every field of Shift and Encounter is saved or rebuilt on restore', () => {
   // a new field fails here until shift-save.js handles it (and SNAPSHOT_FORMAT is bumped, unless an older snapshot
-  // without it reads correctly as is, like `daily`, PLT-32, and PLT-35's tier and preceptorStopped)
+  // without it reads correctly as is, like `daily`, PLT-32, PLT-35's tier and preceptorStopped, and PLT-229's names)
   const SHIFT = ['unit', 'unitType', 'specialty', 'daily', 'rnd', 'clock', 'realMs', 'labExtra', 'effects', 'messages', 'results', 'satisfaction',
     'satisfactionLog', 'lostSpans', 'waitRnd', 'deterioration', 'optionRnd', 'encounters', 'eventRnd', 'pendingEvents', 'current',
     'splinsOn', 'maxSplins', 'splins', 'splinLog', 'walkedOut', 'tier'];
   const ENC = ['base', 'c', 'deterioratedAt', 'unitType', 'asked', 'examined', 'requested', 'minutesSpent', 'time', 'roomSpans', 'roomWaits',
-    'arrivedAt', 'firstSeenAt', 'status', 'impatient', 'leftAt', 'log', 'hypothesis', 'dxOptions', 'cdOptions', '_resume', '_tabs', 'budgetScale', 'preceptorStopped', 'recallImpatient', 'leftAfterResults'];
+    'arrivedAt', 'firstSeenAt', 'status', 'impatient', 'leftAt', 'log', 'hypothesis', 'dxOptions', 'cdOptions', '_resume', '_tabs', 'budgetScale', 'preceptorStopped', 'recallImpatient', 'leftAfterResults', 'names'];
   const s = playedShift();
   assert.deepEqual(Object.keys(s).sort(), [...SHIFT].sort());
   for (const e of s.encounters) for (const k of Object.keys(e)) assert.ok(ENC.includes(k), `Encounter.${k}`);

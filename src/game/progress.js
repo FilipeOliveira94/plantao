@@ -4,6 +4,7 @@ import { UNITS } from '../data/catalog.js';
 import { CASES } from '../data/cases/index.js';
 import { satisfactionXp } from './shift.js';
 import { worsenedCase } from './deterioration.js';
+import { namedCase, validDraw } from './names.js';
 import { BUILD } from '../build-info.js';
 import { validSnapshot } from './shift-save.js';
 import { latestVersion, VERSION_RE } from './changelog.js';
@@ -31,6 +32,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const RATINGS_PER_CASE = 10;
 const UF = /^[A-Z]{2}$/;
 const KNOWN_CASES = new Set(CASES.map((c) => c.id));
+const CASE_BY_ID = new Map(CASES.map((c) => [c.id, c]));
 const KNOWN_UFS = new Set(UNITS.map((u) => u.uf));
 const KNOWN_UNITS = new Set(UNITS.map((u) => u.id));
 const UNIT_TYPE_OF = new Map(UNITS.map((u) => [u.id, u.type]));
@@ -309,7 +311,10 @@ function historyCase(c) {
   if (!isObj(c) || !isId(c.id, CASE_ID) || !optId(c.dx) || !optId(c.cd) || !isScore(c.stars, 3) || !isCount(c.pts)
     || !isScore(c.unn, 1000) || !['dxOk', 'cdOk', 'harm', 'det'].every((k) => typeof c[k] === 'boolean')) return undefined;
   if (!KNOWN_CASES.has(c.id)) return null;
-  return { id: c.id, dx: c.dx, cd: c.cd, stars: c.stars, pts: c.pts, dxOk: c.dxOk, cdOk: c.cdOk, harm: c.harm, unn: c.unn, det: c.det };
+  // the name drawn in that shift (PLT-229): optional; an entry saved before it, or with a malformed one, shows the
+  // case's own name
+  const nm = validDraw(CASE_BY_ID.get(c.id), c.nm) ? { nm: { ...c.nm } } : {};
+  return { id: c.id, dx: c.dx, cd: c.cd, stars: c.stars, pts: c.pts, dxOk: c.dxOk, cdOk: c.cdOk, harm: c.harm, unn: c.unn, det: c.det, ...nm };
 }
 
 /** One shift of the history: the checked copy, null when its unit left the game, undefined when malformed. */
@@ -573,7 +578,7 @@ export function applyShift(state, shift) {
 
 /** A history case's data as the player saw it: the worsened version when the patient worsened while waiting (P1-07). */
 export function historyCaseData(hc) {
-  const base = CASES.find((c) => c.id === hc.id);
+  const base = namedCase(CASE_BY_ID.get(hc.id), hc.nm);
   return (hc.det && worsenedCase(base)) || base;
 }
 
@@ -585,6 +590,7 @@ export function recordShift(state, shift, closing, now = new Date()) {
   const cases = shift.results.map(({ enc, result: r }) => ({
     id: enc.base.id, dx: r.chosen?.dx ?? null, cd: r.chosen?.cd ?? null, stars: r.stars, pts: r.points,
     dxOk: !!r.dxOk, cdOk: !!r.cdOk, harm: !!r.harmful, unn: r.unnecessaryCount ?? 0, det: !!r.deteriorated,
+    ...(enc.names ? { nm: { ...enc.names } } : {}),
   }));
   const entry = {
     at: now.toISOString(), unit: shift.unit.id, spec: shift.specialty, clock: Math.round(shift.clock),

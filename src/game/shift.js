@@ -4,6 +4,7 @@ import { UNIT_TYPES, TRIAGE, EXAMS } from '../data/catalog.js';
 import { CASES, casesFor } from '../data/cases/index.js';
 import { TIERS } from './difficulty.js';
 import { Encounter } from './encounter.js';
+import { drawName, namedCase } from './names.js';
 import { SHIFT_MINUTES, REAL_SECONDS_PER_MINUTE, clockLabelAt } from './time.js';
 import { scaledTarget, impatienceAt, RECALL_IMPATIENCE, RECALL_LEAVE } from './waiting.js';
 import { deteriorateAt } from './deterioration.js';
@@ -179,12 +180,17 @@ export class Shift {
     // the first patient is waiting at 07:00; the rest spread evenly over the arrival window, ±8 internal min
     const step = picked.length > 1 ? ARRIVAL_WINDOW / (picked.length - 1) : 0;
     let prev = 0;
+    // patient names (PLT-229): a separate stream too; no two patients or companions of the shift share a first name
+    const nameRnd = mulberry32(seed ^ 0x3c6ef372);
+    const taken = new Set(picked.flatMap((c) => (c.patient.companion ? [c.patient.companion.name.split(' ')[0]] : [])));
     this.encounters = picked.map((c, i) => {
-      const e = new Encounter(c, unit.type);
+      const names = drawName(c, nameRnd, taken);
+      const e = new Encounter(namedCase(c, names), unit.type);
+      e.names = names;
       const jitter = Math.floor(this.rnd() * 17) - 8;
       e.arrivedAt = i === 0 ? 0 : (prev = Math.min(ARRIVAL_WINDOW, Math.max(prev + 1, Math.round(i * step) + jitter)));
-      e.dxOptions = shuffle(c.diagnosis.options, optionRnd);
-      e.cdOptions = shuffle(c.conduct.options, optionRnd);
+      e.dxOptions = shuffle(e.c.diagnosis.options, optionRnd);
+      e.cdOptions = shuffle(e.c.conduct.options, optionRnd);
       return e;
     });
 
