@@ -5,14 +5,21 @@
 
 export const EXAM_CATS = ['Testes rápidos', 'Hematologia', 'Bioquímica', 'Gasometria', 'Culturas', 'Urina', 'Cardiologia', 'Radiografia', 'Ultrassonografia', 'Tomografia', 'Procedimentos'];
 
+// Point-of-care tests are part of the consultation: waiting in the room for one counts on it (PLT-140). Their game
+// times are kept short so that one key quick test leaves a focused consultation inside its target (at most
+// QUICK_TEST_MAX; tools/validate-cases.mjs checks both). They are game balance, not turnaround claims; the real
+// times are about 15-20 min for the dengue NS1/IgM test, 15 min for the SARS-CoV-2 antigen test, 5-10 min for the
+// strep antigen test and 5 min of cuff for the tourniquet test.
+export const QUICK_TEST_MAX = 8;
+
 export const EXAMS = {
   // Point-of-care
   capillary_glucose: { label: 'Glicemia capilar (HGT)', cat: 'Testes rápidos', minutes: 3, poc: true },
-  ecg: { label: 'Eletrocardiograma (ECG 12 derivações)', cat: 'Cardiologia', minutes: 8, poc: true },
-  tourniquet_test: { label: 'Prova do laço', cat: 'Procedimentos', minutes: 6, poc: true },
-  rapid_strep: { label: 'Teste rápido para estreptococo (antígeno)', cat: 'Testes rápidos', minutes: 10, poc: true },
-  rapid_dengue: { label: 'Teste rápido dengue (NS1/IgM)', cat: 'Testes rápidos', minutes: 20, poc: true },
-  rapid_covid: { label: 'Teste rápido antígeno SARS-CoV-2', cat: 'Testes rápidos', minutes: 15, poc: true },
+  ecg: { label: 'Eletrocardiograma (ECG 12 derivações)', cat: 'Cardiologia', minutes: 3, poc: true },
+  tourniquet_test: { label: 'Prova do laço', cat: 'Procedimentos', minutes: 3, poc: true },
+  rapid_strep: { label: 'Teste rápido para estreptococo (antígeno)', cat: 'Testes rápidos', minutes: 5, poc: true },
+  rapid_dengue: { label: 'Teste rápido dengue (NS1/IgM)', cat: 'Testes rápidos', minutes: 8, poc: true },
+  rapid_covid: { label: 'Teste rápido antígeno SARS-CoV-2', cat: 'Testes rápidos', minutes: 6, poc: true },
   urine_dipstick: { label: 'Fita reagente de urina', cat: 'Urina', minutes: 3, poc: true },
   otoscopy: { label: 'Otoscopia', cat: 'Procedimentos', minutes: 3, poc: true },
   blood_ketones: { label: 'Cetonemia capilar', cat: 'Testes rápidos', minutes: 3, poc: true },

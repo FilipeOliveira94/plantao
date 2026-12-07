@@ -4,11 +4,11 @@ import { UNIT_TYPES, TRIAGE, EXAMS } from '../data/catalog.js';
 import { CASES, casesFor } from '../data/cases/index.js';
 import { Encounter } from './encounter.js';
 import { SHIFT_MINUTES, REAL_SECONDS_PER_MINUTE, clockLabelAt } from './time.js';
-import { scaledTarget, impatienceAt } from './waiting.js';
+import { scaledTarget, impatienceAt, RECALL_IMPATIENCE, RECALL_LEAVE } from './waiting.js';
 import { deteriorateAt } from './deterioration.js';
 
 export { SHIFT_START_HOUR, SHIFT_MINUTES, REAL_SHIFT_MINUTES, clockLabelAt } from './time.js';
-export { scaledTarget, IMPATIENCE_MARGIN, impatienceAt } from './waiting.js';
+export { scaledTarget, IMPATIENCE_MARGIN, impatienceAt, RECALL_IMPATIENCE, RECALL_LEAVE } from './waiting.js';
 export { DETERIORATION_MARGIN, deteriorateAt } from './deterioration.js';
 // Internal minutes (see time.js): the shift lasts SHIFT_MINUTES, shown as 07:00 to 19:00, and patients
 // arrive within the first ARRIVAL_WINDOW (shown as 8 hours). Five patients keep a shift to about
@@ -49,6 +49,8 @@ const splinExcusedText = (enc) => `Saída de ${enc.c.patient.name} atribuída ao
 
 /** Wait after which a patient of this priority leaves unseen, or null when they never leave. */
 export const leaveAt = (priority) => (CAN_LEAVE.includes(priority) ? scaledTarget(priority) + LEAVE_MARGIN : null);
+/** Recall wait (PLT-140) after which a patient of this priority leaves before being called back, or null. */
+export const recallLeaveAt = (priority) => (CAN_LEAVE.includes(priority) ? RECALL_LEAVE : null);
 // A waiting patient this close (internal minutes) to getting impatient or leaving shows in the feedback as
 // about to change: roughly one consultation away.
 export const SOON_MARGIN = 10;
@@ -61,6 +63,8 @@ const COMPLAINTS = [
   (enc) => `Enfermagem: “${familyOf(enc)} perguntou de novo quanto falta. O clima na sala de espera está pesado.”`,
 ];
 const leftText = (enc) => `Recepção: “${familyOf(enc)} cansou de esperar e foi embora sem atendimento.”`;
+const recallComplaint = (enc, from) => `Recepção: “${familyOf(enc)} está com os resultados prontos desde as ${clockLabelAt(from)} e veio reclamar que ninguém chamou.”`;
+const recallLeftText = (enc) => `Recepção: “${familyOf(enc)} cansou de esperar com os resultados prontos e foi embora antes da reavaliação.”`;
 const worsenedText = (enc) => `Enfermagem: “Reavaliei ${enc.c.patient.name} na sala de espera e ${enc.c.patient.sex === 'F' ? 'ela' : 'ele'} piorou. Nova classificação de risco: ${TRIAGE[enc.c.triage.priority].label}.”`;
 
 const shuffle = (arr, rnd) => {
@@ -234,9 +238,12 @@ export class Shift {
   excusedBy(l) {
     if (l.excused || l.limit == null) return l.excused ?? null;
     const e = l.enc;
-    const end = e.firstSeenAt ?? Math.min(this.clock, SHIFT_MINUTES);
-    if (end - e.arrivedAt - this.lostWithin(e.arrivedAt, end) > l.limit) return null;
-    return this.lostSpans.find((sp) => sp.to > e.arrivedAt && sp.from < end)?.event ?? null;
+    const now = Math.min(this.clock, SHIFT_MINUTES);
+    // a loss with `from` belongs to a recall wait (PLT-140), which ends when the patient is called back
+    const from = l.from ?? e.arrivedAt;
+    const end = l.from != null ? e.roomSpans.find((sp) => sp.from >= l.from)?.from ?? now : e.firstSeenAt ?? now;
+    if (end - from - this.lostWithin(from, end) > l.limit) return null;
+    return this.lostSpans.find((sp) => sp.to > from && sp.from < end)?.event ?? null;
   }
 
   /** Satisfaction the closing bonus uses: the shown value with excused losses given back. */
@@ -345,9 +352,10 @@ export class Shift {
 
   /** Changes shift satisfaction by `delta`, kept within 0..100, and logs why. `limit`: the wait threshold that caused
    *  it; `excused`: a fixed reason grading ignores it ('triage'). Returns the new value. */
-  changeSatisfaction(delta, reason, enc = null, { limit = null, excused = null } = {}) {
+  changeSatisfaction(delta, reason, enc = null, { limit = null, excused = null, from = null } = {}) {
     const next = Math.min(100, Math.max(0, this.satisfaction + delta));
-    this.satisfactionLog.push({ delta: next - this.satisfaction, reason, at: this.clock, enc, limit, excused });
+    // `from`: the start of a recall wait (PLT-140), for a loss on that wait; first-contact waits leave it null
+    this.satisfactionLog.push({ delta: next - this.satisfaction, reason, at: this.clock, enc, limit, excused, from });
     this.satisfaction = next;
     return next;
   }
@@ -361,6 +369,12 @@ export class Shift {
     const out = [];
     const now = Math.min(this.clock, SHIFT_MINUTES);
     for (const e of this.encounters) {
+      if (e.status === 'awaiting_results') {
+        const ev = this.checkRecall(e, now);
+        out.push(...ev);
+        if (this.walkedOut) break;
+        continue;
+      }
       if (e.status !== 'waiting' || e.firstSeenAt != null || e.arrivedAt > now) continue;
       const wait = now - e.arrivedAt;
       const pr = e.arrivalPriority;
@@ -385,19 +399,50 @@ export class Shift {
       }
       const limit = e.deterioratedAt == null ? leaveAt(pr) : null;
       if (limit != null && wait > limit) {
-        e.status = 'left';
-        e.leftAt = e.arrivedAt + limit + 1; // when the threshold was crossed, even inside a long clock jump
-        this.changeSatisfaction(-SATISFACTION_PENALTY.left, 'left', e, { limit });
-        // a departure an event caused (P1-09, excusedBy) costs no Splin, judged when they leave; the message says so
-        const excused = this.excusedBy(this.satisfactionLog.at(-1));
-        const ev = { id: 'left', enc: e, text: leftText(e) };
-        if (this.splinsOn) {
-          ev.splin = excused ? 0 : this.changeSplins(-1, 'left', e);
-          if (excused) { ev.excused = excused; ev.splinText = splinExcusedText(e); }
-        }
-        out.push(ev);
+        out.push(this.leave(e, e.arrivedAt, limit, leftText(e)));
         if (this.walkedOut) break;
       }
+    }
+    return out;
+  }
+
+  /** The patient leaves, `limit` minutes into the wait that began at `from` (first contact, or a recall wait when
+   *  `recall`): satisfaction, and a Splin unless an event caused it. Returns the 'left' message. */
+  leave(e, from, limit, text, recall = false) {
+    e.status = 'left';
+    e.leftAt = from + limit + 1; // when the threshold was crossed, even inside a long clock jump
+    this.changeSatisfaction(-SATISFACTION_PENALTY.left, 'left', e, { limit, from: recall ? from : null });
+    // a departure an event caused (P1-09, excusedBy) costs no Splin, judged when they leave; the message says so
+    const excused = this.excusedBy(this.satisfactionLog.at(-1));
+    const ev = { id: 'left', enc: e, text };
+    if (this.splinsOn) {
+      ev.splin = excused ? 0 : this.changeSplins(-1, 'left', e);
+      if (excused) { ev.excused = excused; ev.splinText = splinExcusedText(e); }
+    }
+    return ev;
+  }
+
+  /** The recall wait (PLT-140) of a patient sent out for tests: from the moment the last result is ready until
+   *  they are called back. Impatience once per encounter, past RECALL_IMPATIENCE; green and blue leave past
+   *  recallLeaveAt. Thresholds use the priority at arrival, and a worsened patient never leaves, as for the first
+   *  wait. Returns the messages to show. */
+  checkRecall(e, now) {
+    const from = e.recallFrom(now);
+    if (from == null) return [];
+    const out = [];
+    const wait = now - from;
+    if (!e.recallImpatient && wait > RECALL_IMPATIENCE) {
+      e.recallImpatient = true;
+      this.changeSatisfaction(-SATISFACTION_PENALTY.impatient, 'impatient', e, { limit: RECALL_IMPATIENCE, from });
+      if (this.waitRnd() < COMPLAINT_CHANCE) {
+        this.changeSatisfaction(-SATISFACTION_PENALTY.complaint, 'complaint', e, { limit: RECALL_IMPATIENCE, from });
+        out.push({ id: 'complaint', enc: e, text: recallComplaint(e, from) });
+      }
+    }
+    const limit = e.deterioratedAt == null ? recallLeaveAt(e.arrivalPriority) : null;
+    if (limit != null && wait > limit) {
+      e.leftAfterResults = true;
+      out.push(this.leave(e, from, limit, recallLeftText(e), true));
     }
     return out;
   }
@@ -503,6 +548,13 @@ export class Shift {
         const next = !e.impatient ? ['impatient', impatienceAt(pr)] : leaveAt(pr) != null && e.deterioratedAt == null ? ['leave', leaveAt(pr)] : null;
         if (next && next[1] - wait <= SOON_MARGIN && e.arrivedAt + next[1] < SHIFT_MINUTES) soon = next[0];
       }
+      const from = e.recallFrom(now);
+      if (from != null) {
+        // the same for the wait to be called back with results ready (PLT-140)
+        const leave = e.deterioratedAt == null ? recallLeaveAt(pr) : null;
+        const next = !e.recallImpatient ? ['impatient', RECALL_IMPATIENCE] : leave != null ? ['leave', leave] : null;
+        if (next && next[1] - (now - from) <= SOON_MARGIN && from + next[1] < SHIFT_MINUTES) soon = next[0];
+      }
       if (overdue > 0 || events.length || soon) paid.push({ name: e.c.patient.name, priority: e.c.triage.priority, overdue, events, soon });
     }
     return paid.sort((a, b) => TRIAGE[a.priority].order - TRIAGE[b.priority].order || b.overdue - a.overdue);
@@ -561,18 +613,38 @@ export class Shift {
     this.realMs = 0;
   }
 
-  /** The doctor waits in the room for the current patient's next result, never past the end of the shift.
-   *  Shift time passes; consultation time does not. */
+  /** The doctor waits in the room for the current patient's next result, never past the end of the shift, and
+   *  stops early when a patient arrives (PLT-140), so the player can see them or wait on. Shift time passes. While a
+   *  quick (point-of-care) test is running the wait is consultation time, as the test is part of the consultation;
+   *  waiting for a lab or imaging test is not, as if the patient had been sent out. Minutes an event took (loseIdle)
+   *  never count. */
   waitInRoom() {
     if (!this.current || this.over || this.walkedOut) return [];
-    const pending = this.current.pendingExams(this.clock).map(([, r]) => r);
+    const enc = this.current;
+    const pending = enc.pendingExams(this.clock).map(([, r]) => r);
     const times = pending.map((r) => r.readyAt);
     if (!times.length) return [];
-    const minutes = Math.max(1, Math.min(Math.min(...times), SHIFT_MINUTES) - this.clock);
-    this.current.roomWaits.push({ from: this.clock, to: this.clock + minutes });
+    const arrival = Math.min(...this.upcoming().map((e) => e.arrivedAt));
+    const minutes = Math.max(1, Math.min(Math.min(...times), arrival, SHIFT_MINUTES) - this.clock);
+    const from = this.clock;
+    enc.roomWaits.push({ from, to: from + minutes });
     this.realMs = 0; // like the fast-forward, the jump drops the part of a minute already ticking
-    this.loseIdle(this.clock + minutes, pending);
+    this.loseIdle(from + minutes, pending);
+    const quickUntil = Math.min(from + minutes, Math.max(from, ...pending.filter((r) => r.poc).map((r) => r.readyAt)));
+    const quick = quickUntil - from - this.lostWithin(from, quickUntil);
+    if (quick > 0) enc.testWait(quick);
     return this.advance(minutes);
+  }
+
+  /** True when the fast-forward ("Aguardar próximo") should be offered: no one in the room, something to wait for
+   *  (an arrival, or a result still running, a paused patient's included), and no one in the queue with something
+   *  new to do (PLT-140). A patient never called, one whose results are ready, or one paused with nothing running
+   *  can be called instead; a patient paused with tests still running no longer hides it. */
+  canFastForward() {
+    if (this.current || this.over || this.walkedOut) return false;
+    const running = this.encounters.some((e) => e.status !== 'done' && e.status !== 'left' && e.pendingExams(this.clock).length);
+    if (!running && !this.upcoming().length) return false;
+    return !this.queue().some((e) => e.status === 'waiting' || e.pendingExams(this.clock).length === 0);
   }
 
   /** Advances the clock to the next event (arrival or test result), never past the end of the shift. */

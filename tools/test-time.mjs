@@ -3,7 +3,7 @@
 // Usage: node --test tools/test-time.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UNITS, ACTION_COST, TRIAGE } from '../src/data/catalog.js';
+import { UNITS, ACTION_COST, TRIAGE, EXAMS } from '../src/data/catalog.js';
 import { Encounter } from '../src/game/encounter.js';
 import { Shift, scaledTarget, impatienceAt, leaveAt, SOON_MARGIN } from '../src/game/shift.js';
 
@@ -38,11 +38,11 @@ test('consultation minutes by action add up to minutesSpent', () => {
   e.examine('p1');
   order(s, 'ecg'); order(s, 'cbc');
   const r = decide(e);
-  assert.deepEqual(r.time, { questions: 2 * ACTION_COST.question, physical: ACTION_COST.physical, orders: 2 * ACTION_COST.order, thinking: 0 });
-  assert.equal(r.time.questions + r.time.physical + r.time.orders + r.time.thinking, r.minutesSpent);
+  assert.deepEqual(r.time, { questions: 2 * ACTION_COST.question, physical: ACTION_COST.physical, orders: 2 * ACTION_COST.order, thinking: 0, tests: 0 });
+  assert.equal(r.time.questions + r.time.physical + r.time.orders + r.time.thinking + r.time.tests, r.minutesSpent);
 });
 
-test('waiting in the room and in the waiting room are recorded as clock spans, not consultation time', () => {
+test('waits in the room and in the waiting room are clock spans; only the quick test\'s counts on the consultation', () => {
   const s = shiftWith([['green', 0]]);
   const e = s.encounters[0];
   s.call(e);
@@ -60,7 +60,9 @@ test('waiting in the room and in the waiting room are recorded as clock spans, n
   s.call(e);
   s.finish(e, decide(e));
   assert.deepEqual(e.roomSpans, [{ from: 0, to: out }, { from: back, to: back }]);
-  assert.equal(e.minutesSpent, 2 * ACTION_COST.order);
+  // PLT-140: the wait for the ECG (point-of-care) is consultation time; the one for the lab test is not
+  assert.equal(e.time.tests, EXAMS.ecg.minutes - ACTION_COST.order);
+  assert.equal(e.minutesSpent, 2 * ACTION_COST.order + e.time.tests);
 });
 
 test('the queue pays the minutes past each scaled target while this patient is in the room, and what happened to them', () => {

@@ -1070,14 +1070,15 @@ function refreshLive() {
 const setFill = (el, f) => { el.querySelector('.fill').style.width = pctW(f); el.setAttribute('aria-valuenow', Math.round(f * 100)); };
 
 /** Queue card: how much patience a patient never called has left, with marks at the Manchester target and,
- *  for those who can leave, at the point they get impatient. */
+ *  for those who can leave, at the point they get impatient. The same for a patient waiting to be called back with
+ *  results ready (PLT-140), without the target mark. */
 function patienceMeter(enc) {
   const b0 = patienceBar(enc, shift.clock);
   if (!b0) return null;
   const marks = [];
-  if (b0.target < 0.995) marks.push({ cls: 'target', at: b0.target, title: 'Alvo da classificação' });
+  if (b0.target != null && b0.target < 0.995) marks.push({ cls: 'target', at: b0.target, title: 'Alvo da classificação' });
   if (b0.impatience != null) marks.push({ cls: 'impatience', at: b0.impatience, title: 'Começa a ficar impaciente' });
-  return liveBar('patience', 'Paciência na fila', (el) => {
+  return liveBar('patience', b0.recall ? 'Paciência para ser chamado de volta' : 'Paciência na fila', (el) => {
     const b = patienceBar(enc, shift.clock);
     if (!b) return;
     el.classList.remove('ok', 'late', 'impatient', 'left');
@@ -1183,7 +1184,7 @@ function statusOf(enc) {
   }
   if (enc.status === 'awaiting_results') {
     const pend = enc.pendingExams(shift.clock);
-    if (!pend.length) return { text: '✅ Resultados prontos', ready: true };
+    if (!pend.length) return { text: `✅ Resultados prontos${enc.recallImpatient ? ' · 😤 impaciente' : ''}`, ready: true };
     const t = Math.max(...pend.map(([, r]) => r.readyAt));
     return { text: `🧪 Exames até ${clockAt(t)}` };
   }
@@ -1198,18 +1199,16 @@ const callable = (enc) => enc.status !== 'awaiting_results' || enc.pendingExams(
 const firstCallable = (q = shift.queue()) => q.find(callable) ?? null;
 const callKind = (enc) => (enc.status === 'paused' ? 'paused' : enc.status === 'awaiting_results' ? 'results' : 'waiting');
 
-/** "Aguardar próximo" (the fast-forward) shows when the room is free and nobody can be called yet. */
-function waitButtonShown(q) {
-  const waitingExams = shift.encounters.some((e) => e.status === 'awaiting_results' && e.pendingExams(shift.clock).length);
-  return !shift.current && !shift.over && (shift.upcoming().length || waitingExams) && !q.some((e) => statusOf(e).ready || e.status === 'waiting' || e.status === 'paused');
-}
+/** "Aguardar próximo" (the fast-forward) shows when the room is free and no one has something new to do (the rule is
+ *  Shift.canFastForward, PLT-140). */
+const waitButtonShown = () => shift.canFastForward();
 
 function renderQueue(opts) { keepFocus(ui.queue, () => renderQueueNow(opts)); }
 
 function renderQueueNow({ ifChanged = false } = {}) {
   const q = shift.queue();
   // a clock tick redraws the queue only when what it shows changed, so focus and hover stay put
-  const showWait = waitButtonShown(q);
+  const showWait = waitButtonShown();
   const sum = queueSummary(q, shift.clock);
   const sig = JSON.stringify([q.map((e) => [e.c.id, e.c.triage.priority, statusOf(e).text, !shift.current && !shift.over]), shift.upcoming().length, !!shift.current, showWait, sum]);
   if (ifChanged && sig === ui.queueSig) return;
@@ -1280,7 +1279,7 @@ function hotspotSnapshot() {
     done: shift.done,
     room: enc ? { tab, canExamine: enc.c.physical.some((p) => !enc.examined.has(p.id)), needsHypothesis: needsHypothesis(enc) } : null,
     next: next ? { name: next.c.patient.name, triage: TRIAGE[next.c.triage.priority].label, kind: callKind(next) } : null,
-    canWait: waitButtonShown(shift.queue()),
+    canWait: waitButtonShown(),
   };
 }
 
@@ -1354,6 +1353,7 @@ function handleEvents(fired) {
   for (const e of shift.encounters) {
     if (!e._arrivalNotified && e.arrivedAt <= shift.clock) {
       e._arrivalNotified = true;
+      if (ui.roomWait) e._duringWait = ui.roomWait; // arrived during a wait in the room: its card offers to wait on
       if (e.arrivedAt > 0) announceArrival(e);
     }
   }
@@ -1431,25 +1431,33 @@ function showNextArrival() {
   const urgent = pr === 'red' || pr === 'orange';
   // the same card for a patient who worsened while waiting (P1-07), with the reassessment instead of the complaint
   const worse = enc.deterioratedAt != null;
+  // arrived while the doctor waited in the room for a result still running (PLT-140): the clock holds until the
+  // player sees the new patient or waits on, which resumes the wait
+  const cur = shift.current;
+  const waitOn = enc._duringWait != null && enc._duringWait === cur && cur.pendingExams(shift.clock).length > 0;
+  enc._duringWait = null;
   if (urgent) sfx.alarm();
   const own = popup(h('div', {},
     h('span', { class: `arrival-tag${['yellow', 'orange', 'green'].includes(pr) ? ' on-light' : ''}`, style: { background: tri.color } }, `${urgent ? '🚨 ' : ''}${worse ? 'Piorou na espera' : 'Chegou'}: ${tri.label}`),
     h('div', { class: 'arrival-name' }, enc.c.patient.name, ' ', h('span', { class: 'muted small' }, `· ${enc.c.patient.age}`)),
     h('p', { class: 'arrival-complaint small' }, worse ? `Reclassificação de risco às ${clockAt(enc.deterioratedAt)} (antes: ${TRIAGE[enc.arrivalPriority].label}). ${enc.c.triage.reassessment}` : enc.c.triage.complaint),
+    waitOn ? h('p', { class: 'arrival-wait small' }, `Você aguardava no consultório o resultado de ${cur.c.patient.name}.`) : null,
   ), {
-    className: `arrival${urgent ? '' : ' compact'}`,
-    blocking: urgent,
-    timeout: urgent ? 0 : ARRIVAL_AUTO_CLOSE_MS,
+    className: `arrival${urgent || waitOn ? '' : ' compact'}`,
+    blocking: urgent || waitOn,
+    timeout: urgent || waitOn ? 0 : ARRIVAL_AUTO_CLOSE_MS,
     accent: tri.color,
     label: worse ? `Paciente piorou na espera: ${enc.c.patient.name}` : `Novo paciente: ${enc.c.patient.name}`,
     // no static primary: the next-step highlight marks the answer and follows the room (game/nextstep.js)
     actions: [
       { label: 'Atender agora', step: 'attend', onclick: () => attendNow(enc) },
-      { label: 'Depois', step: 'later' },
+      waitOn ? { label: 'Continuar aguardando', step: 'keep-waiting', onclick: () => { if (shift.current === cur) waitInRoom(cur); } } : { label: 'Depois', step: 'later' },
     ],
     onClose: () => { if (arrivalPopup === own) { arrivalPopup = null; showNextNotice(); } },
   });
   own.enc = enc;
+  own.waitOn = waitOn;
+  own.urgent = urgent;
   arrivalPopup = own;
 }
 
@@ -1486,6 +1494,7 @@ function callPatient(enc, { openTab } = {}) {
   const resume = enc.status === 'paused' ? enc._resume : null;
   if (!shift.call(enc)) return;
   enc._resume = null;
+  ui.suggestOut = null;
   if (arrivalPopup?.enc === enc) arrivalPopup.close(); // called from the queue while their popup was up
   for (const [, r] of enc.readyExams(shift.clock)) r._notified = true; // shown in the chart, no toast
   enc._notified = true;
@@ -1563,7 +1572,7 @@ function criticalChip(enc) {
 }
 
 /** What a clock tick can change in the chart: a full redraw when it does, else only the chips. */
-const chartSig = () => JSON.stringify([shift.current?.c.id ?? null, shift.current?.readyExams(shift.clock).length, shift.over, shift.done, shift.current ? null : [firstCallable()?.c.id, firstCallable()?.status, waitButtonShown(shift.queue())]]);
+const chartSig = () => JSON.stringify([shift.current?.c.id ?? null, shift.current?.readyExams(shift.clock).length, shift.over, shift.done, shift.current ? null : [firstCallable()?.c.id, firstCallable()?.status, waitButtonShown()]]);
 
 function refreshChart() {
   const enc = shift.current;
@@ -1689,7 +1698,7 @@ function freeRoomText(next) {
     const who = `${next.c.patient.name} (${TRIAGE[next.c.triage.priority].label})`;
     return { waiting: `Próximo da fila: ${who}. Chame para começar o atendimento.`, results: `Os resultados de ${who} saíram. Chame para vê-los.`, paused: `${who} está com o atendimento pausado. Chame para continuar de onde parou.` }[callKind(next)];
   }
-  return waitButtonShown(shift.queue()) ? 'Ninguém para chamar agora. Use ☕ Aguardar próximo, na fila, para adiantar o relógio.' : 'Aguardando pacientes.';
+  return waitButtonShown() ? 'Ninguém para chamar agora. Use ☕ Aguardar próximo, na fila, para adiantar o relógio.' : 'Aguardando pacientes.';
 }
 
 // Chart tabs: each has its own color and icon. State: unopened (faded stripe and a dot), new (unseen results, a +N pill) or done (opened, solid stripe).
@@ -1708,9 +1717,12 @@ function footerFor(enc) {
   const pend = pending.length;
   if (tab === 'decision' && !(pend && !shift.over)) return null;
   const nextReady = pend ? Math.min(...pending.map(([, r]) => r.readyAt)) : null;
-  return h('div', { class: 'footer-actions' },
-    // waiting in the room passes shift time, not consultation time
-    pend && !shift.over ? h('button', { class: 'btn', 'data-step': 'wait-here', onclick: () => waitInRoom(enc) }, `⏳ Aguardar aqui (até ${clockAt(Math.min(nextReady, shift.endsAt))})`) : null,
+  // the suggestion to send the patient out before waiting in the room for a lab or imaging test (waitHere)
+  const suggest = pend && !shift.over && ui.suggestOut === enc;
+  return h('div', { class: `footer-actions${suggest ? ' suggest-out' : ''}` },
+    suggest ? h('p', { class: 'suggest-text small', role: 'status' }, `O resultado do exame sai às ${clockAt(Math.min(nextReady, shift.endsAt))}. Enquanto isso, o paciente pode aguardar na recepção e você atende outra pessoa.`) : null,
+    // waiting in the room passes shift time; only a quick test's wait is consultation time (PLT-140)
+    pend && !shift.over ? h('button', { class: 'btn', 'data-step': 'wait-here', onclick: () => waitHere(enc) }, suggest ? '⏳ Aguardar aqui mesmo' : `⏳ Aguardar aqui (até ${clockAt(Math.min(nextReady, shift.endsAt))})`) : null,
     // after the end of the shift a patient sent out could not be called back, so they stay in the room
     pend && !shift.over ? h('button', { class: 'btn', 'data-step': 'send-wait', onclick: () => sendToWait(enc) }, `🪑 Aguardar na recepção (volta às ${clockAt(Math.min(Math.max(...pending.map(([, r]) => r.readyAt)), shift.endsAt))})`) : null,
     h('span', { class: 'spacer', style: { flex: 1 } }),
@@ -1908,8 +1920,21 @@ function doRequest(enc, id) {
 
 function waitInRoom(enc) {
   sfx.click();
-  handleEvents(timed(() => shift.waitInRoom()));
+  ui.suggestOut = null;
+  // an arrival during the wait stops it (Shift.waitInRoom); its card offers to wait on (PLT-140)
+  ui.roomWait = enc;
+  try { handleEvents(timed(() => shift.waitInRoom())); } finally { ui.roomWait = null; }
   renderAll();
+}
+
+/** "⏳ Aguardar aqui": waits right away for a quick test; for a lab or imaging test, first suggests sending the
+ *  patient out (Filipe's rule of 2026-11-29, PLT-140), and the same button then waits in the room anyway. */
+function waitHere(enc) {
+  const next = enc.pendingExams(shift.clock).map(([, r]) => r).reduce((a, r) => (r.readyAt < a.readyAt ? r : a));
+  if (next.poc || ui.suggestOut === enc) { waitInRoom(enc); return; }
+  sfx.click();
+  ui.suggestOut = enc;
+  renderChart();
 }
 
 function sendToWait(enc) {
@@ -2014,7 +2039,7 @@ const QUEUE_SOON_TEXT = { impatient: 'quase impaciente', leave: 'quase indo embo
 function timeBreakdown(enc, r) {
   const t = r.time;
   const pct = (m) => Math.round((m / r.consultTarget) * 100);
-  const parts = [['questions', 'Anamnese', t.questions], ['physical', 'Exame físico', t.physical], ['orders', 'Pedidos de exame', t.orders], ['thinking', 'Raciocínio', t.thinking]];
+  const parts = [['questions', 'Anamnese', t.questions], ['physical', 'Exame físico', t.physical], ['orders', 'Pedidos de exame', t.orders], ['thinking', 'Raciocínio', t.thinking], ['tests', 'Testes rápidos', t.tests ?? 0]];
   const scale = Math.max(r.minutesSpent, r.consultTarget);
   const bar = h('div', { class: 'time-bar', role: 'img', 'aria-label': `Consulta: ${pct(r.minutesSpent)}% do tempo-alvo` },
     parts.map(([k, , m]) => (m ? h('span', { class: `seg ${k}`, style: { width: `${(m / scale) * 100}%` } }) : null)),
@@ -2035,7 +2060,7 @@ function timeBreakdown(enc, r) {
     h('summary', {}, h('b', {}, 'Para onde foi o tempo')),
     bar,
     h('ul', { class: 'score-lines' },
-      parts.map(([k, label, m]) => h('li', { 'data-k': k }, h('span', {}, h('i', { class: `dot ${k}` }), label), h('span', { class: 'muted' }, `${pct(m)}%`))),
+      parts.filter(([k, , m]) => k !== 'tests' || m).map(([k, label, m]) => h('li', { 'data-k': k }, h('span', {}, h('i', { class: `dot ${k}` }), label), h('span', { class: 'muted' }, `${pct(m)}%`))),
       h('li', { 'data-k': 'total' }, h('b', {}, 'Tempo de consulta'), h('b', { class: r.minutesSpent > r.consultTarget ? 'neg' : 'pos' }, `${pct(r.minutesSpent)}% do tempo-alvo`))),
     h('p', { class: 'small muted', 'data-k': 'timeline' }, `Linha do tempo: ${steps.join(' → ')}.`),
     h('div', { class: 'small', 'data-k': 'queue' }, h('b', {}, 'O que a fila pagou: '), paid.length
@@ -2208,7 +2233,7 @@ function showSummaryNow() {
     h('ul', { class: 'score-lines' },
       finished.results.map(({ enc, result }) => h('li', {}, h('span', {}, enc.c.patient.name), h('span', {}, '⭐'.repeat(result.stars) || '—', ` · +${result.points}`))),
       unseen.map((enc) => h('li', { class: `unseen${enc.status === 'left' ? ' left' : ''}` }, h('span', {}, enc.c.patient.name, ` (${TRIAGE[enc.c.triage.priority].label})`),
-        h('span', { class: 'neg' }, enc.status === 'left' ? `foi embora sem atendimento às ${clockAt(enc.leftAt)}` : 'não atendido'))),
+        h('span', { class: 'neg' }, enc.status === 'left' ? `${enc.leftAfterResults ? 'foi embora antes da reavaliação' : 'foi embora sem atendimento'} às ${clockAt(enc.leftAt)}` : 'não atendido'))),
       // after a walk-out (P2-20) there is no bonus, so its parts show no value
       unseen.length && !walkedOut ? h('li', {}, h('span', {}, `Pacientes sem atendimento (${unseen.length})`), h('span', { class: 'neg' }, `-${unseenPenalty}`)) : null,
       h('li', { class: 'satisfaction' }, h('span', {}, `Satisfação com a espera: ${satisfaction}/100${impatientNote(finished)}${excusedNote(satisfaction, gradedSatisfaction)}`),
@@ -2248,7 +2273,8 @@ function nextStepView() {
   const seen = enc?._tabs;
   return {
     overlay,
-    arrivalUrgent: !!arrivalPopup?.blocking,
+    arrivalUrgent: !!arrivalPopup?.urgent,
+    arrivalWaitOn: !!arrivalPopup?.waitOn,
     done: shift.done,
     over: shift.over,
     room: enc ? {
@@ -2264,7 +2290,7 @@ function nextStepView() {
       needsReassessment: enc.needsReassessment,
     } : null,
     next: next ? callKind(next) : null,
-    canWait: waitButtonShown(q),
+    canWait: waitButtonShown(),
     tutorial: !!tutorial,
   };
 }

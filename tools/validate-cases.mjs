@@ -1,6 +1,6 @@
 // Validates clinical case integrity. Usage: node tools/validate-cases.mjs
 import { CASES } from '../src/data/cases/index.js';
-import { EXAMS, EXAM_CATS, UNIT_TYPES, UNITS, SPECIALTIES, TRIAGE } from '../src/data/catalog.js';
+import { EXAMS, EXAM_CATS, UNIT_TYPES, UNITS, SPECIALTIES, TRIAGE, QUICK_TEST_MAX } from '../src/data/catalog.js';
 import { LEVELS } from '../src/game/progress.js';
 import { actionTarget, focusedMinutes, THINKING_ALLOWANCE } from '../src/game/encounter.js';
 import { distractorMix } from './distractor-mix.mjs';
@@ -17,6 +17,7 @@ const warn = [];
 const err = (id, msg) => errors.push(`[${id}] ${msg}`);
 
 for (const [ex, e] of Object.entries(EXAMS)) if (!EXAM_CATS.includes(e.cat)) err(ex, `test has no valid category: ${e.cat}`);
+for (const [ex, e] of Object.entries(EXAMS)) if (e.poc && e.minutes > QUICK_TEST_MAX) err(ex, `quick test takes ${e.minutes} min, over QUICK_TEST_MAX (${QUICK_TEST_MAX})`);
 // Option balance: the correct option should not stand out by length (P1-02).
 // Warnings until P1-03 rebalances the distractors; then set BALANCE_IS_ERROR to true.
 const BALANCE_IS_ERROR = false;
@@ -76,9 +77,12 @@ for (const c of CASES) {
   // consultation time with thinking (P1-12), so the key items plus the thinking allowance must fit it.
   if (c.consultMinutes !== undefined && !(Number.isInteger(c.consultMinutes) && c.consultMinutes > 0)) err(id, `consultMinutes must be a positive integer: ${c.consultMinutes}`);
   else if (TRIAGE[c.triage?.priority] && c.questions && c.physical) {
-    const focused = focusedMinutes(c);
-    if (focused > actionTarget(c)) err(id, `key items take ${focused} min, over the ${actionTarget(c)}-min consultation target for actions`);
-    if (c.timeCritical && focused + THINKING_ALLOWANCE > c.timeCritical.minutes) err(id, `key items take ${focused} min plus ${THINKING_ALLOWANCE} of thinking, over the ${c.timeCritical.minutes}-min time-critical window`);
+    // waiting in the room for a quick test is consultation time (PLT-140): the longest key one, as tests run together
+    const quick = Math.max(0, ...Object.entries(c.exams || {}).filter(([eid, x]) => EXAMS[eid]?.poc && x.relevance === 'key' && !x.brought).map(([eid]) => EXAMS[eid].minutes));
+    const focused = focusedMinutes(c) + quick;
+    const plus = quick ? ` (with a ${quick}-min key quick test)` : '';
+    if (focused > actionTarget(c)) err(id, `key items take ${focused} min${plus}, over the ${actionTarget(c)}-min consultation target for actions`);
+    if (c.timeCritical && focused + THINKING_ALLOWANCE > c.timeCritical.minutes) err(id, `key items take ${focused} min${plus} plus ${THINKING_ALLOWANCE} of thinking, over the ${c.timeCritical.minutes}-min time-critical window`);
   }
   // generic (DCB) drug names only, no ® or ™ (P0-06, docs/MEDICAL-CONTENT.md rule 9, tools/content-rules.mjs)
   for (const m of contentIssues(c)) err(id, m);

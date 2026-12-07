@@ -80,6 +80,7 @@
   --t-physical: #ef7d22;
   --t-orders: #3a7bd5;
   --t-thinking: #9b8bb4;
+  --t-tests: #c2669a;
   --t-cut-a: #e2725b;
   --t-cut-b: #f1b3a5;
 
@@ -283,6 +284,7 @@ body.tutorial .btn.next-step:not(.primary) { background: color-mix(in srgb, var(
 .tab .count { font-size: var(--fs-2xs); background: var(--ink); color: var(--ink-inverse); border-radius: var(--r-pill); padding: 0 6px; margin-left: var(--sp-1); }
 .pane { --pane-py: 14px; --pane-px: var(--sp-4); padding: var(--pane-py) var(--pane-px); overflow: auto; min-height: 0; --well-rule: color-mix(in srgb, var(--tab, var(--line-strong)) 70%, var(--surface-raised)); }
 .footer-actions { padding: var(--sp-3) var(--sp-4); border-top: 2px solid var(--line); display: flex; gap: var(--sp-3); flex-wrap: wrap; align-items: center; }
+.footer-actions .suggest-text { flex-basis: 100%; margin: 0; } /* PLT-140: the suggestion to send the patient out */
 /* an action's share of the consultation target (P2-18): only where nothing hovers, so the bar cannot preview it */
 .opt .cost { display: none; margin-left: var(--sp-2); padding: 0 6px; border-radius: var(--r-pill); background: var(--surface); border: 1px solid var(--line-control); color: var(--ink-muted); font-size: var(--fs-2xs); font-weight: var(--fw-bold); white-space: nowrap; vertical-align: 1px; }
 @media (hover: none) { .opt .cost { display: inline-block; } }
@@ -588,6 +590,7 @@ body:has(.game) #toasts { top: calc(var(--top-h, 56px) + var(--sp-2)); }
 .time-bar .seg.physical, .time-breakdown .dot.physical { background: var(--t-physical); }
 .time-bar .seg.orders, .time-breakdown .dot.orders { background: var(--t-orders); }
 .time-bar .seg.thinking, .time-breakdown .dot.thinking { background: var(--t-thinking); }
+.time-bar .seg.tests, .time-breakdown .dot.tests { background: var(--t-tests); }
 /* the pause screen hides the board, so pausing is not free thinking time */
 .modal-back.paused { background: var(--surface); }
 .modal-back.paused .modal { max-width: 360px; text-align: center; }

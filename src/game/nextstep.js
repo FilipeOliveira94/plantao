@@ -17,6 +17,7 @@
  * @typedef {object} NextStepView
  * @property {null|'pause'|'summary'|'feedback'|'confirm'|'other'|'event'|'arrival'} overlay what covers the board, if anything
  * @property {boolean} [arrivalUrgent] the arrival card is red or orange
+ * @property {boolean} [arrivalWaitOn] the arrival stopped a wait in the room, and its card offers to wait on (PLT-140)
  * @property {boolean} done the shift is over and no one is in the room
  * @property {boolean} over the shift clock reached the end
  * @property {RoomView|null} room
@@ -43,8 +44,9 @@ export function nextStep(v) {
     case 'confirm': return 'finish-confirm';
     case 'other': return null;
     case 'event': return 'event-ok';
-    // an urgent arrival, or any arrival while the room is free, is the next patient; otherwise keep the consultation
-    case 'arrival': return v.arrivalUrgent || !v.room ? 'attend' : 'later';
+    // an urgent arrival, or any arrival while the room is free, is the next patient; otherwise keep the consultation,
+    // and an arrival that stopped a wait in the room resumes that wait (PLT-140)
+    case 'arrival': return v.arrivalUrgent || !v.room ? 'attend' : v.arrivalWaitOn ? 'keep-waiting' : 'later';
     default: break;
   }
   if (v.room) return roomStep(v.room, v);

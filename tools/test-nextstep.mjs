@@ -84,6 +84,8 @@ test('arrival card: attend when urgent or the room is free, else keep the consul
   assert.equal(nextStep(board({ overlay: 'arrival', arrivalUrgent: true, room: room() })), 'attend');
   assert.equal(nextStep(board({ overlay: 'arrival', arrivalUrgent: false })), 'attend');
   assert.equal(nextStep(board({ overlay: 'arrival', arrivalUrgent: false, room: room() })), 'later');
+  assert.equal(nextStep(board({ overlay: 'arrival', arrivalUrgent: false, arrivalWaitOn: true, room: room() })), 'keep-waiting');
+  assert.equal(nextStep(board({ overlay: 'arrival', arrivalUrgent: true, arrivalWaitOn: true, room: room() })), 'attend');
 });
 
 test('scene hotspots mirror the next step only when they would change the screen (P2-08)', () => {
