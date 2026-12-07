@@ -2315,7 +2315,7 @@ function showSplins() {
   const resultOf = (enc) => s.results.find((r) => r.enc === enc);
   const line = (l) => {
     const name = l.enc?.c.patient.name ?? 'Paciente';
-    const what = l.reason === 'left' ? `${name} foi embora sem atendimento`
+    const what = l.reason === 'left' ? `${name} foi embora ${l.enc?.leftAfterResults ? 'antes da reavaliação' : 'sem atendimento'}`
       : l.delta > 0 ? `Caso certo: ${name}` : `Caso errado: ${name}${resultOf(l.enc)?.harmful ? ' (conduta danosa)' : ''}`;
     return h('li', { class: l.delta > 0 ? 'gain' : 'loss' },
       h('span', { class: 'small muted' }, clockLabelAt(l.at)), ' ', h('b', {}, l.delta > 0 ? `+${l.delta}` : `−${-l.delta}`), ` · ${what}`);
@@ -2327,7 +2327,7 @@ function showSplins() {
     h('p', {}, `Os Splins são as suas vidas no plantão. Você começa com ${s.maxSplins}: sempre 60% do total de pacientes; no plantão padrão de 5 pacientes, são 3.`),
     h('ul', { class: 'splins-rules' },
       h('li', {}, h('b', {}, '−1'), ' por caso errado: diagnóstico nem correto nem aceitável, ou conduta errada. Uma conduta danosa é destacada.'),
-      h('li', {}, h('b', {}, '−1'), ' por paciente que vai embora sem atendimento. Se um imprevisto causou a espera, você não perde Splin.'),
+      h('li', {}, h('b', {}, '−1'), ' por paciente que vai embora sem atendimento ou antes da reavaliação. Se um imprevisto causou a espera, você não perde Splin.'),
       h('li', {}, h('b', {}, '+1'), ' por caso certo, até o máximo. Um acerto parcial não muda nada.'),
       h('li', {}, h('b', {}, 'Em 0'), ', o coordenador assume o plantão: os casos finalizados mantêm o XP, mas não há bônus de encerramento nem conquistas do plantão inteiro.')),
     s.splinsOn ? h('h3', {}, 'Neste plantão') : null,
