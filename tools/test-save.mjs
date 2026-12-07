@@ -20,7 +20,7 @@ test('a v1 save (no version) migrates and keeps every field', () => {
   assert.equal(s.version, SAVE_VERSION);
   // v3 (P2-04): someone who already played a shift is not offered the guided first shift;
   // v4 (P3-12): 1234 XP was Residente R2 (level 3) on the old ladder, so the career notice is due
-  assert.deepEqual({ ...s, version: undefined }, { ...V1, tutorial: 'done', careerNotice: 3, activeShift: null, seenChangelog: null, history: [], ratings: {}, goals: { day: null, week: null }, version: undefined });
+  assert.deepEqual({ ...s, version: undefined }, { ...V1, counters: { cleanStreak: 4, shiftsByType: {} }, tutorial: 'done', careerNotice: 3, activeShift: null, seenChangelog: null, history: [], ratings: {}, goals: { day: null, week: null }, daily: { day: null, streak: { count: 0, best: 0, last: null } }, version: undefined });
 });
 
 test('v3 → v4 keeps the XP and records the old level for the career notice (P3-12)', () => {

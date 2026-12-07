@@ -2,6 +2,7 @@
 // Event texts are player-facing and stay in pt-BR.
 import { UNIT_TYPES, TRIAGE, EXAMS } from '../data/catalog.js';
 import { CASES, casesFor } from '../data/cases/index.js';
+import { TIERS } from './difficulty.js';
 import { Encounter } from './encounter.js';
 import { SHIFT_MINUTES, REAL_SECONDS_PER_MINUTE, clockLabelAt } from './time.js';
 import { scaledTarget, impatienceAt, RECALL_IMPATIENCE, RECALL_LEAVE } from './waiting.js';
@@ -137,7 +138,9 @@ export class Shift {
   // caseIds: a fixed list of cases played in that order (the guided first shift, P2-04); events: false turns random events
   // off; deterioration: false keeps every patient as triaged, however long they wait (P1-07; the guided first shift);
   // splins: false shows them but never spends or gives any (P2-20; the guided first shift).
-  constructor({ unit, specialty, seed = Date.now(), completedCases = {}, caseIds = null, events = true, deterioration = true, splins = true }) {
+  // daily: the day key of a daily shift (PLT-32), or null. tier: the difficulty tier id fixed for the whole shift
+  // (PLT-35, src/game/difficulty.js); null plays with no tier (every hint, plain targets).
+  constructor({ unit, specialty, seed = Date.now(), completedCases = {}, caseIds = null, events = true, deterioration = true, splins = true, daily = null, tier = null }) {
     this.unit = unit;
     this.unitType = UNIT_TYPES[unit.type];
     this.specialty = specialty;
@@ -199,6 +202,14 @@ export class Shift {
     this.splins = this.maxSplins;
     this.splinLog = []; // { delta, reason: 'case' | 'left', at, enc }
     this.walkedOut = null; // { at } once the coordinator took over (P2-20)
+    this.daily = daily;
+    this.setTier(tier);
+  }
+
+  /** Fixes the difficulty tier (PLT-35) by id, or none for null: every encounter takes its budget factor. */
+  setTier(id) {
+    this.tier = id == null ? null : TIERS[id] ?? null;
+    for (const e of this.encounters) e.budgetScale = this.tier?.budget ?? 1;
   }
 
   /** Schedules event `id` at internal minute `at` (the constructor's roll, or a test). */
