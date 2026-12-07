@@ -10,7 +10,7 @@ const within = (m) => (m <= SHIFT_MINUTES ? m : null);
 /** Consultation budget ("Tempo de consulta"): `left` is the share of the target still unused, `cut` the share an
  *  action costing `cost` consultation minutes would take now (never more than is left), `pct` the target used. */
 export function consultBar(enc, cost = 0) {
-  const goal = consultTarget(enc.c);
+  const goal = consultTarget(enc.c, enc.budgetScale);
   const left = clamp01(1 - enc.minutesSpent / goal);
   // leftMinutes: consultation minutes still in the target, for the screen reader's clock time (P2-11); never shown
   return { left, cut: Math.min(left, Math.max(0, cost) / goal), pct: Math.round((enc.minutesSpent / goal) * 100), over: enc.minutesSpent > goal, leftMinutes: Math.max(0, goal - enc.minutesSpent) };

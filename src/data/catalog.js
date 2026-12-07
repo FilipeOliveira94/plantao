@@ -70,10 +70,16 @@ export const UNIT_TYPES = {
 
 // Names are invented; only city and uf are real (rule in docs/ART-DIRECTION.md, "Unit names").
 // `music`: background track and optional weather layer for the unit (see src/audio/music.js).
+// Units grow with the career (PLT-31): low levels are small, local units; high levels are larger, specialized or
+// reference units. `reach`: people the unit serves (shown on its card); `role`: an optional tag for its place in
+// the network. `goal` (optional): besides the level, the unit opens only after `shifts` finished shifts at a unit of
+// `unitType` (src/game/unlocks.js). A unit reuses an existing type and specialties, so it draws from the same case
+// pools as the others of its type (PLT-228 gives units their own case mixes).
 export const UNITS = [
   {
     id: 'ubs-recife', name: 'UBS Maré Alta', city: 'Recife', uf: 'PE', type: 'ubs',
     specialties: ['internal-medicine', 'pediatrics'], unlockLevel: 1,
+    reach: 9000,
     palette: { floor: '#e7dcc8', wall: '#7fb7a4', accent: '#2f7d6b' },
     music: { track: 'clinic' },
     flavor: 'Agenda cheia, demanda espontânea e a ACS sempre trazendo alguém “só pra dar uma olhadinha”.',
@@ -81,6 +87,7 @@ export const UNITS = [
   {
     id: 'upa-belem', name: 'UPA 24h Igarapé Azul', city: 'Belém', uf: 'PA', type: 'upa',
     specialties: ['internal-medicine', 'pediatrics'], unlockLevel: 1,
+    reach: 120000,
     palette: { floor: '#dcd6cf', wall: '#e9a15b', accent: '#b5561d' },
     music: { track: 'er', weather: 'rain' },
     flavor: 'Calor, chuva das três da tarde e sala de espera lotada em época de arbovirose.',
@@ -88,6 +95,7 @@ export const UNITS = [
   {
     id: 'hospital-bh', name: 'Hospital Geral Pedra Lilás', city: 'Belo Horizonte', uf: 'MG', type: 'hospital',
     specialties: ['internal-medicine'], unlockLevel: 2,
+    reach: 350000,
     palette: { floor: '#d9dee3', wall: '#8aa6c1', accent: '#2d5a87' },
     music: { track: 'ward' },
     flavor: 'Pronto-socorro porta aberta com regulação de leitos sempre no limite.',
@@ -95,6 +103,7 @@ export const UNITS = [
   {
     id: 'hospital-infantil-curitiba', name: 'Hospital Infantil Bosque Sereno', city: 'Curitiba', uf: 'PR', type: 'hospital',
     specialties: ['pediatrics'], unlockLevel: 2,
+    reach: 250000,
     palette: { floor: '#e3e0ef', wall: '#9d8fd1', accent: '#5a4aa8' },
     music: { track: 'kids' },
     flavor: 'Inverno chegando: começa a temporada de vírus respiratórios.',
@@ -102,9 +111,66 @@ export const UNITS = [
   {
     id: 'picu-poa', name: 'UTI Pediátrica — Hospital Figueira Grande', city: 'Porto Alegre', uf: 'RS', type: 'picu',
     specialties: ['picu'], unlockLevel: 3,
+    reach: 800000, role: 'Referência regional',
     palette: { floor: '#d8e4e6', wall: '#5f9ea8', accent: '#1f5f6b' },
     music: { track: 'picu' },
     flavor: 'Passagem de plantão às 7h, monitores apitando e a regulação ligando por vaga.',
+  },
+  {
+    id: 'upa-salvador', name: 'UPA 24h Vento Leste', city: 'Salvador', uf: 'BA', type: 'upa',
+    specialties: ['internal-medicine', 'pediatrics'], unlockLevel: 4,
+    reach: 300000, role: 'UPA de grande porte',
+    palette: { floor: '#e6dccb', wall: '#e8c25a', accent: '#b0791a' },
+    music: { track: 'er' },
+    flavor: 'Porta aberta para meia cidade: no verão, a sala de espera enche antes do meio-dia.',
+  },
+  {
+    id: 'hospital-fortaleza', name: 'Hospital Geral Areia Dourada', city: 'Fortaleza', uf: 'CE', type: 'hospital',
+    specialties: ['internal-medicine'], unlockLevel: 5, goal: { unitType: 'upa', shifts: 3 },
+    reach: 1200000, role: 'Referência regional',
+    palette: { floor: '#e2dcd2', wall: '#d89a6a', accent: '#9a4f22' },
+    music: { track: 'ward' },
+    flavor: 'Recebe as transferências do interior do estado; a ambulância da regulação não para.',
+  },
+  {
+    id: 'hospital-infantil-goiania', name: 'Hospital Infantil Cerrado Azul', city: 'Goiânia', uf: 'GO', type: 'hospital',
+    specialties: ['pediatrics'], unlockLevel: 6,
+    reach: 1800000, role: 'Referência estadual',
+    palette: { floor: '#e0e6dc', wall: '#7fae8a', accent: '#3d7a4c' },
+    music: { track: 'kids' },
+    flavor: 'Chegam crianças de todo o estado, muitas depois de horas de estrada.',
+  },
+  {
+    id: 'hospital-manaus', name: 'Hospital Geral Remanso Verde', city: 'Manaus', uf: 'AM', type: 'hospital',
+    specialties: ['internal-medicine'], unlockLevel: 7, goal: { unitType: 'hospital', shifts: 3 },
+    reach: 4000000, role: 'Referência estadual',
+    palette: { floor: '#d9e2d6', wall: '#5f9a72', accent: '#25603b' },
+    music: { track: 'ward', weather: 'rain' },
+    flavor: 'Muitos pacientes chegam de barco ou de avião do interior, dias depois de adoecer.',
+  },
+  {
+    id: 'hospital-sao-paulo', name: 'Hospital Geral Garoa Fina', city: 'São Paulo', uf: 'SP', type: 'hospital',
+    specialties: ['internal-medicine'], unlockLevel: 8,
+    reach: 6000000, role: 'Referência metropolitana',
+    palette: { floor: '#dcdde2', wall: '#8b8fa8', accent: '#3f4366' },
+    music: { track: 'ward', weather: 'rain' },
+    flavor: 'Um pronto-socorro enorme, residentes de várias especialidades e uma fila que nunca termina.',
+  },
+  {
+    id: 'ubs-florianopolis', name: 'UBS Restinga Clara', city: 'Florianópolis', uf: 'SC', type: 'ubs',
+    specialties: ['internal-medicine', 'pediatrics'], unlockLevel: 9, goal: { unitType: 'ubs', shifts: 5 },
+    reach: 18000, role: 'Unidade-escola',
+    palette: { floor: '#e4e2d4', wall: '#8cc0c9', accent: '#2c7484' },
+    music: { track: 'clinic' },
+    flavor: 'Unidade-escola: você atende e ainda discute cada caso com internos e residentes.',
+  },
+  {
+    id: 'picu-rio', name: 'UTI Pediátrica — Hospital Mar de Anil', city: 'Rio de Janeiro', uf: 'RJ', type: 'picu',
+    specialties: ['picu'], unlockLevel: 10, goal: { unitType: 'picu', shifts: 3 },
+    reach: 9000000, role: 'Referência nacional',
+    palette: { floor: '#d6e0ea', wall: '#5b84b8', accent: '#1f4778' },
+    music: { track: 'picu' },
+    flavor: 'Os casos mais graves de vários estados, equipe completa e decisões que não podem esperar.',
   },
 ];
 
