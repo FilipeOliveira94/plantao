@@ -1559,9 +1559,14 @@ try {
   await splinsRun();
   await difficultyRun();
   await trailerRun();
-  // PICU scene
+  // PICU scene: picu-poa, the PICU without a goal (PLT-31 locks picu-rio behind one), from a save where it is open
   if (SHOTS) {
-    await page.locator('.unit').last().click();
+    await page.evaluate(([k, v, xp]) => localStorage.setItem(k, JSON.stringify({ version: v, tutorial: 'done', xp })),
+      [await page.evaluate(() => window.__plantao.saveKey), SAVE_VERSION, 20000]);
+    await page.reload();
+    const picu = page.locator('[data-focus="unit:picu-poa"]');
+    if (await picu.isDisabled()) throw new Error('PLT-237: the PICU unit is locked in the screenshot run');
+    await picu.click();
     await page.getByRole('button', { name: /Começar plantão/ }).click();
     await page.locator('.qcard button:not([disabled])').first().click();
     await page.waitForTimeout(600);
