@@ -2,6 +2,33 @@
 
 What changed in each release of Plantão, newest first. The game itself shows these notes in Brazilian Portuguese, in "Novidades" (`src/data/changelog.js`). This file is written by hand in English when a release is cut (README, "Cut a release").
 
+## v0.3.0 (2026-12-08)
+
+### Added
+
+- Every career level unlocks something: seven new units from level 4 to 10, some of which also need finished shifts at a unit type.
+- Daily shift: one shift a day, the same for everyone with that unit open, with a single attempt, a streak of days and a result to share.
+- Daily and weekly goals on the menu, which pay XP when met.
+- Case logbook: every case played, with its best stars, its teaching, its references and a "Tentar de novo".
+- Difficulty follows the career title: supervised up to Interno(a), resident from R1 to R5 and attending from there on, with the preceptor stopping harmful plans early in the career.
+- Past Professor(a), every 8,000 XP earns a new "Distinção".
+- Each patient gets a name drawn for the shift, matching the case's sex and age.
+- An optional 1 to 5 star rating of each case on the feedback screen.
+- A "Sugestões" screen with requested and planned features, and a button to suggest one.
+- Waiting in the room for a quick test counts toward the consultation time; for a lab test, the game first suggests sending the patient out to wait.
+- A patient who arrives during a wait in the room stops the wait and lets you choose between seeing them and keeping on waiting.
+
+### Fixed
+
+- "Aguardar próximo" shows whenever the room is free and there is something to wait for, even when the only patient is paused waiting for tests.
+- A patient back from tests loses patience while waiting to be called again.
+
+### Cases
+
+- 12 new cases, not yet reviewed by a physician, for 35 in all. Internal medicine: suspected pulmonary tuberculosis, acute low back pain, COPD exacerbation and upper GI bleeding.
+- Pediatrics: pneumonia treated at home, impetigo, croup and intussusception.
+- Pediatric ICU: dengue shock, pertussis in a young infant, severe TBI with raised intracranial pressure and acute chest syndrome in sickle cell disease.
+
 ## v0.2.1 (2026-11-30)
 
 ### Added
