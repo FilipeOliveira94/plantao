@@ -8,6 +8,7 @@ import { TIER_IDS } from './difficulty.js';
 import { CASES } from '../data/cases/index.js';
 import { Shift, EVENT_IDS, mulberry32, DEFERRED_RESULT } from './shift.js';
 import { Encounter } from './encounter.js';
+import { namedCase, cleanDraw } from './names.js';
 import { DAY_KEY } from './goals.js';
 
 // A change to what a shift or an encounter holds bumps this; an older snapshot is then dropped, since a shift is
@@ -74,6 +75,7 @@ export function snapshotShift(shift, view = null) {
 function snapshotEncounter(e) {
   return {
     case: e.base.id,
+    names: e.names && { ...e.names },
     deterioratedAt: e.deterioratedAt,
     asked: [...e.asked],
     examined: [...e.examined],
@@ -184,7 +186,10 @@ function restore(snap) {
 function restoreEncounter(x, unitType) {
   obj(x);
   const base = CASE_BY_ID.get(x.case) ?? fail();
-  const e = new Encounter(base, unitType);
+  // the drawn name (PLT-229): absent in a snapshot saved before it, which keeps the case's own name
+  const names = x.names == null ? null : cleanDraw(base, x.names) ?? fail();
+  const e = new Encounter(namedCase(base, names), unitType);
+  e.names = names;
   const at = orNull(num)(x.deterioratedAt);
   if (at != null && !e.deteriorate(at)) fail();
   const c = e.c;

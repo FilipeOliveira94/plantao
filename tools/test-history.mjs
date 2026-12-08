@@ -37,7 +37,7 @@ test('a finished shift records its summary and each case with the options chosen
   assert.equal(e.cases.length, 3);
   const enc = s.encounters[0];
   assert.deepEqual(e.cases[0], { id: enc.base.id, dx: enc.c.diagnosis.options[0].id, cd: enc.c.conduct.options[0].id,
-    stars: 3, pts: 240, dxOk: true, cdOk: true, harm: false, unn: 1, det: false });
+    stars: 3, pts: 240, dxOk: true, cdOk: true, harm: false, unn: 1, det: false, nm: enc.names });
 });
 
 test('the entry survives a save and load, and an export and import', () => {

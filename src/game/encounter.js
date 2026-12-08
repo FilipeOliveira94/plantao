@@ -61,6 +61,8 @@ export class Encounter {
     // deteriorates while waiting (P1-07). Everything on screen and the score read `c`.
     this.base = caseData;
     this.c = caseData;
+    // the name drawn for this patient (PLT-229, src/game/names.js), already applied to caseData; null keeps the case's own
+    this.names = null;
     this.deterioratedAt = null; // shift clock when the patient worsened while waiting (P1-07)
     this.unitType = unitType;
     // the difficulty tier's factor on the consultation target (PLT-35); the shift sets it, 1 is no change
