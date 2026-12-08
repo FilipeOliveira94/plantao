@@ -3,6 +3,34 @@
 // Before tagging a release, add its entry here and in CHANGELOG.md and bump package.json (README, "Cut a release").
 export const CHANGELOG = [
   {
+    version: 'v0.3.0',
+    date: '2026-12-08',
+    notes: {
+      novidades: [
+        'Cada nível da carreira libera algo: sete unidades novas do nível 4 ao 10, algumas pedindo plantões concluídos num tipo de unidade.',
+        'Plantão do dia: um plantão por dia, igual para todos que têm a unidade aberta, com uma única tentativa, sequência de dias e resultado para compartilhar.',
+        'Metas diárias e semanais no menu, que rendem XP ao serem cumpridas.',
+        'Diário de casos: cada caso já atendido com suas melhores estrelas, o ensino, as referências e um "Tentar de novo".',
+        'A dificuldade acompanha o título: supervisionado(a) até Interno(a), residente de R1 a R5 e assistente a partir daí, com a preceptoria barrando condutas danosas no início da carreira.',
+        'Depois de Professor(a), a cada 8.000 XP você ganha uma nova "Distinção".',
+        'Cada paciente recebe um nome sorteado no plantão, de acordo com o sexo e a idade do caso.',
+        'Avalie cada caso de 1 a 5 estrelas, se quiser, na tela de retorno.',
+        'Tela "Sugestões" com as funcionalidades pedidas e planejadas, e um botão para sugerir outra.',
+        'Aguardar na sala por um exame rápido conta no tempo da consulta; para exames de laboratório, o jogo sugere mandar o paciente aguardar lá fora.',
+        'Um paciente que chega durante uma espera na sala interrompe a espera e você escolhe entre atendê-lo ou continuar aguardando.',
+      ],
+      correcoes: [
+        '"Aguardar próximo" aparece sempre que a sala está livre e há algo a esperar, mesmo com o único paciente pausado aguardando exames.',
+        'O paciente que volta dos exames perde a paciência enquanto espera ser chamado de novo.',
+      ],
+      casos: [
+        '12 casos novos, ainda sem revisão médica, somando 35. Clínica médica: suspeita de tuberculose pulmonar, lombalgia aguda, DPOC exacerbada e hemorragia digestiva alta.',
+        'Pediatria: pneumonia tratada em casa, impetigo, laringite (crupe) e invaginação intestinal.',
+        'UTI pediátrica: choque da dengue, coqueluche no lactente, TCE grave com hipertensão intracraniana e síndrome torácica aguda na doença falciforme.',
+      ],
+    },
+  },
+  {
     version: 'v0.2.1',
     date: '2026-11-30',
     notes: {

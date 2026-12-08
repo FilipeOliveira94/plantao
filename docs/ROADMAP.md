@@ -21,28 +21,6 @@ A row that adds or changes a time rule says how the player sees that time: clock
 | community | [PLT-212](https://github.com/FilipeOliveira94/plantao/issues/212) | [docs/epics/community.md](epics/community.md) |
 | release | [PLT-213](https://github.com/FilipeOliveira94/plantao/issues/213) | [docs/epics/release.md](epics/release.md) |
 
-## [v0.3.0 Keep the player](https://github.com/FilipeOliveira94/plantao/milestone/3)
-
-Value: players have reasons to come back: a daily shift, goals, unlocks at every level, a logbook, more cases, and fairer waiting rules.
-
-| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [PLT-31](https://github.com/FilipeOliveira94/plantao/issues/31) | Unlocks for every level | progression | user-requested | v0.3.0 Keep the player | Lo/- | Md/- | Planned |
-| [PLT-32](https://github.com/FilipeOliveira94/plantao/issues/32) | Daily shift | progression | planned | v0.3.0 Keep the player | Med/- | Md/- | Planned |
-| [PLT-33](https://github.com/FilipeOliveira94/plantao/issues/33) | Logbook | progression | planned | v0.3.0 Keep the player | Lo/- | Md/- | Planned |
-| [PLT-35](https://github.com/FilipeOliveira94/plantao/issues/35) | Difficulty follows the career level | progression | user-requested | v0.3.0 Keep the player | Med/- | Md/- | Planned |
-| [PLT-62](https://github.com/FilipeOliveira94/plantao/issues/62) | Daily and weekly goals | progression | planned | v0.3.0 Keep the player | Lo/- | Md/- | Planned |
-| [PLT-64](https://github.com/FilipeOliveira94/plantao/issues/64) | Progress after the top level | progression | planned | v0.3.0 Keep the player | Lo/- | Sm/- | Planned |
-| [PLT-109](https://github.com/FilipeOliveira94/plantao/issues/109) | Optional 1-5 star rating of a case | community | planned | v0.3.0 Keep the player | Lo/- | Sm/- | Planned |
-| [PLT-110](https://github.com/FilipeOliveira94/plantao/issues/110) | Requested features page | community | planned | v0.3.0 Keep the player | Lo/- | Sm/- | Planned |
-| [PLT-140](https://github.com/FilipeOliveira94/plantao/issues/140) | Waiting and test-time rule gaps | shift-time | fix | v0.3.0 Keep the player | Med/- | Md/- | Planned |
-| [PLT-192](https://github.com/FilipeOliveira94/plantao/issues/192) | Four more internal medicine cases | case-library | user-requested | v0.3.0 Keep the player | Hi/- | Lg/- | Planned |
-| [PLT-197](https://github.com/FilipeOliveira94/plantao/issues/197) | A release tag on the deployed commit never goes live | release | fix | v0.3.0 Keep the player | Hi/Hi | Sm/Sm | Delivered |
-| [PLT-200](https://github.com/FilipeOliveira94/plantao/issues/200) | CI: skip heavy jobs on docs-only PRs | release | infrastructure | v0.3.0 Keep the player | Med/Med | Sm/Sm | Delivered |
-| [PLT-219](https://github.com/FilipeOliveira94/plantao/issues/219) | Four more pediatrics cases | case-library | user-requested | v0.3.0 Keep the player | Hi/- | Md/- | Planned |
-| [PLT-220](https://github.com/FilipeOliveira94/plantao/issues/220) | Four more PICU cases | case-library | user-requested | v0.3.0 Keep the player | Hi/- | Md/- | Planned |
-| [PLT-229](https://github.com/FilipeOliveira94/plantao/issues/229) | Random patient names | case-library | user-requested | v0.3.0 Keep the player | Lo/- | Md/- | Planned |
-
 ## [v0.4.0 A new look and a sense of place](https://github.com/FilipeOliveira94/plantao/milestone/4)
 
 Value: the game looks and feels new on a phone, and each unit shows its city, weather and type of place.
@@ -111,17 +89,10 @@ Unscheduled work, no milestone, by type. A new issue joins a milestone only when
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [PLT-43](https://github.com/FilipeOliveira94/plantao/issues/43) | Hosting and deploy | release | infrastructure | - | Hi/- | Md/- | Planned |
 
-### Fixes
-
-| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [PLT-237](https://github.com/FilipeOliveira94/plantao/issues/237) | E2E screenshot run clicks the locked PICU unit | release | fix | - | Lo/- | Sm/- | Planned |
-
 ### Maintenance
 
 | ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [PLT-215](https://github.com/FilipeOliveira94/plantao/issues/215) | Apply open change-ledger lessons (L86, L92, L93, L107, L114, L124, L139) | release | maintenance | - | Hi/- | Sm/- | Planned |
 | [PLT-224](https://github.com/FilipeOliveira94/plantao/issues/224) | Validate enforces the requires and unnecessary-test checklist items | case-library | maintenance | - | Hi/- | Md/- | Planned |
 
 ### Research
@@ -136,6 +107,30 @@ Unscheduled work, no milestone, by type. A new issue joins a milestone only when
 ## Delivered
 
 One table per closed milestone, newest first.
+
+### [v0.3.0 Keep the player](https://github.com/FilipeOliveira94/plantao/milestone/3)
+
+Value: players have reasons to come back: a daily shift, goals, unlocks at every level, a logbook, more cases, and fairer waiting rules.
+
+| ID | Title | Epic | Type | Milestone | Expected/Seen Risk | Expected/Seen Size | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [PLT-31](https://github.com/FilipeOliveira94/plantao/issues/31) | Unlocks for every level | progression | user-requested | v0.3.0 Keep the player | Lo/Med | Md/Md | Delivered |
+| [PLT-32](https://github.com/FilipeOliveira94/plantao/issues/32) | Daily shift | progression | planned | v0.3.0 Keep the player | Med/Med | Md/Md | Delivered |
+| [PLT-33](https://github.com/FilipeOliveira94/plantao/issues/33) | Logbook | progression | planned | v0.3.0 Keep the player | Lo/Lo | Md/Md | Delivered |
+| [PLT-35](https://github.com/FilipeOliveira94/plantao/issues/35) | Difficulty follows the career level | progression | user-requested | v0.3.0 Keep the player | Med/Med | Md/Md | Delivered |
+| [PLT-62](https://github.com/FilipeOliveira94/plantao/issues/62) | Daily and weekly goals | progression | planned | v0.3.0 Keep the player | Lo/Med | Md/Md | Delivered |
+| [PLT-64](https://github.com/FilipeOliveira94/plantao/issues/64) | Progress after the top level | progression | planned | v0.3.0 Keep the player | Lo/Lo | Sm/Sm | Delivered |
+| [PLT-109](https://github.com/FilipeOliveira94/plantao/issues/109) | Optional 1-5 star rating of a case | community | planned | v0.3.0 Keep the player | Lo/Lo | Sm/Sm | Delivered |
+| [PLT-110](https://github.com/FilipeOliveira94/plantao/issues/110) | Requested features page | community | planned | v0.3.0 Keep the player | Lo/Lo | Sm/Sm | Delivered |
+| [PLT-140](https://github.com/FilipeOliveira94/plantao/issues/140) | Waiting and test-time rule gaps | shift-time | fix | v0.3.0 Keep the player | Med/Med | Md/Md | Delivered |
+| [PLT-192](https://github.com/FilipeOliveira94/plantao/issues/192) | Four more internal medicine cases | case-library | user-requested | v0.3.0 Keep the player | Hi/Hi | Lg/Md | Delivered |
+| [PLT-197](https://github.com/FilipeOliveira94/plantao/issues/197) | A release tag on the deployed commit never goes live | release | fix | v0.3.0 Keep the player | Hi/Hi | Sm/Sm | Delivered |
+| [PLT-200](https://github.com/FilipeOliveira94/plantao/issues/200) | CI: skip heavy jobs on docs-only PRs | release | infrastructure | v0.3.0 Keep the player | Med/Med | Sm/Sm | Delivered |
+| [PLT-215](https://github.com/FilipeOliveira94/plantao/issues/215) | Apply open change-ledger lessons (L86, L92, L93, L107, L114, L124, L139) | release | maintenance | v0.3.0 Keep the player | Hi/Hi | Sm/Sm | Delivered |
+| [PLT-219](https://github.com/FilipeOliveira94/plantao/issues/219) | Four more pediatrics cases | case-library | user-requested | v0.3.0 Keep the player | Hi/Hi | Md/Md | Delivered |
+| [PLT-220](https://github.com/FilipeOliveira94/plantao/issues/220) | Four more PICU cases | case-library | user-requested | v0.3.0 Keep the player | Hi/Hi | Md/Md | Delivered |
+| [PLT-229](https://github.com/FilipeOliveira94/plantao/issues/229) | Random patient names | case-library | user-requested | v0.3.0 Keep the player | Lo/Lo | Md/Md | Delivered |
+| [PLT-237](https://github.com/FilipeOliveira94/plantao/issues/237) | E2E screenshot run clicks the locked PICU unit | release | fix | v0.3.0 Keep the player | Lo/Lo | Sm/Sm | Delivered |
 
 ### [v0.2.1 Playable on phones, with rewards and lives](https://github.com/FilipeOliveira94/plantao/milestone/2)
 
