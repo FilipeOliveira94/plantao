@@ -2,6 +2,7 @@
 // Requires Playwright (`npm ci && npx playwright install chromium`) and Python 3 to serve the files.
 // It plays the site as GitHub Pages publishes it (P0-04): the files tools/build-site.mjs stages, under /plantao/.
 // Usage: node tools/e2e.mjs [--shots dir]
+// A check that jumps a shift to its end first holds the arrivals to the last minute (arrivedAt = endsAt - 1), or random walk-outs make it flaky.
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
